@@ -582,6 +582,8 @@ def pagina(con, mensaje="", prefs=None, aviso=""):
              "<div class='caja'><input name='titulo' placeholder='Título del disco' aria-label='Título del disco' required><button type='button' class='limpiar' title='Borrar' aria-label='Borrar' hidden>✕</button></div>"
              "<button>Añadir</button></form>")
     if not discos:
+        # Sin discos no hace falta el buscador, pero sí poder elegir las tiendas antes de empezar
+        h.append(f"<div class='buscar'>{panel_tiendas(apagadas)}</div>")
         h.append("<p class='vacio'>Aún no sigues ningún disco. Añade el primero arriba.</p>")
     else:
         h.append("<div class='buscar'><div class='caja'><input type='search' id='buscar-artista' placeholder='Buscar artista…' "
