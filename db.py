@@ -10,7 +10,7 @@ CARPETA_DATOS = Path(os.environ.get("CDTRACKER_DATOS") or Path(__file__).parent)
 DB_PATH = CARPETA_DATOS / "cdtracker.db"
 
 # Nombre antiguo -> nombre nuevo (ver conectar)
-TIENDAS_RENOMBRADAS = {"Discos Alta Fidelidad": "Alta Fidelidad"}
+TIENDAS_RENOMBRADAS = {"Discos Alta Fidelidad": "Alta Fidelidad", "Egebotiga": "El Genio Equivocado"}
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS discos (

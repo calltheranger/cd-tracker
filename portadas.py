@@ -3,7 +3,7 @@
 1. MusicBrainz (base de datos abierta de música) para identificar el disco y
    Cover Art Archive para descargar su portada. Uso libre; MusicBrainz pide
    como máximo una petición por segundo.
-2. Si no hay, la imagen del producto en alguna tienda (Egebotiga la da).
+2. Si no hay, la imagen del producto en alguna tienda (El Genio Equivocado la da).
 
 La portada se descarga una vez y se guarda en portadas/<id_disco>.jpg.
 El año (de la primera edición del álbum) sale también de MusicBrainz.

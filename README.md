@@ -203,7 +203,7 @@ Los pasos son para un **UGREEN NAS (UGOS Pro)**; en otras marcas son muy parecid
 
 ## 8. Tiendas incluidas
 
-**Con web propia (19):** Revólver Records, Egebotiga, Disco 100, BCore Disc, Jazz Messengers y Discmedi Blau (Barcelona), Alta Fidelidad (Oviedo), La Metralleta, Nakasha Discos, Liquidator Music, Four Skulls y ROTOR discos (Madrid), Discos Comix (Murcia), Discos Marcapasos (Granada), Don Disco (Lugo), Tremolo Discos (A Coruña), Vinylora (Vitoria), Supersonic Discos (Santander) y Bloody Mary (Irún).
+**Con web propia (19):** Revólver Records, El Genio Equivocado, Disco 100, BCore Disc, Jazz Messengers y Discmedi Blau (Barcelona), Alta Fidelidad (Oviedo), La Metralleta, Nakasha Discos, Liquidator Music, Four Skulls y ROTOR discos (Madrid), Discos Comix (Murcia), Discos Marcapasos (Granada), Don Disco (Lugo), Tremolo Discos (A Coruña), Vinylora (Vitoria), Supersonic Discos (Santander) y Bloody Mary (Irún).
 
 **En Discogs (21, necesitan el token):** Ultra-Local Records, Wah Wah Records, La Conxita y Black Market Records (Barcelona), Espai Records (Sabadell), HDS Collectors (Terrassa), Malpais Records (Lanzarote), Piula Discos (Almería), Escridiscos y Elefant Records (Madrid), Devil Records (Valencia), Fresno (Mallorca), 10000 Records (Castelldefels), El Ártico Discos (A Coruña), Carlos Prince, RecycleRockShop y limboman (España), Botxo Records (Cerdanyola), La Bomba Records (Oviedo), MUSICOM (Girona) y Sweet Grooves Records (Cáceres).
 
@@ -252,7 +252,7 @@ El `Dockerfile` ya pone `CDTRACKER_HOST=0.0.0.0` y `CDTRACKER_DATOS=/datos`; el 
 
 Cada tienda es un archivo en `tiendas/`:
 
-- **WooCommerce** (API pública `/wp-json/wc/store/v1/products`, filtrando por la categoría de CD; ver `tiendas/woocommerce.py`): Revólver, Egebotiga, Alta Fidelidad (CDs repartidos en subcategorías, también de segunda mano), Discos Comix (filtra por su atributo de formato; muestra el estado del disco y la funda), Tremolo (se descarga su categoría de CD entera, unos 550, porque su buscador solo encuentra la frase exacta), Vinylora (10 s entre peticiones; marca la segunda mano) y Four Skulls (toma el precio y el stock de la variante CD de los discos que se venden en CD y vinilo).
+- **WooCommerce** (API pública `/wp-json/wc/store/v1/products`, filtrando por la categoría de CD; ver `tiendas/woocommerce.py`): Revólver, El Genio Equivocado, Alta Fidelidad (CDs repartidos en subcategorías, también de segunda mano), Discos Comix (filtra por su atributo de formato; muestra el estado del disco y la funda), Tremolo (se descarga su categoría de CD entera, unos 550, porque su buscador solo encuentra la frase exacta), Vinylora (10 s entre peticiones; marca la segunda mano) y Four Skulls (toma el precio y el stock de la variante CD de los discos que se venden en CD y vinilo).
 - **BCore:** WooCommerce, pero con el artista en las etiquetas, el formato en una clasificación propia y los CDs de discos con varios formatos como variantes.
 - **Shopify** (buscador `/search/suggest.json`, una petición por disco): Nakasha y Supersonic.
 - **PrestaShop:** Discmedi (su robots.txt prohíbe el buscador: se usa el filtro de artista de su catálogo), Liquidator (prohíbe el buscador: se descargan sus 5 secciones de CD, unos 800, ~1,5 minutos por actualización) y Don Disco (artista y formato se sacan del nombre del producto).

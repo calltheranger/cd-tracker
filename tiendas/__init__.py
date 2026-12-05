@@ -14,7 +14,7 @@ import unicodedata
 
 # Ciudad de cada tienda (se muestra en el desplegable «Buscar en N de M tiendas»)
 CIUDADES = {
-    "Revólver Records": "Barcelona", "Egebotiga": "Barcelona", "Disco 100": "Barcelona",
+    "Revólver Records": "Barcelona", "El Genio Equivocado": "Barcelona", "Disco 100": "Barcelona",
     "BCore Disc": "Barcelona", "Jazz Messengers": "Barcelona", "Discmedi Blau": "Barcelona",
     "Alta Fidelidad": "Oviedo", "La Metralleta": "Madrid", "Nakasha Discos": "Madrid",
     "Discos Comix": "Murcia", "Discos Marcapasos": "Granada", "Don Disco": "Lugo", "Tremolo Discos": "A Coruña",
@@ -25,7 +25,7 @@ CIUDADES = {
 # Web de cada tienda (sección de CD cuando la hay), enlazada en el mismo desplegable
 _DISCOGS = "https://www.discogs.com/seller/{}/profile?format=CD"
 WEBS = {
-    "Revólver Records": "https://www.revolverrecords.es", "Egebotiga": "https://egebotiga.com",
+    "Revólver Records": "https://www.revolverrecords.es", "El Genio Equivocado": "https://egebotiga.com",
     "Disco 100": "https://www.disco100.com", "BCore Disc": "https://bcstore.bcoredisc.com",
     "Jazz Messengers": "https://www.jazzmessengers.com", "Discmedi Blau": "https://www.discmedi.com/es/catalogo",
     "Alta Fidelidad": "https://discosaltafidelidad.es/seccion/cds/",
