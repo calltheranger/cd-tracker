@@ -52,9 +52,11 @@ def actualizar(con, solo_disco=None, log=print, progreso=None, tiendas=None, apa
     tiendas = [t for t in (tiendas or TIENDAS) if t.NOMBRE not in apagadas]
     if not tiendas:
         return []
-    q = "SELECT * FROM discos" + (" WHERE id=?" if solo_disco else " WHERE sin_resultados IS NULL") \
-        + " ORDER BY artista, titulo"
-    discos = con.execute(q, (solo_disco,) if solo_disco else ()).fetchall()
+    # solo_disco: el id de un disco, o una tupla de ids (p. ej. los que se vuelven a añadir)
+    ids = tuple(solo_disco) if isinstance(solo_disco, (tuple, list)) else (solo_disco,) if solo_disco else ()
+    q = "SELECT * FROM discos" + (f" WHERE id IN ({','.join('?' * len(ids))})" if ids
+                                  else " WHERE sin_resultados IS NULL") + " ORDER BY artista, titulo"
+    discos = con.execute(q, ids).fetchall()
     errores = []
     for t in tiendas:  # las de Discogs eligen cómo buscar según cuántos discos son
         if hasattr(t, "preparar"):

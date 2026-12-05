@@ -18,8 +18,9 @@ HOST, PUERTO = "127.0.0.1", 8765
 class Actualizador:
     """Hace las actualizaciones en segundo plano, una detrás de otra, para que
     la web responda al momento. Los trabajos son None (todos los discos), el
-    id de un disco (al añadirlo o al pulsar ↻) o una lista de tiendas (todos los
-    discos, pero solo en esas tiendas: las recién añadidas, al arrancar)."""
+    id de un disco (al añadirlo o al pulsar ↻), una tupla de ids (varios discos:
+    los que se vuelven a añadir desde «Búsquedas sin resultado») o una lista de
+    tiendas (todos los discos, pero solo en esas tiendas: las recién añadidas)."""
 
     def __init__(self):
         self._lock = threading.Lock()
@@ -31,10 +32,11 @@ class Actualizador:
                         "rastreando": False}
 
     def pedir(self, disco_id=None, nuevo=False):
-        """nuevo: disco recién añadido (o devuelto a la lista), no una actualización."""
+        """disco_id: un id, una tupla de ids o None (todos).
+        nuevo: disco(s) recién añadido(s) (o devuelto(s) a la lista), no una actualización."""
         with self._lock:
             if nuevo and disco_id is not None:
-                self._nuevos.add(disco_id)
+                self._nuevos.update(disco_id if isinstance(disco_id, tuple) else (disco_id,))
             # Sin duplicados: si ya se van a actualizar todos, un disco suelto sobra.
             if disco_id not in self._cola and None not in self._cola:
                 if disco_id is None:  # y la búsqueda en tiendas nuevas, también
@@ -58,6 +60,8 @@ class Actualizador:
 
     def _es_nuevo(self, trabajo):
         # Los trabajos de tiendas nuevas son listas (no se pueden buscar en un set)
+        if isinstance(trabajo, tuple):
+            return any(i in self._nuevos for i in trabajo)
         return not isinstance(trabajo, list) and trabajo in self._nuevos
 
     def estado(self):
@@ -80,7 +84,7 @@ class Actualizador:
                 self._estado["solo_tiendas"] = ", ".join(t.NOMBRE for t in solo) if solo else None
                 self._estado["rastreando"] = self._es_nuevo(trabajo)
                 if not solo:
-                    self._nuevos.discard(trabajo)
+                    self._nuevos.difference_update(trabajo if isinstance(trabajo, tuple) else (trabajo,))
             con = db.conectar()
             apartados = []
             try:
@@ -282,6 +286,7 @@ a.tienda:hover{color:var(--accent);text-decoration-color:currentColor}
 .buscar-en form{position:absolute;right:0;top:calc(100% + 6px);z-index:5;width:min(340px,94vw);background:var(--card);
  border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.12);color:var(--ink)}
 .buscar-en .casillas{display:flex;flex-direction:column;gap:6px}
+.todas-tiendas{display:flex;gap:14px;margin-bottom:10px;font-size:13px}
 .buscar-en label{display:flex;gap:6px;align-items:center;cursor:pointer;white-space:nowrap}
 .buscar-en .ciudad{color:var(--muted);margin-left:-2px}
 .buscar-en .web{color:var(--muted);padding:0 4px;border-radius:4px}.buscar-en .web:hover{color:var(--accent);background:var(--line);text-decoration:none}
@@ -425,7 +430,12 @@ def panel_tiendas(apagadas):
         + "</label>"
         for clave, nombre in sorted(CLAVES_TIENDA.items(), key=lambda kv: normalizar(kv[1])))
     return (f"<details class='buscar-en'><summary>Buscar en {n} de {len(TIENDAS)} tiendas</summary>"
-            f"<form method='post' action='/tiendas'><div class='casillas'>{casillas}</div>"
+            f"<form method='post' action='/tiendas'>"
+            "<div class='todas-tiendas'>"
+            + "".join(f"<button type='button' class='link' onclick=\"this.form.querySelectorAll("
+                      f"'.casillas input').forEach(function(c){{c.checked={v}}})\">{t}</button>"
+                      for v, t in (("true", "Marcar todas"), ("false", "Desmarcar todas")))
+            + f"</div><div class='casillas'>{casillas}</div>"
             "<div class='pie-tiendas'><span>Las tiendas desmarcadas no se buscan y sus resultados no se muestran. "
             "Al volver a marcar una, se busca en ella enseguida.</span>"
             "<button class='primario'>Guardar</button></div></form></details>")
@@ -756,8 +766,11 @@ class Handler(BaseHTTPRequestHandler):
                     db.recuperar_sin_resultados(con, int(f["id"]))
                     actualizador.pedir(int(f["id"]), nuevo=True)
                 else:
-                    db.recuperar_sin_resultados(con)
-                    actualizador.pedir()
+                    # Todos los de la lista, y solo esos (no una actualización de todo)
+                    ids = tuple(d["id"] for d in db.discos_sin_resultados(con))
+                    if ids:
+                        db.recuperar_sin_resultados(con)
+                        actualizador.pedir(ids, nuevo=True)
             elif self.path == "/actualizar":
                 actualizador.pedir(int(f["id"]) if f.get("id") else None)
             self._volver()
