@@ -9,3 +9,6 @@ portadas/
 # Archivos temporales de Python
 __pycache__/
 *.pyc
+
+# Notas personales
+tiendas_vinilogy_cd.md
