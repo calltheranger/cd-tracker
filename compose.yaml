@@ -1,0 +1,14 @@
+# CD Tracker en Docker. Desde esta carpeta: docker compose up -d --build
+# Luego, desde cualquier equipo de tu red: http://IP-DEL-NAS:8765
+services:
+  cdtracker:
+    build: .
+    container_name: cdtracker
+    restart: unless-stopped      # arranca solo al encender el NAS
+    ports:
+      - "8765:8765"              # cambia el primer número si el 8765 está ocupado
+    environment:
+      TZ: Europe/Madrid          # zona horaria (para la hora de actualización)
+      CDTRACKER_ACTUALIZAR_A: "09:00"   # actualización automática diaria; vacío = desactivada
+    volumes:
+      - ./datos:/datos           # tus discos, portadas y discogs_token.txt

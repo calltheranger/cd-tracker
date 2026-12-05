@@ -41,7 +41,8 @@ from pathlib import Path
 from . import USER_AGENT, coincide
 
 API = "https://api.discogs.com"
-ARCHIVO_TOKEN = Path(__file__).resolve().parent.parent / "discogs_token.txt"
+# Junto a los datos (CDTRACKER_DATOS) o, por defecto, en la carpeta del programa
+ARCHIVO_TOKEN = Path(os.environ.get("CDTRACKER_DATOS") or Path(__file__).resolve().parent.parent) / "discogs_token.txt"
 PAUSA = 1.1                 # 60 peticiones/minuto como máximo
 CACHE_SEGUNDOS = 20 * 60    # el inventario descargado vale para toda una actualización
 MAX_PAGINAS = 100          # Discogs no sirve más páginas del inventario de otro vendedor

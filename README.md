@@ -165,17 +165,43 @@ CD Tracker ya está abierto en otra ventana de terminal. Usa esa, o ciérrala y 
 Python no está instalado o, en Windows, no se marcó «Add python.exe to PATH» al instalarlo. Vuelve a instalarlo marcando esa casilla.
 
 **¿Puedo usarlo desde el móvil?**
-No: la web solo funciona en el ordenador donde está abierto CD Tracker.
+Si lo tienes en tu ordenador, no: la web solo se abre en ese ordenador. Si lo instalas en un NAS (apartado 7), sí, desde cualquier móvil conectado al wifi de casa.
 
-**¿Se puede actualizar solo, cada día?** (avanzado)
-Sí, programando la orden `python3 cdtracker.py actualizar` con el Programador de tareas de Windows o con `cron` en Mac y Linux. Por ejemplo, con cron, cada día a las 9:00:
+**¿Se puede actualizar solo, cada día?**
+Sí. Lo más sencillo es instalarlo en un NAS (ver el apartado 7), donde se actualiza solo a la hora que elijas. En tu ordenador (avanzado), programando la orden `python3 cdtracker.py actualizar` con el Programador de tareas de Windows o con `cron` en Mac y Linux. Por ejemplo, con cron, cada día a las 9:00:
 ```
 0 9 * * * cd /ruta/a/cdtracker && python3 cdtracker.py actualizar >> actualizar.log 2>&1
 ```
 
 ---
 
-## 7. Tiendas incluidas
+## 7. Tenerlo siempre funcionando en un NAS (opcional)
+
+Si tienes un NAS (un disco en red que está siempre encendido, como los de UGREEN, Synology o QNAP) que pueda usar **Docker**, puedes instalar CD Tracker en él. Así funciona día y noche, **se actualiza solo cada día** y lo abres desde el navegador de cualquier ordenador o móvil de tu casa, sin tener que arrancarlo.
+
+Los pasos son para un **UGREEN NAS (UGOS Pro)**; en otras marcas son muy parecidos. Los nombres de los menús pueden variar un poco según la versión.
+
+1. **Instala Docker en el NAS:** en el Centro de aplicaciones, busca «Docker» e instálalo.
+2. **Crea una carpeta para CD Tracker:** con la aplicación Archivos del NAS, dentro de la carpeta compartida `docker` (o la que prefieras), crea una carpeta llamada `cdtracker`.
+3. **Copia CD Tracker en ella:** descarga el ZIP de CD Tracker (botón «Code → Download ZIP» en GitHub), descomprímelo en tu ordenador y sube **el contenido** de la carpeta a `cdtracker` en el NAS. Dentro tiene que quedar, entre otros, el archivo `compose.yaml`.
+4. **Tus datos (opcional):**
+   - Dentro de `cdtracker`, crea una carpeta llamada `datos`.
+   - Si ya usabas CD Tracker en tu ordenador y quieres conservar tus discos, copia a `datos` tu archivo `cdtracker.db`.
+   - Si tienes token de Discogs, copia a `datos` también tu `discogs_token.txt`.
+5. **Crea el proyecto en Docker:** abre la aplicación Docker → **Proyecto** → **Crear**. Ponle de nombre `cdtracker`, elige como ruta la carpeta `cdtracker` del paso 2 (usará su `compose.yaml`) y pulsa **Desplegar** (o «Construir y ejecutar»). La primera vez tarda uno o dos minutos.
+6. **Ábrelo:** en el navegador de cualquier equipo de tu casa, entra en `http://IP-DEL-NAS:8765`, cambiando `IP-DEL-NAS` por la dirección de tu NAS (la ves en el Panel de control del NAS → Red, y suele ser algo como `192.168.1.50`). Guárdala en marcadores.
+
+**Cosas que puedes cambiar** editando `compose.yaml` (y volviendo a desplegar el proyecto):
+- `CDTRACKER_ACTUALIZAR_A: "09:00"`: la hora de la actualización diaria. Déjalo vacío (`""`) para que no se actualice solo.
+- `"8765:8765"`: si el puerto 8765 ya lo usa otra cosa del NAS, cambia el **primer** número (por ejemplo `"8790:8765"`) y entra por ese puerto.
+
+**Para actualizar CD Tracker** a una versión nueva, sustituye los archivos de la carpeta `cdtracker` por los nuevos, **sin tocar la carpeta `datos`**, y vuelve a desplegar el proyecto. Tus discos están en `datos`, así que no se pierden. Conviene incluir esa carpeta en las copias de seguridad del NAS.
+
+> ⚠️ **No lo abras a internet.** CD Tracker no tiene contraseña: cualquiera que llegue a la dirección puede ver y cambiar tu lista. Dentro de tu casa no hay problema, pero no redirijas el puerto en el router ni lo publiques con el acceso remoto del NAS. Si quieres consultarlo fuera de casa, usa una VPN (por ejemplo, Tailscale, que tiene aplicación para NAS).
+
+---
+
+## 8. Tiendas incluidas
 
 **Con web propia (19):** Revólver Records, Egebotiga, Disco 100, BCore Disc, Jazz Messengers y Discmedi Blau (Barcelona), Alta Fidelidad (Oviedo), La Metralleta, Nakasha Discos, Liquidator Music, Four Skulls y ROTOR discos (Madrid), Discos Comix (Murcia), Discos Marcapasos (Granada), Don Disco (Lugo), Tremolo Discos (A Coruña), Vinylora (Vitoria), Supersonic Discos (Santander) y Bloody Mary (Irún).
 
@@ -196,10 +222,24 @@ python3 cdtracker.py anadir "Artista" "Título"  # añade un disco
 python3 cdtracker.py importar discos.txt       # añade discos desde un archivo (ver discos.ejemplo.txt)
 ```
 
+## Variables de entorno
+
+Todas son opcionales; sin ellas, CD Tracker funciona como siempre en tu ordenador.
+
+| Variable | Para qué | Por defecto |
+|---|---|---|
+| `CDTRACKER_HOST` | Desde dónde se puede abrir la web. `0.0.0.0` = desde toda la red | `127.0.0.1` (solo este equipo) |
+| `CDTRACKER_PUERTO` | Puerto de la web | `8765` |
+| `CDTRACKER_DATOS` | Carpeta de la base de datos, las portadas y `discogs_token.txt` | la carpeta del programa |
+| `CDTRACKER_ACTUALIZAR_A` | Hora de la actualización automática diaria (`09:00`) | sin actualización automática |
+| `DISCOGS_TOKEN` | Token de Discogs (en lugar del archivo) | — |
+
+El `Dockerfile` ya pone `CDTRACKER_HOST=0.0.0.0` y `CDTRACKER_DATOS=/datos`; el `compose.yaml` monta `./datos` en `/datos` y fija la hora de actualización y la zona horaria. Con Docker en cualquier equipo: `docker compose up -d --build`.
+
 ## Cómo funciona
 
-- Solo Python 3, sin dependencias. La web escucha solo en `127.0.0.1` (no es accesible desde otros ordenadores).
-- Los datos se guardan en `cdtracker.db` (SQLite) y las portadas en `portadas/`. La base de datos guarda un punto cada vez que cambia el precio o el stock de una edición (la web solo muestra el último).
+- Solo Python 3, sin dependencias. Por defecto la web escucha solo en `127.0.0.1` (no es accesible desde otros ordenadores; ver `CDTRACKER_HOST`).
+- Los datos se guardan en `cdtracker.db` (SQLite) y las portadas en `portadas/`, en la carpeta del programa o en `CDTRACKER_DATOS`. La base de datos guarda un punto cada vez que cambia el precio o el stock de una edición (la web solo muestra el último).
 - Los iconos de la pestaña y los marcadores están en `iconos/`.
 - Las tiendas desmarcadas en la web no se buscan (tampoco con `actualizar` desde la terminal) y sus resultados no se muestran.
 - Un disco que, buscado en todas las tiendas sin que ninguna falle, no da ningún resultado pasa a «Búsquedas sin resultado» y deja de buscarse. Los discos que tuvieron resultados y ahora están agotados siguen en la lista.

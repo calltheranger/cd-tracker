@@ -1,9 +1,13 @@
 """Base de datos SQLite: discos seguidos, ofertas por tienda e historial de precios."""
+import os
 import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-DB_PATH = Path(__file__).with_name("cdtracker.db")
+# Carpeta de datos (base de datos, portadas y token de Discogs). Por defecto, la
+# del programa; con CDTRACKER_DATOS se puede poner aparte (p. ej. en Docker).
+CARPETA_DATOS = Path(os.environ.get("CDTRACKER_DATOS") or Path(__file__).parent)
+DB_PATH = CARPETA_DATOS / "cdtracker.db"
 
 # Nombre antiguo -> nombre nuevo (ver conectar)
 TIENDAS_RENOMBRADAS = {"Discos Alta Fidelidad": "Alta Fidelidad"}

@@ -1,0 +1,13 @@
+# No meter en la imagen datos personales ni archivos que no hacen falta
+.git
+datos/
+cdtracker.db
+cdtracker.db-journal
+discos.txt
+discogs_token.txt
+portadas/
+__pycache__/
+*.pyc
+*.log
+docs/
+tiendas_vinilogy_cd.md

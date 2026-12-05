@@ -12,3 +12,6 @@ __pycache__/
 
 # Notas personales
 tiendas_vinilogy_cd.md
+
+# Datos de Docker (compose.yaml)
+datos/

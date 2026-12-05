@@ -1,5 +1,10 @@
-"""Web local (solo 127.0.0.1) para ver y gestionar la lista de CDs."""
+"""Web local para ver y gestionar la lista de CDs.
+
+Por defecto solo se puede abrir desde el propio ordenador (127.0.0.1). Con la
+variable CDTRACKER_HOST=0.0.0.0 (p. ej. en un NAS, con Docker) se puede abrir
+desde los demás equipos de la red. No tiene contraseña: no la expongas a internet."""
 import json
+import os
 import re
 import threading
 import urllib.parse
@@ -12,7 +17,8 @@ import db
 from cdtracker import actualizar, agrupar_errores, tiendas_sin_buscar
 from tiendas import CIUDADES, TIENDAS, WEBS, normalizar
 
-HOST, PUERTO = "127.0.0.1", 8765
+HOST = os.environ.get("CDTRACKER_HOST", "127.0.0.1")
+PUERTO = int(os.environ.get("CDTRACKER_PUERTO", "8765"))
 
 
 class Actualizador:
@@ -781,8 +787,32 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+def actualizacion_diaria(hora):
+    """Lanza cada día, a la hora indicada ('09:00'), una actualización de todos los
+    discos, como si se pulsara «Actualizar». Para equipos encendidos siempre (un NAS)."""
+    from datetime import datetime
+    h, m = (int(x) for x in hora.split(":"))
+    hecha = None   # fecha de la última actualización lanzada
+    while True:
+        ahora = datetime.now()
+        if (ahora.hour, ahora.minute) >= (h, m) and hecha != ahora.date():
+            if hecha is not None or (ahora.hour, ahora.minute) < (h, m + 1):
+                # (al arrancar a media mañana no se lanza enseguida: la primera, mañana)
+                con = db.conectar()
+                try:
+                    if db.hay_discos(con):
+                        actualizador.pedir()
+                finally:
+                    con.close()
+            hecha = ahora.date()
+        threading.Event().wait(30)
+
+
 def servir():
-    print(f"Abre http://{HOST}:{PUERTO}  (Ctrl+C para parar)")
+    if HOST in ("0.0.0.0", "::"):
+        print(f"Abre http://<dirección de este equipo>:{PUERTO} desde cualquier equipo de tu red  (Ctrl+C para parar)")
+    else:
+        print(f"Abre http://{HOST}:{PUERTO}  (Ctrl+C para parar)")
     con = db.conectar()
     try:
         nuevas = tiendas_sin_buscar(con) if db.hay_discos(con) else []
@@ -791,6 +821,12 @@ def servir():
     if nuevas:
         print("Buscando tus discos en tiendas nuevas:", ", ".join(t.NOMBRE for t in nuevas))
         actualizador.pedir_tiendas(nuevas)
+    hora = os.environ.get("CDTRACKER_ACTUALIZAR_A", "").strip()
+    if hora:
+        if not re.fullmatch(r"([01]?\d|2[0-3]):[0-5]\d", hora):
+            raise SystemExit(f"CDTRACKER_ACTUALIZAR_A debe ser una hora como 09:00 (es «{hora}»)")
+        print(f"Actualización automática cada día a las {hora}")
+        threading.Thread(target=actualizacion_diaria, args=(hora,), daemon=True).start()
     servidor = ThreadingHTTPServer((HOST, PUERTO), Handler)
     try:
         servidor.serve_forever()
