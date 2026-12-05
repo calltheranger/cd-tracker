@@ -186,10 +186,27 @@ Los pasos son para un **UGREEN NAS (UGOS Pro)**; en otras marcas son muy parecid
 3. **Copia CD Tracker en ella:** descarga el ZIP de CD Tracker (botón «Code → Download ZIP» en GitHub), descomprímelo en tu ordenador y sube **el contenido** de la carpeta a `cdtracker` en el NAS. Dentro tiene que quedar, entre otros, el archivo `compose.yaml`.
 4. **Tus datos (opcional):**
    - Dentro de `cdtracker`, crea una carpeta llamada `datos`.
-   - Si ya usabas CD Tracker en tu ordenador y quieres conservar tus discos, copia a `datos` tu archivo `cdtracker.db`.
+   - Si ya usabas CD Tracker en tu ordenador y quieres conservar tus discos, copia a `datos` tu archivo `cdtracker.db` (y la carpeta `portadas`, si quieres conservar las portadas).
    - Si tienes token de Discogs, copia a `datos` también tu `discogs_token.txt`.
+   - **Importante:** en el NAS, CD Tracker solo mira dentro de `datos`. Si dejas `cdtracker.db` o `discogs_token.txt` en `cdtracker` (por ejemplo, porque copiaste tu carpeta entera), no los verá: empezará sin discos y sin las tiendas de Discogs.
+
+   Tiene que quedar así:
+   ```
+   docker/cdtracker/
+   ├── compose.yaml          (y el resto de archivos de CD Tracker)
+   └── datos/
+       ├── cdtracker.db
+       └── discogs_token.txt
+   ```
 5. **Crea el proyecto en Docker:** abre la aplicación Docker → **Proyecto** → **Crear**. Ponle de nombre `cdtracker`, elige como ruta la carpeta `cdtracker` del paso 2 (usará su `compose.yaml`) y pulsa **Desplegar** (o «Construir y ejecutar»). La primera vez tarda uno o dos minutos.
 6. **Ábrelo:** en el navegador de cualquier equipo de tu casa, entra en `http://IP-DEL-NAS:8765`, cambiando `IP-DEL-NAS` por la dirección de tu NAS (la ves en el Panel de control del NAS → Red, y suele ser algo como `192.168.1.50`). Guárdala en marcadores.
+
+**Para comprobar que ha encontrado tus datos**, mira el **Registro** del contenedor (Docker → Contenedor → `cdtracker` → Registro). Al arrancar, CD Tracker escribe dónde están tus datos, cuántos discos tiene y si ha encontrado el token de Discogs:
+```
+Datos: /datos/cdtracker.db (32 discos)
+Token de Discogs: encontrado en /datos/discogs_token.txt. Se usan las 21 tiendas de Discogs.
+```
+Si pone «sin discos» (y ya tenías una lista) o «Token de Discogs: NO encontrado», detén el proyecto, mueve esos archivos a la carpeta `datos` y vuelve a iniciarlo.
 
 **Cosas que puedes cambiar** editando `compose.yaml` (y volviendo a desplegar el proyecto):
 - `CDTRACKER_ACTUALIZAR_A: "00:00"`: la hora de la actualización diaria (por defecto, a medianoche; en formato de 24 horas, p. ej. `"09:00"` para las 9 de la mañana). Déjalo vacío (`""`) para que no se actualice solo.

@@ -810,11 +810,34 @@ def actualizacion_diaria(hora):
         threading.Event().wait(30)
 
 
+def avisos_al_arrancar():
+    """Dice dónde están los datos y si hay token de Discogs: si se copian a una
+    carpeta equivocada (p. ej. en Docker, fuera de datos/), se ve enseguida."""
+    from tiendas import discogs
+    con = db.conectar()
+    try:
+        n = con.execute("SELECT count(*) FROM discos").fetchone()[0]
+    finally:
+        con.close()
+    if n:
+        print(f"Datos: {db.DB_PATH} ({n} disco{'s' if n != 1 else ''})")
+    else:
+        print(f"Datos: {db.DB_PATH} (sin discos; si ya tenías una lista, copia aquí tu cdtracker.db)")
+    vendedores = sum(isinstance(v, discogs.TiendaDiscogs) for v in vars(discogs).values())
+    origen = discogs.origen_token()
+    if origen:
+        print(f"Token de Discogs: encontrado en {origen}. Se usan las {vendedores} tiendas de Discogs.")
+    else:
+        print(f"Token de Discogs: NO encontrado (se busca en {discogs.ARCHIVO_TOKEN}). "
+              f"Las {vendedores} tiendas de Discogs no se usarán.")
+
+
 def servir():
     if HOST in ("0.0.0.0", "::"):
         print(f"Abre http://<dirección de este equipo>:{PUERTO} desde cualquier equipo de tu red  (Ctrl+C para parar)")
     else:
         print(f"Abre http://{HOST}:{PUERTO}  (Ctrl+C para parar)")
+    avisos_al_arrancar()
     con = db.conectar()
     try:
         nuevas = tiendas_sin_buscar(con) if db.hay_discos(con) else []

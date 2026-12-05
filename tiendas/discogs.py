@@ -65,6 +65,13 @@ def hay_token():
     return bool(_token())
 
 
+def origen_token():
+    """De dónde sale el token (para avisar al arrancar), o None si no hay."""
+    if os.environ.get("DISCOGS_TOKEN", "").strip():
+        return "la variable DISCOGS_TOKEN"
+    return str(ARCHIVO_TOKEN) if _token() else None
+
+
 def _limpiar_artista(nombre):
     """Discogs distingue homónimos con '(2)' y marca variantes con '*': 'Cola (3)' -> 'Cola'."""
     return re.sub(r"\s*\(\d+\)$", "", (nombre or "").replace("*", "")).strip()
