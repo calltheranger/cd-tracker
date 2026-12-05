@@ -1,33 +1,222 @@
 # CD Tracker
 
-Tracker de CDs en tiendas de discos independientes españolas. Apuntas los discos que buscas y CD Tracker los busca en unas 40 tiendas: tiendas con web propia (Revólver, Discmedi, Bloody Mary, Tremolo…) y tiendas que venden en Discogs (El Ártico, La Bomba, limboman…). Muestra en qué tiendas está cada disco, la edición, si queda stock y el precio, ordenado por precio (primero lo que tiene stock), y vigila los cambios de precio y de stock en cada actualización.
+CD Tracker te ayuda a encontrar CDs en **tiendas de discos independientes españolas**. Apuntas los discos que buscas y CD Tracker los busca por ti en unas 40 tiendas: tiendas con web propia (Revólver, Discmedi, Bloody Mary, Tremolo…) y tiendas que venden en Discogs (El Ártico, La Bomba, limboman…).
 
-Es una web local y privada: funciona en tu ordenador (http://127.0.0.1:8765), sin cuentas ni servidores externos, y solo necesita Python 3 (sin dependencias). Visita las tiendas con calma (al menos 2 s entre peticiones a cada una) y respetando su robots.txt.
+Para cada disco te muestra en qué tiendas está, qué edición es, cuánto cuesta y si les queda alguno. Cada vez que le das a **Actualizar**, vuelve a mirar todas las tiendas y pone al día los precios y el stock.
 
-El programa y su carpeta se siguen llamando `cdtracker`:
+- **Es privado:** funciona solo en tu ordenador. No hay que crear ninguna cuenta y tus discos no se envían a ningún sitio (solo se consultan las webs de las tiendas).
+- **Es gratis** y no necesita instalar nada más que Python, un programa gratuito.
+- **Es respetuoso con las tiendas:** las visita con calma (como mínimo 2 segundos entre visitas a cada tienda) y respeta lo que cada una permite.
 
-```bash
-python3 cdtracker.py web                 # web local en http://127.0.0.1:8765
-python3 cdtracker.py importar discos.txt # añade discos desde un archivo (ver discos.ejemplo.txt)
-python3 cdtracker.py actualizar          # busca precios de todos los discos
-```
+---
 
-Actualización diaria automática (cron, a las 9:00):
+## 1. Instalarlo (solo la primera vez)
 
+### Paso 1: instala Python
+
+CD Tracker está hecho con Python, así que tu ordenador necesita tenerlo.
+
+- **Windows:** entra en https://www.python.org/downloads/ y pulsa el botón amarillo «Download Python». Abre el archivo descargado y, **antes de pulsar «Install Now», marca la casilla «Add python.exe to PATH»**, abajo del todo.
+- **Mac:** entra en https://www.python.org/downloads/, descarga Python e instálalo como cualquier otro programa.
+- **Linux:** normalmente ya viene instalado.
+
+### Paso 2: descarga CD Tracker
+
+1. En la página de CD Tracker en GitHub, pulsa el botón verde **«Code»** y luego **«Download ZIP»**.
+2. Descomprime el archivo descargado (doble clic, o clic derecho → «Extraer todo»).
+3. Mueve la carpeta que sale a un sitio donde la encuentres fácilmente, por ejemplo a «Documentos». Ahí se guardarán también tus discos.
+
+---
+
+## 2. Abrir CD Tracker (cada vez que quieras usarlo)
+
+CD Tracker se abre escribiendo una orden en la **terminal** (una ventana para escribir órdenes). No hace falta saber nada de ella: solo hay que copiar una línea.
+
+**Windows**
+
+1. Abre la carpeta de CD Tracker.
+2. Haz clic en la barra de dirección de la ventana (arriba, donde pone la ruta de la carpeta), escribe `cmd` y pulsa Intro. Se abre una ventana negra.
+3. Escribe esto y pulsa Intro:
+   ```
+   py cdtracker.py web
+   ```
+
+**Mac**
+
+1. Abre la aplicación **Terminal** (está en Aplicaciones → Utilidades).
+2. Escribe `cd` seguido de un espacio, arrastra la carpeta de CD Tracker a la ventana de Terminal y pulsa Intro.
+3. Escribe esto y pulsa Intro:
+   ```
+   python3 cdtracker.py web
+   ```
+
+**Linux**
+
+1. Haz clic derecho dentro de la carpeta de CD Tracker → «Abrir en una terminal».
+2. Escribe `python3 cdtracker.py web` y pulsa Intro.
+
+Saldrá el mensaje `Abre http://127.0.0.1:8765`. Ahora abre tu navegador (Chrome, Firefox, Safari…) y entra en esta dirección:
+
+> **http://127.0.0.1:8765**
+
+Puedes guardarla en marcadores para la próxima vez.
+
+**Importante:** deja la ventana de la terminal abierta mientras uses CD Tracker (puedes minimizarla). Si la cierras, la web deja de funcionar. Para cerrarlo cuando termines, ve a la terminal y pulsa **Ctrl + C** (en Mac también Ctrl, no Cmd), o simplemente cierra la ventana. Tus discos no se pierden: se quedan guardados para la próxima vez.
+
+---
+
+## 3. Cómo se usa
+
+### Añadir discos
+
+Escribe el **artista** y el **título del disco** arriba y pulsa **Añadir**. CD Tracker lo busca enseguida en todas las tiendas; mientras tanto, el botón de arriba pone «Buscando…». Tarda unos minutos, porque visita las tiendas una a una y con calma.
+
+Consejos:
+- Escribe el título tal como aparece en la portada. Da igual usar mayúsculas o no, y también las tildes («Bodegón» o «Bodegon»).
+- Solo se buscan CDs (no vinilos ni casetes).
+
+### Actualizar precios
+
+Pulsa **Actualizar** (arriba a la derecha) para volver a mirar todos tus discos en todas las tiendas. Puede tardar un buen rato si tienes muchos discos; mientras, puedes seguir usando la web e incluso añadir discos nuevos (se buscarán al terminar).
+
+### Leer los resultados
+
+Debajo de cada disco aparece una tabla con una línea por cada tienda que lo tiene:
+- **Tienda:** dónde está.
+- **Edición:** el nombre del disco en esa tienda. Si queda sin stock, lleva la marca «agotado».
+- **Formato:** CD, 2xCD, digipack, de segunda mano y en qué estado… y a veces el sello.
+- **Precio:** los de Discogs no incluyen el envío.
+
+Haz clic en el nombre de la edición para abrir la página del disco en la tienda y comprarlo allí. CD Tracker no vende nada: solo te dice dónde está.
+
+Si una tienda tiene varios ejemplares del mismo disco, sale solo el más barato, con «×2», «×3»…
+
+### Botones de cada disco
+
+- **↻** busca de nuevo solo ese disco.
+- **✕** junto al disco: deja de seguirlo (lo borra de la lista; antes te pide confirmación).
+- **✕** al final de una línea de tienda: **descarta esa edición** («no es el disco que busco»). Útil cuando sale otro disco con un título parecido. No vuelve a aparecer; si te equivocas, abajo del disco sale «Volver a mostrar».
+
+### Ordenar y filtrar
+
+- **Ordenar:** por artista, del más barato al más caro o al revés.
+- **Buscar artista:** escribe un nombre para ver solo sus discos.
+- **Mostrar / Ocultar agotados:** enseña u oculta las ediciones que ya no tienen stock.
+- Haz clic en el **nombre de una tienda** (en la columna «Tienda») para ver solo los discos que tiene.
+
+### Elegir en qué tiendas buscar
+
+Pulsa **«Buscar en 40 de 40 tiendas»** para ver la lista de tiendas, con su ciudad y un enlace **↗** a su web. Desmarca las que no te interesen y pulsa **Guardar**: dejarán de buscarse y de mostrarse. Si vuelves a marcar una, se busca en ella enseguida.
+
+### Búsquedas sin resultado
+
+Si un disco no aparece en **ninguna** tienda, sale de la lista para no buscarlo una y otra vez. Lo encontrarás al final de la página, en **«Búsquedas sin resultado»**. Desde ahí puedes:
+- **Volver a añadir** un disco (o todos) para buscarlo otra vez más adelante.
+- **Borrarlo** (✕) o **Borrar todos**.
+
+---
+
+## 4. Tiendas de Discogs: el token (opcional)
+
+Una parte de las tiendas vende a través de **Discogs**. Para buscar en ellas, Discogs pide una «clave» personal llamada **token**. Es gratis y se hace una sola vez. Sin token, CD Tracker funciona igual, pero sin esas tiendas.
+
+1. Crea una cuenta gratuita en https://www.discogs.com (si no la tienes) e inicia sesión.
+2. Entra en https://www.discogs.com/settings/developers y pulsa **«Generar nuevo token»**.
+3. Copia el código que aparece (una ristra larga de letras y números).
+4. En la carpeta de CD Tracker, crea un archivo de texto llamado **`discogs_token.txt`** y pega dentro solo el código. Guárdalo.
+   - En Windows, usa el Bloc de notas. Ojo: si tu Windows oculta las extensiones, escribe el nombre como `discogs_token` (sin `.txt`) para que no acabe llamándose `discogs_token.txt.txt`.
+   - En Mac, usa TextEdit y elige Formato → «Convertir a texto normal» antes de guardar.
+5. Cierra CD Tracker y vuelve a abrirlo.
+
+**El token es personal: no lo compartas con nadie.** Quien lo tenga puede usar Discogs en tu nombre.
+
+---
+
+## 5. Añadir muchos discos de golpe (opcional)
+
+Si tienes una lista larga, en vez de añadirlos uno a uno puedes importarlos desde un archivo de texto:
+
+1. Abre `discos.ejemplo.txt` (está en la carpeta) para ver el formato: un disco por línea, como `Artista - Título`.
+2. Haz tu propia lista con el mismo formato y guárdala como `discos.txt` en la carpeta de CD Tracker.
+3. Con CD Tracker cerrado, escribe en la terminal `py cdtracker.py importar discos.txt` (en Mac y Linux, `python3` en lugar de `py`).
+4. Abre CD Tracker y pulsa **Actualizar**.
+
+---
+
+## 6. Preguntas frecuentes
+
+**¿Dónde se guardan mis discos?**
+En el archivo `cdtracker.db`, dentro de la carpeta de CD Tracker. Para hacer una copia de seguridad, copia ese archivo. Si un día descargas una versión nueva de CD Tracker, copia `cdtracker.db` (y `discogs_token.txt`, si lo tienes) a la carpeta nueva para conservar tus discos.
+
+**La primera búsqueda tarda mucho. ¿Es normal?**
+Sí. Hay unas 40 tiendas y CD Tracker las visita con calma para no molestarlas; algunas, como Vinylora o Liquidator, son especialmente lentas. Con unos pocos discos tarda unos minutos.
+
+**Arriba sale un aviso con el nombre de una tienda y un error.**
+Esa tienda no respondió (puede estar caída o en mantenimiento). CD Tracker lo reintenta una vez y, si sigue fallando, lo avisa. Los demás resultados se guardan igual; prueba a actualizar más tarde. Puedes cerrar el mensaje con su ✕.
+
+**Al abrirlo sale un error que dice «Address already in use» (en Windows, «Solo se permite un uso de cada dirección de socket»).**
+CD Tracker ya está abierto en otra ventana de terminal. Usa esa, o ciérrala y vuelve a abrirlo.
+
+**La terminal dice que no encuentra `py` o `python3`.**
+Python no está instalado o, en Windows, no se marcó «Add python.exe to PATH» al instalarlo. Vuelve a instalarlo marcando esa casilla.
+
+**¿Puedo usarlo desde el móvil?**
+No: la web solo funciona en el ordenador donde está abierto CD Tracker.
+
+**¿Se puede actualizar solo, cada día?** (avanzado)
+Sí, programando la orden `python3 cdtracker.py actualizar` con el Programador de tareas de Windows o con `cron` en Mac y Linux. Por ejemplo, con cron, cada día a las 9:00:
 ```
 0 9 * * * cd /ruta/a/cdtracker && python3 cdtracker.py actualizar >> actualizar.log 2>&1
 ```
 
-- Los datos se guardan en `cdtracker.db` (SQLite).
-- Los iconos de la pestaña y los marcadores están en `iconos/` (generados una vez con Pillow; la app no lo necesita).
-- La base de datos guarda un punto cada vez que cambia el precio o el stock de una edición (la web solo muestra el último).
-- En la web, «Buscar en N de M tiendas» permite desmarcar tiendas: no se buscan (tampoco con `actualizar` desde la terminal) y sus resultados no se muestran. Al volver a marcar una, se busca en ella enseguida.
-- Un disco que, buscado en todas las tiendas (sin que ninguna falle), no da ningún resultado sale de la lista y deja de buscarse al actualizar. Queda en «Búsquedas sin resultado», al final de la página, desde donde se puede volver a añadir (se busca otra vez; si sigue sin salir nada, vuelve ahí). Los discos que sí tuvieron resultados y ahora están agotados siguen en la lista.
-- Al arrancar la web, si hay tiendas nuevas (en las que aún no se han buscado tus discos), se buscan solas en segundo plano, solo en esas tiendas.
-- Ultra-Local Records, Espai Records, Wah Wah Records, HDS Collectors, Malpais Records, Piula Discos, Escridiscos, La Conxita, Devil Records, Fresno, 10000 Records, El Ártico Discos, Carlos Prince, Botxo Records, Elefant Records, La Bomba Records, MUSICOM, Black Market Records, Sweet Grooves Records, RecycleRockShop y limboman (vendedores de Discogs): necesitan un token personal de Discogs. Créalo en https://www.discogs.com/settings/developers ("Generar nuevo token") y guárdalo, solo el token, en un archivo `discogs_token.txt` en esta carpeta. Sin token, estas tiendas no se usan. Para añadir otro vendedor de Discogs, añade una línea como `espai = TiendaDiscogs("Espai Records", "ESPAIRECORDS")` en `tiendas/discogs.py` y ponla en `TIENDAS`. En cada actualización, de los vendedores pequeños se descarga el inventario de CD entero y en los grandes se hace una búsqueda por disco, lo que suponga menos peticiones (Discogs permite 60 por minuto). Los precios de Discogs no incluyen el envío.
-- Tiendas: Revólver Records, Egebotiga, Disco 100, BCore Disc, Jazz Messengers, Discmedi Blau, Alta Fidelidad, La Metralleta, Nakasha Discos, Discos Comix, Discos Marcapasos, Don Disco, Tremolo Discos, Liquidator Music, Vinylora, Four Skulls, Supersonic Discos, Bloody Mary y ROTOR discos, en `tiendas/`. ROTOR (electrónica, industrial, experimental) tiene web propia: se usa su búsqueda avanzada por título y, si no sale, por artista; cada disco lista sus formatos con precio y stock, y se quedan los de CD (ver `tiendas/rotor.py`). Bloody Mary tiene tienda propia: se usa su buscador (por el título y, si no sale, por el artista); solo lista lo que está a la venta y no tiene página por disco, así que el enlace lleva a su tienda (ver `tiendas/bloodymary.py`). Supersonic es Shopify y se busca como Nakasha, con su buscador, una petición por disco (ver `tiendas/supersonic.py`). En Four Skulls (WooCommerce) muchos discos se venden en CD y vinilo como un solo producto con variantes: se toman el precio y el stock de la variante CD (ver `tiendas/fourskulls.py`). Vinylora (WooCommerce) pide en su robots.txt 10 s entre peticiones y se respeta, así que es la tienda más lenta (unos 10-20 s por disco); los CDs de segunda mano se marcan en el formato (ver `tiendas/vinylora.py`). Liquidator no deja usar su buscador (robots.txt): se descargan sus 5 secciones de CD enteras (unos 800, ~1,5 minutos) una vez por actualización (ver `tiendas/liquidator.py`). De Tremolo (WooCommerce, unos 550 CDs) se descarga la categoría de CD entera una vez por actualización, porque su buscador solo encuentra la frase exacta (ver `tiendas/tremolo.py`). Don Disco (PrestaShop) no tiene ficha técnica: el artista y el formato se sacan del nombre del producto (ver `tiendas/dondisco.py`). Discos Marcapasos tiene web propia: se lee la tabla de resultados de su buscador (ver `tiendas/marcapasos.py`). Discos Comix es WooCommerce con todos los formatos en una categoría: se filtra por su atributo de formato (CD) al buscar, y el estado del disco y la funda se muestra en el formato (ver `tiendas/discoscomix.py`). Nakasha es Shopify: se usa su buscador, una petición por disco, porque el listado completo responde «demasiadas peticiones» (ver `tiendas/nakasha.py`). La Metralleta (Odoo, sobre todo segunda mano) se busca en su web y se abre la ficha de cada CD que coincide para saber el estado del ejemplar, que se muestra en el formato (ver `tiendas/lametralleta.py`). Alta Fidelidad es WooCommerce con los CDs repartidos en subcategorías (también de segunda mano, que se marcan en el formato; ver `tiendas/altafidelidad.py`). Discmedi no deja usar su buscador (robots.txt): se usa el filtro de artista de su catálogo, solo para tus artistas (ver `tiendas/discmedi.py`). Jazz Messengers no deja usar su buscador (robots.txt): se lee su mapa del sitio y solo se abren las fichas de tus artistas (ver `tiendas/jazzmessengers.py`). Disco 100 no es WooCommerce: se leen los datos que trae cada página (ver `tiendas/disco100.py`). BCore es WooCommerce pero con el artista en las etiquetas, el formato en una clasificación propia y los CDs de discos con varios formatos como variantes (ver `tiendas/bcore.py`). Para añadir otra tienda WooCommerce, copia `egebotiga.py`, cambia la web, el id de su categoría de CD y cómo separa artista y título, y añádela a `TIENDAS` en `tiendas/__init__.py`.
+---
 
-## Cómo añadir una tienda tú mismo
+## 7. Tiendas incluidas
+
+**Con web propia (19):** Revólver Records, Egebotiga, Disco 100, BCore Disc, Jazz Messengers y Discmedi Blau (Barcelona), Alta Fidelidad (Oviedo), La Metralleta, Nakasha Discos, Liquidator Music, Four Skulls y ROTOR discos (Madrid), Discos Comix (Murcia), Discos Marcapasos (Granada), Don Disco (Lugo), Tremolo Discos (A Coruña), Vinylora (Vitoria), Supersonic Discos (Santander) y Bloody Mary (Irún).
+
+**En Discogs (21, necesitan el token):** Ultra-Local Records, Wah Wah Records, La Conxita y Black Market Records (Barcelona), Espai Records (Sabadell), HDS Collectors (Terrassa), Malpais Records (Lanzarote), Piula Discos (Almería), Escridiscos y Elefant Records (Madrid), Devil Records (Valencia), Fresno (Mallorca), 10000 Records (Castelldefels), El Ártico Discos (A Coruña), Carlos Prince, RecycleRockShop y limboman (España), Botxo Records (Cerdanyola), La Bomba Records (Oviedo), MUSICOM (Girona) y Sweet Grooves Records (Cáceres).
+
+---
+
+# Parte técnica
+
+Lo que sigue es para quien quiera entender cómo funciona por dentro o añadir tiendas. Para usar CD Tracker no hace falta.
+
+## Órdenes
+
+```bash
+python3 cdtracker.py web                       # abre la web en http://127.0.0.1:8765
+python3 cdtracker.py actualizar                # busca precios de todos los discos
+python3 cdtracker.py anadir "Artista" "Título"  # añade un disco
+python3 cdtracker.py importar discos.txt       # añade discos desde un archivo (ver discos.ejemplo.txt)
+```
+
+## Cómo funciona
+
+- Solo Python 3, sin dependencias. La web escucha solo en `127.0.0.1` (no es accesible desde otros ordenadores).
+- Los datos se guardan en `cdtracker.db` (SQLite) y las portadas en `portadas/`. La base de datos guarda un punto cada vez que cambia el precio o el stock de una edición (la web solo muestra el último).
+- Los iconos de la pestaña y los marcadores están en `iconos/`.
+- Las tiendas desmarcadas en la web no se buscan (tampoco con `actualizar` desde la terminal) y sus resultados no se muestran.
+- Un disco que, buscado en todas las tiendas sin que ninguna falle, no da ningún resultado pasa a «Búsquedas sin resultado» y deja de buscarse. Los discos que tuvieron resultados y ahora están agotados siguen en la lista.
+- Al arrancar la web, si hay tiendas nuevas (en las que aún no se han buscado tus discos), se buscan solas en segundo plano, solo en esas tiendas.
+- Si una tienda falla, se reintenta una vez a los 5 s.
+- Cada tienda se visita como mínimo con 2 s entre peticiones (Vinylora, 10 s, como pide su robots.txt). Se respeta el robots.txt de cada una.
+- Vendedores de Discogs: se usa la API de Discogs con el token (en `discogs_token.txt` o en la variable de entorno `DISCOGS_TOKEN`). De los vendedores pequeños se descarga el inventario de CD entero y en los grandes se hace una búsqueda por disco, lo que suponga menos peticiones (Discogs permite 60 por minuto).
+
+## Cómo se busca en cada tienda
+
+Cada tienda es un archivo en `tiendas/`:
+
+- **WooCommerce** (API pública `/wp-json/wc/store/v1/products`, filtrando por la categoría de CD; ver `tiendas/woocommerce.py`): Revólver, Egebotiga, Alta Fidelidad (CDs repartidos en subcategorías, también de segunda mano), Discos Comix (filtra por su atributo de formato; muestra el estado del disco y la funda), Tremolo (se descarga su categoría de CD entera, unos 550, porque su buscador solo encuentra la frase exacta), Vinylora (10 s entre peticiones; marca la segunda mano) y Four Skulls (toma el precio y el stock de la variante CD de los discos que se venden en CD y vinilo).
+- **BCore:** WooCommerce, pero con el artista en las etiquetas, el formato en una clasificación propia y los CDs de discos con varios formatos como variantes.
+- **Shopify** (buscador `/search/suggest.json`, una petición por disco): Nakasha y Supersonic.
+- **PrestaShop:** Discmedi (su robots.txt prohíbe el buscador: se usa el filtro de artista de su catálogo), Liquidator (prohíbe el buscador: se descargan sus 5 secciones de CD, unos 800, ~1,5 minutos por actualización) y Don Disco (artista y formato se sacan del nombre del producto).
+- **Odoo:** La Metralleta (se abre la ficha de cada CD que coincide para saber el estado del ejemplar).
+- **Webs propias:** Disco 100 (datos de cada página), Jazz Messengers (su robots.txt prohíbe el buscador: se lee su mapa del sitio y solo se abren las fichas de tus artistas), Discos Marcapasos (tabla de resultados de su buscador), Bloody Mary (su buscador, por título y si no por artista; solo lista lo que está a la venta y no tiene página por disco) y ROTOR (búsqueda avanzada; cada disco lista sus formatos con precio y stock).
+- **Discogs:** `tiendas/discogs.py`, una línea por vendedor.
+
+## Cómo añadir una tienda tú mismo (requiere tocar el código)
 
 Cada tienda es un archivo en `tiendas/` con una función `buscar(artista, titulo)`. Para añadir una hay que hacer tres cosas: crearla, registrarla en `tiendas/__init__.py` y reiniciar la web. Al arrancar, la web busca sola todos tus discos en la tienda nueva.
 
@@ -55,7 +244,7 @@ Después, para la web en la terminal con `Ctrl+C` y arráncala otra vez con `pyt
 
 ### Caso 1: un vendedor de Discogs
 
-Es lo más fácil. Hace falta el token de Discogs (ver arriba). Su dirección es del tipo `https://www.discogs.com/seller/NOMBRE/profile`.
+Es lo más fácil. Hace falta el token de Discogs (ver «Tiendas de Discogs: el token»). Su dirección es del tipo `https://www.discogs.com/seller/NOMBRE/profile`.
 
 1. Al final de `tiendas/discogs.py`, junto a los demás, añade:
    ```python
