@@ -95,14 +95,83 @@ def tiendas_sin_buscar(con):
     return [t for t in TIENDAS if t.NOMBRE not in hechas]
 
 
+class ErrorTienda(str):
+    """Un fallo de una tienda con un disco. Es un texto ('Tienda / Artista – Título: causa'),
+    pero guarda también sus partes para poder agrupar los fallos por tienda."""
+
+    def __new__(cls, tienda, disco, causa):
+        e = super().__new__(cls, f"{tienda} / {disco}: {causa}")
+        e.tienda, e.disco, e.causa = tienda, disco, causa
+        return e
+
+
+def causa_legible(e):
+    """Explica en palabras sencillas los fallos más habituales de conexión."""
+    texto = str(e)
+    codigo = getattr(e, "code", None)
+    if "CERTIFICATE_VERIFY_FAILED" in texto:
+        if "expired" in texto:
+            return ("su web tiene el certificado de seguridad caducado "
+                    "(es cosa de la tienda: se arreglará cuando lo renueve)")
+        return "su web tiene un certificado de seguridad no válido"
+    if isinstance(codigo, int):
+        if codigo == 429:
+            return "su web pide que se le hagan menos peticiones (HTTP 429)"
+        if codigo == 403:
+            return "su web ha rechazado la conexión (HTTP 403)"
+        if codigo == 404:
+            return "no se encuentra la página en su web (HTTP 404)"
+        if codigo >= 500:
+            return f"su web está dando errores (HTTP {codigo})"
+    if "timed out" in texto or isinstance(e, TimeoutError):
+        return "su web no ha respondido a tiempo"
+    if "Name or service not known" in texto or "getaddrinfo" in texto or "nodename nor servname" in texto:
+        return "no se encuentra su web (¿falla la conexión a internet?)"
+    if isinstance(e, (ConnectionResetError, ConnectionRefusedError)) or "Connection reset" in texto \
+            or "Connection refused" in texto:
+        return "su web ha cortado la conexión"
+    return texto
+
+
+def agrupar_errores(errores):
+    """Un aviso por tienda en lugar de uno por disco: si una tienda falla con
+    muchos discos (p. ej. porque su web está caída), sale una sola línea."""
+    por_tienda, salida = {}, []
+    for e in errores:
+        if isinstance(e, ErrorTienda):
+            if e.tienda not in por_tienda:
+                por_tienda[e.tienda] = []
+                salida.append(e.tienda)   # sitio de la tienda en la lista
+            por_tienda[e.tienda].append(e)
+        else:
+            salida.append(None)
+            por_tienda[id(e)] = e
+    lineas, otros = [], iter(e for e in errores if not isinstance(e, ErrorTienda))
+    for x in salida:
+        if x is None:
+            lineas.append(str(next(otros)))
+            continue
+        fallos = por_tienda[x]
+        if len(fallos) == 1:
+            lineas.append(str(fallos[0]))
+            continue
+        causas = list(dict.fromkeys(f.causa for f in fallos))
+        n = f"{len(fallos)} discos sin actualizar"
+        if len(causas) == 1:
+            lineas.append(f"{x}: {causas[0]}. {n}.")
+        else:
+            lineas.append(f"{x}: {n} ({'; '.join(causas[:3])}{'…' if len(causas) > 3 else ''}).")
+    return lineas
+
+
 def _guardar_disco(con, d, busquedas, errores, log):
     imagenes_tienda = []  # plan B para la portada
     for tienda, futuro in busquedas:
         try:
             ofertas = futuro.result()
         except Exception as e:  # una tienda caída no debe parar el resto
-            errores.append(f"{tienda.NOMBRE} / {d['artista']} – {d['titulo']}: {e}")
-            log(f"  ERROR {errores[-1]}")
+            errores.append(ErrorTienda(tienda.NOMBRE, f"{d['artista']} – {d['titulo']}", causa_legible(e)))
+            log(f"  ERROR {errores[-1]}" + ("" if errores[-1].causa == str(e) else f" [{e}]"))
             continue
         imagenes_tienda += [(o["imagen"], tienda.NOMBRE) for o in ofertas if o.get("imagen")]
         try:
@@ -158,6 +227,8 @@ def main(argv):
     cmd = argv[0]
     if cmd == "actualizar":
         errores = actualizar(con)
+        if errores:
+            print("\nErrores:\n  " + "\n  ".join(agrupar_errores(errores)))
         sys.exit(1 if errores else 0)
     elif cmd == "anadir" and len(argv) >= 3:
         db.anadir_disco(con, argv[1], argv[2], a_centimos(argv[3]) if len(argv) > 3 else None)

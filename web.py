@@ -9,7 +9,7 @@ from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import db
-from cdtracker import actualizar, tiendas_sin_buscar
+from cdtracker import actualizar, agrupar_errores, tiendas_sin_buscar
 from tiendas import CIUDADES, TIENDAS, WEBS, normalizar
 
 HOST, PUERTO = "127.0.0.1", 8765
@@ -62,7 +62,8 @@ class Actualizador:
 
     def estado(self):
         with self._lock:
-            return {**self._estado, "pendientes": len(self._cola)}
+            return {**self._estado, "errores": agrupar_errores(self._estado["errores"]),
+                    "pendientes": len(self._cola)}
 
     def _progreso(self, hechos, total, actual):
         with self._lock:
