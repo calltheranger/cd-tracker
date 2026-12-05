@@ -4,6 +4,10 @@ CD Tracker te ayuda a encontrar CDs en **tiendas de discos independientes españ
 
 Para cada disco te muestra en qué tiendas está, qué edición es, cuánto cuesta y si les queda alguno. Cada vez que le das a **Actualizar**, vuelve a mirar todas las tiendas y pone al día los precios y el stock.
 
+![CD Tracker: un disco con las tiendas que lo tienen, su edición, formato y precio, del más barato al más caro](docs/captura.png)
+
+*Así se ve un disco en CD Tracker: arriba el precio más barato, y debajo cada tienda que lo tiene con su edición, su formato y su precio. Las ediciones agotadas salen en gris.*
+
 - **Es privado:** funciona solo en tu ordenador. No hay que crear ninguna cuenta y tus discos no se envían a ningún sitio (solo se consultan las webs de las tiendas).
 - **Es gratis** y no necesita instalar nada más que Python, un programa gratuito.
 - **Es respetuoso con las tiendas:** las visita con calma (como mínimo 2 segundos entre visitas a cada tienda) y respeta lo que cada una permite.
