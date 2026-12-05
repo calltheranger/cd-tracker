@@ -1,0 +1,239 @@
+"""Vendedores de Discogs (Ultra-Local Records, Espai Records, Wah Wah Records,
+HDS Collectors, Malpais Records, Piula Discos, Escridiscos, La Conxita,
+Devil Records, Fresno, 10000 Records, El Ártico Discos,
+Carlos Prince, Botxo Records, Elefant Records,
+La Bomba Records, MUSICOM, Black Market Records,
+Sweet Grooves Records, RecycleRockShop, limboman).
+
+Se usa la API oficial de Discogs (api.discogs.com), no la web: sus
+condiciones prohíben rastrear las páginas. La API pide un token personal:
+
+  1. Entra en Discogs > Ajustes > Desarrolladores (discogs.com/settings/developers)
+  2. Pulsa "Generar nuevo token" y cópialo
+  3. Guárdalo en el archivo  discogs_token.txt  junto a cdtracker.py
+     (o en la variable de entorno DISCOGS_TOKEN)
+
+Con token, Discogs permite 60 peticiones por minuto (compartidas por todos los
+vendedores), así que en cada actualización se elige, por vendedor, lo que
+cueste menos peticiones:
+
+- Vendedores pequeños (menos páginas de inventario que discos a buscar): se
+  descarga su inventario de CD entero, 100 artículos por petición, y se busca
+  en local. Se filtra con q=CD (búsqueda de texto no documentada que devuelve
+  los artículos con "CD" en el formato y alguno más); si Discogs dejara de
+  aceptarla, solo sería más lento. Discogs sirve como mucho 100 páginas: si hay
+  más, el resto se lee en orden inverso (ver _inventario).
+- Vendedores grandes: una búsqueda de texto por disco (q=artista título) en su
+  inventario. Cuesta una petición por disco, tenga el vendedor 800 o 15.000 CD.
+En los dos casos el formato y la coincidencia se comprueban en local.
+"""
+import html
+import json
+import os
+import re
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+from . import USER_AGENT, coincide
+
+API = "https://api.discogs.com"
+ARCHIVO_TOKEN = Path(__file__).resolve().parent.parent / "discogs_token.txt"
+PAUSA = 1.1                 # 60 peticiones/minuto como máximo
+CACHE_SEGUNDOS = 20 * 60    # el inventario descargado vale para toda una actualización
+MAX_PAGINAS = 100          # Discogs no sirve más páginas del inventario de otro vendedor
+SOLAPE = 5                 # páginas de más al leer en orden inverso (ver _inventario)
+# El límite es por token, no por vendedor: todas las tiendas de Discogs
+# comparten la pausa (una petición cada 1,1 s en total).
+_ritmo = threading.Lock()
+_ultima_peticion = 0.0
+_ES_CD = re.compile(r"(^|[\s,])(\d+\s*x\s*)?CD($|[\s,])", re.I)   # CD, 2xCD... pero no CDr
+
+
+def _token():
+    t = os.environ.get("DISCOGS_TOKEN", "").strip()
+    if not t and ARCHIVO_TOKEN.is_file():
+        t = ARCHIVO_TOKEN.read_text(encoding="utf-8").strip()
+    return t
+
+
+def hay_token():
+    return bool(_token())
+
+
+def _limpiar_artista(nombre):
+    """Discogs distingue homónimos con '(2)' y marca variantes con '*': 'Cola (3)' -> 'Cola'."""
+    return re.sub(r"\s*\(\d+\)$", "", (nombre or "").replace("*", "")).strip()
+
+
+def _texto_busqueda(artista, titulo):
+    """Artista y título sin signos: con '&', '/', ':'... la búsqueda de Discogs
+    no encuentra nada ('Sly & the Family Stone ...' da 0)."""
+    return " ".join(re.sub(r"[^\w'.]+", " ", f"{artista} {titulo}").split())
+
+
+class TiendaDiscogs:
+    def __init__(self, nombre, vendedor):
+        self.NOMBRE = nombre
+        self.vendedor = vendedor
+        self._cache = None
+        self._cache_t = 0.0
+        self._lock = threading.Lock()
+        self._n_discos = None    # discos a buscar en esta actualización (ver preparar)
+        self._por_disco = None   # None = aún sin decidir
+
+    def preparar(self, n_discos):
+        """Se llama antes de cada actualización con el número de discos a buscar.
+        La primera búsqueda decide qué sale más barato (ver buscar)."""
+        with self._lock:
+            self._n_discos, self._por_disco = n_discos, None
+
+    def _ruta(self):
+        return f"/users/{urllib.parse.quote(self.vendedor)}/inventory"
+
+    def _cache_valida(self):
+        return self._cache is not None and time.monotonic() - self._cache_t < CACHE_SEGUNDOS
+
+    def _decidir(self):
+        """True si sale más barato buscar disco a disco que descargar el inventario.
+        Inventario: una petición por página (más el solape si pasa de 100).
+        Disco a disco: una petición por disco."""
+        with self._lock:
+            if self._por_disco is None:
+                if self._cache_valida() or not self._n_discos:
+                    self._por_disco = False
+                else:
+                    datos = self._get(self._ruta(), {"status": "For Sale", "q": "CD", "per_page": 1})
+                    paginas = -(-(datos.get("pagination") or {}).get("items", 0) // 100)
+                    coste = paginas + (SOLAPE if paginas > MAX_PAGINAS else 0)
+                    self._por_disco = self._n_discos < coste
+            return self._por_disco
+
+    def _get(self, ruta, params):
+        token = _token()
+        if not token:
+            raise RuntimeError(
+                "falta el token de Discogs: créalo en discogs.com/settings/developers "
+                f"y guárdalo en {ARCHIVO_TOKEN.name} (junto a cdtracker.py)")
+        global _ultima_peticion
+        with _ritmo:
+            espera = PAUSA - (time.monotonic() - _ultima_peticion)
+            if espera > 0:
+                time.sleep(espera)
+            _ultima_peticion = time.monotonic()
+        url = API + ruta + "?" + urllib.parse.urlencode(params)
+        req = urllib.request.Request(url, headers={
+            "User-Agent": USER_AGENT, "Accept": "application/json",
+            "Authorization": f"Discogs token={token}"})
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                restantes = r.headers.get("X-Discogs-Ratelimit-Remaining")
+                datos = json.load(r)
+        except urllib.error.HTTPError as e:
+            if e.code == 401:
+                raise RuntimeError("Discogs no acepta el token (¿está bien copiado en discogs_token.txt?)") from None
+            if e.code == 429:  # límite superado: esperar un minuto y repetir una vez
+                time.sleep(60)
+                return self._get(ruta, params)
+            raise
+        if restantes is not None and int(restantes) < 3:
+            time.sleep(60)  # cerca del límite: dejar que se recupere
+        return datos
+
+    def _inventario(self):
+        """Todos los artículos en venta del vendedor (con caché de unos minutos)."""
+        with self._lock:
+            if self._cache_valida():
+                return self._cache
+            # Discogs solo deja leer 100 páginas (10.000 artículos) del inventario de
+            # otro vendedor: la 101 da 403. Si hay más, se leen las 100 primeras por
+            # artista de la A a la Z y lo que falta de la Z a la A. Se ordena por
+            # artista y no por fecha de alta porque las tiendas suben lotes enteros
+            # a la vez: con tantos empates justo en el corte se perdían ~1.250 de
+            # 14.728 en HDS. Por artista solo empata el del corte, y para cubrirlo
+            # se leen unas páginas de más.
+            ruta = self._ruta()
+            articulos = {}
+
+            def leer(orden, hasta):
+                pagina, pags = 1, 1
+                while pagina <= min(hasta, MAX_PAGINAS):
+                    datos = self._get(ruta, {"status": "For Sale", "q": "CD", "per_page": 100, "page": pagina,
+                                             "sort": "artist", "sort_order": orden})
+                    for a in datos.get("listings", []):
+                        articulos[a["id"]] = a
+                    pags = (datos.get("pagination") or {}).get("pages", 1)
+                    if pagina >= pags:
+                        break
+                    pagina += 1
+                return pags
+
+            pags = leer("asc", MAX_PAGINAS)
+            if pags > MAX_PAGINAS:
+                leer("desc", pags - MAX_PAGINAS + SOLAPE)
+            self._cache, self._cache_t = list(articulos.values()), time.monotonic()
+            return self._cache
+
+    def buscar(self, artista, titulo):
+        if self._decidir():
+            # Búsqueda de texto en el inventario del vendedor (la misma que su web)
+            datos = self._get(self._ruta(), {"status": "For Sale", "q": _texto_busqueda(artista, titulo), "per_page": 100})
+            articulos = datos.get("listings", [])
+        else:
+            articulos = self._inventario()
+        return self._ofertas(articulos, artista, titulo)
+
+    def _ofertas(self, articulos, artista, titulo):
+        salida = []
+        for a in articulos:
+            rel = a.get("release") or {}
+            if not _ES_CD.search(rel.get("format") or ""):
+                continue
+            art = _limpiar_artista(html.unescape(rel.get("artist") or ""))
+            tit = html.unescape(rel.get("title") or "")
+            if not coincide(artista, titulo, art, tit):
+                continue
+            precio = a.get("price") or {}
+            if (precio.get("currency") or "EUR") != "EUR":
+                continue  # solo se comparan precios en euros
+            estado = a.get("condition") or ""
+            # "Mint (M)" -> "M": más corto para la columna de formato
+            corto = re.search(r"\(([^)]+)\)", estado)
+            salida.append({
+                "tienda": self.NOMBRE,
+                "producto_id": str(a["id"]),
+                "nombre": f"{art} – {tit}",
+                "url": a.get("uri") or f"https://www.discogs.com/sell/item/{a['id']}",
+                "precio": round(float(precio.get("value", 0)) * 100),
+                "en_stock": a.get("status", "For Sale") == "For Sale",
+                "formato": (rel.get("format") or "CD") + (f" · {corto[1] if corto else estado}" if estado else ""),
+                "sello": (rel.get("label") or None) if isinstance(rel.get("label"), str) else None,
+                "imagen": rel.get("thumbnail") or None,
+            })
+        return salida
+
+
+ultralocal = TiendaDiscogs("Ultra-Local Records", "ultralocal")
+espai = TiendaDiscogs("Espai Records", "ESPAIRECORDS")
+wahwah = TiendaDiscogs("Wah Wah Records", "WahWahRecords")
+hds = TiendaDiscogs("HDS Collectors", "HDS-COLLECTORS")
+malpais = TiendaDiscogs("Malpais Records", "Malpais")
+piula = TiendaDiscogs("Piula Discos", "Piula")
+escridiscos = TiendaDiscogs("Escridiscos", "Escridiscos")
+conxita = TiendaDiscogs("La Conxita", "laconxitarecords")
+devil = TiendaDiscogs("Devil Records", "DEVILRECORDS")
+fresno = TiendaDiscogs("Fresno", "FRESNO-MALLORCA")
+diezmil = TiendaDiscogs("10000 Records", "10000Records")
+artico = TiendaDiscogs("El Ártico Discos", "ElArticoDiscos")
+carlosprince = TiendaDiscogs("Carlos Prince", "CarlosPrince")
+botxo = TiendaDiscogs("Botxo Records", "Botxo")
+elefant = TiendaDiscogs("Elefant Records", "ElefantRecords")
+labomba = TiendaDiscogs("La Bomba Records", "labombarecords1")
+musicom = TiendaDiscogs("MUSICOM", "musicom.es")
+blackmarket = TiendaDiscogs("Black Market Records", "Black.Market.Records")
+sweetgrooves = TiendaDiscogs("Sweet Grooves Records", "SweetGroovesrecords")
+recyclerock = TiendaDiscogs("RecycleRockShop", "RecycleRockShop")
+limboman = TiendaDiscogs("limboman", "limboman")

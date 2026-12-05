@@ -1,0 +1,786 @@
+"""Web local (solo 127.0.0.1) para ver y gestionar la lista de CDs."""
+import json
+import re
+import threading
+import urllib.parse
+from html import escape
+from http.cookies import SimpleCookie
+from pathlib import Path
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import db
+from cdtracker import actualizar, tiendas_sin_buscar
+from tiendas import CIUDADES, TIENDAS, WEBS, normalizar
+
+HOST, PUERTO = "127.0.0.1", 8765
+
+
+class Actualizador:
+    """Hace las actualizaciones en segundo plano, una detrás de otra, para que
+    la web responda al momento. Los trabajos son None (todos los discos), el
+    id de un disco (al añadirlo o al pulsar ↻) o una lista de tiendas (todos los
+    discos, pero solo en esas tiendas: las recién añadidas, al arrancar)."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._cola = []
+        self._hilo = None
+        self._nuevos = set()   # discos recién añadidos: se muestra «Buscando…»
+        self._estado = {"en_curso": False, "hechos": 0, "total": 0, "actual": None,
+                        "errores": [], "apartados": [], "terminado": None, "solo_tiendas": None,
+                        "rastreando": False}
+
+    def pedir(self, disco_id=None, nuevo=False):
+        """nuevo: disco recién añadido (o devuelto a la lista), no una actualización."""
+        with self._lock:
+            if nuevo and disco_id is not None:
+                self._nuevos.add(disco_id)
+            # Sin duplicados: si ya se van a actualizar todos, un disco suelto sobra.
+            if disco_id not in self._cola and None not in self._cola:
+                if disco_id is None:  # y la búsqueda en tiendas nuevas, también
+                    self._cola = [t for t in self._cola if not isinstance(t, list)]
+                self._cola.append(disco_id)
+            self._arrancar()
+
+    def pedir_tiendas(self, tiendas):
+        with self._lock:
+            if None not in self._cola:
+                self._cola.append(list(tiendas))
+            self._arrancar()
+
+    def _arrancar(self):
+        """Pone en marcha el hilo si no está trabajando (con self._lock cogido)."""
+        if not (self._hilo and self._hilo.is_alive()):
+            self._estado.update(en_curso=True, hechos=0, total=0, actual=None, errores=[], apartados=[],
+                                rastreando=self._es_nuevo(self._cola[0]) if self._cola else False)
+            self._hilo = threading.Thread(target=self._trabajar, daemon=True)
+            self._hilo.start()
+
+    def _es_nuevo(self, trabajo):
+        # Los trabajos de tiendas nuevas son listas (no se pueden buscar en un set)
+        return not isinstance(trabajo, list) and trabajo in self._nuevos
+
+    def estado(self):
+        with self._lock:
+            return {**self._estado, "pendientes": len(self._cola)}
+
+    def _progreso(self, hechos, total, actual):
+        with self._lock:
+            self._estado.update(hechos=hechos, total=total, actual=actual)
+
+    def _trabajar(self):
+        while True:
+            with self._lock:
+                if not self._cola:
+                    self._estado.update(en_curso=False, actual=None, terminado=db.ahora())
+                    return
+                trabajo = self._cola.pop(0)
+                solo = trabajo if isinstance(trabajo, list) else None
+                self._estado["solo_tiendas"] = ", ".join(t.NOMBRE for t in solo) if solo else None
+                self._estado["rastreando"] = self._es_nuevo(trabajo)
+                if not solo:
+                    self._nuevos.discard(trabajo)
+            con = db.conectar()
+            apartados = []
+            try:
+                if solo:
+                    errores = actualizar(con, tiendas=solo, log=lambda *_: None, progreso=self._progreso)
+                else:
+                    errores = actualizar(con, solo_disco=trabajo, log=lambda *_: None, progreso=self._progreso,
+                                         apartados=apartados)
+            except Exception as e:  # que un fallo inesperado no deje la cola colgada
+                errores = [f"Error inesperado: {e}"]
+            finally:
+                con.close()
+            with self._lock:
+                self._estado["errores"] += errores
+                self._estado["apartados"] += apartados
+
+
+actualizador = Actualizador()
+
+
+def euros(c):
+    return "—" if c is None else f"{c / 100:.2f} €".replace(".", ",")
+
+
+def _clave_copia(o):
+    """Dos ofertas son copias del mismo disco si coinciden tienda, nombre (sin el
+    formato entre paréntesis del final: 'Murmur' = 'Murmur (CD)') y formato sin el
+    estado ni la nota entre paréntesis ('CD (disco M, funda M)' = 'CD (2ª mano)' = 'CD').
+    Da igual el estado del ejemplar, el sello y si está agotado."""
+    nombre = re.sub(r"\s*\([^()]*\b(cd|cds|vinilo|lp)\b[^()]*\)\s*$", "", o["nombre"], flags=re.I)
+    formato = re.sub(r"\s*\(.*\)\s*$", "", o["formato"] or "")
+    return (o["tienda"], normalizar(nombre), normalizar(formato))
+
+
+def sin_copias_iguales(ofertas):
+    """De las copias de un mismo disco en una tienda (tiendas de segunda mano con
+    varios ejemplares) se deja solo la más barata con stock (o la más barata, si
+    no hay ninguna con stock); 'copias' dice cuántas había."""
+    grupos = {}
+    for o in sorted(ofertas, key=lambda o: (not o["en_stock"], o["precio"])):
+        grupos.setdefault(_clave_copia(o), []).append(o)
+    return [{**g[0], "copias": len(g)} for g in grupos.values()]
+
+
+def ofertas_de(con, disco_id):
+    """Ediciones del disco con su último precio (también descartadas y de tiendas apagadas)."""
+    salida = []
+    for o in con.execute("SELECT * FROM ofertas WHERE disco_id=?", (disco_id,)):
+        actual = con.execute(
+            "SELECT precio, en_stock FROM precios WHERE oferta_id=? ORDER BY fecha DESC LIMIT 1", (o["id"],)
+        ).fetchone()
+        if actual:
+            salida.append({**dict(o), "precio": actual["precio"], "en_stock": bool(actual["en_stock"])})
+    return salida
+
+
+def copias_de(con, oferta_id):
+    """Ids de la oferta y de sus copias iguales (ver sin_copias_iguales)."""
+    fila = con.execute("SELECT disco_id FROM ofertas WHERE id=?", (oferta_id,)).fetchone()
+    if not fila:
+        return []
+    todas = ofertas_de(con, fila["disco_id"])
+    esta = next((o for o in todas if o["id"] == oferta_id), None)
+    if not esta:
+        return [oferta_id]
+    return [o["id"] for o in todas if _clave_copia(o) == _clave_copia(esta)]
+
+
+def datos(con):
+    apagadas = db.tiendas_apagadas(con)
+    discos = []
+    for d in con.execute("SELECT * FROM discos WHERE sin_resultados IS NULL ORDER BY artista COLLATE NOCASE, titulo COLLATE NOCASE"):
+        ofertas, descartadas = [], 0
+        for o in con.execute("SELECT * FROM ofertas WHERE disco_id=? ORDER BY tienda, nombre", (d["id"],)):
+            if o["tienda"] in apagadas:
+                continue  # tienda apagada: no se busca ni se enseña
+            if o["descartada"]:
+                descartadas += 1
+                continue
+            actual = con.execute(
+                "SELECT precio, en_stock FROM precios WHERE oferta_id=? ORDER BY fecha DESC LIMIT 1", (o["id"],)
+            ).fetchone()
+            if not actual:
+                continue
+            ofertas.append({**dict(o), "precio": actual["precio"], "en_stock": bool(actual["en_stock"])})
+        ofertas = sin_copias_iguales(ofertas)
+        en_stock = [o for o in ofertas if o["en_stock"]]
+        mejor = min(en_stock, key=lambda o: o["precio"]) if en_stock else None
+        discos.append({**dict(d), "ofertas": sorted(ofertas, key=lambda o: (not o["en_stock"], o["precio"])),
+                       "mejor": mejor, "descartadas": descartadas})
+    return discos
+
+
+LOGO = (
+    "<svg class='logo' viewBox='0 0 32 32' aria-hidden='true'>"
+    "<defs><linearGradient id='brillo' x1='0' y1='0' x2='1' y2='1'>"
+    "<stop offset='0' stop-color='#c9d6e8'/><stop offset='.3' stop-color='#f3d9f0'/>"
+    "<stop offset='.5' stop-color='#d6f0e4'/><stop offset='.7' stop-color='#f6ecc8'/>"
+    "<stop offset='1' stop-color='#b9c4d6'/></linearGradient></defs>"
+    "<circle cx='16' cy='16' r='15' fill='url(#brillo)' stroke='#8a93a3' stroke-width='1'/>"
+    "<path d='M16 5a11 11 0 0 1 11 11' fill='none' stroke='#fff' stroke-width='1.6' stroke-linecap='round' opacity='.8'/>"
+    "<path d='M16 27A11 11 0 0 1 5 16' fill='none' stroke='#fff' stroke-width='1.6' stroke-linecap='round' opacity='.5'/>"
+    "<circle cx='16' cy='16' r='5' fill='#e9ecf1' stroke='#8a93a3' stroke-width='.8'/>"
+    "<circle cx='16' cy='16' r='2' fill='var(--bg)' stroke='#8a93a3' stroke-width='.8'/></svg>")
+# Iconos de la pestaña y de los marcadores (Firefox guarda el del marcador a
+# partir de estos). favicon.svg sale del mismo dibujo; .ico y .png se generaron
+# una vez con Pillow y están en iconos/.
+CARPETA_ICONOS = Path(__file__).resolve().parent / "iconos"
+ICONOS = {
+    "/favicon.ico": ("favicon.ico", "image/x-icon"),
+    "/iconos/favicon.svg": (None, "image/svg+xml"),
+    "/iconos/icono-180.png": ("icono-180.png", "image/png"),
+    "/iconos/icono-512.png": ("icono-512.png", "image/png"),
+}
+FAVICON_SVG = (LOGO.replace(" class='logo'", " xmlns='http://www.w3.org/2000/svg'")
+               .replace(" aria-hidden='true'", "").replace(" fill='var(--bg)'", " fill='none'"))
+LINKS_ICONOS = ("<link rel='icon' href='/favicon.ico' sizes='48x48'>"
+                "<link rel='icon' href='/iconos/favicon.svg' type='image/svg+xml'>"
+                "<link rel='apple-touch-icon' href='/iconos/icono-180.png'>")
+
+
+CSS = """
+:root{--bg:#f6f5f2;--card:#fff;--ink:#1d1d1f;--muted:#6b6b70;--line:#e4e2dd;--accent:#2f5d9e;
+--ok:#1f7a4d;--ok-bg:#e3f3ea;--warn:#9a5b00;--warn-bg:#fdf0d9;--off:#a0a0a5}
+@media (prefers-color-scheme:dark){:root{--bg:#141416;--card:#1e1e21;--ink:#ececee;--muted:#9a9aa0;
+--line:#2e2e33;--accent:#8fb3ec;--ok:#6fd3a0;--ok-bg:#163326;--warn:#f0b866;--warn-bg:#3a2a10;--off:#6a6a70}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);
+font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:980px;margin:0 auto;padding:28px 20px 60px}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+h1{font-size:22px;margin:0;letter-spacing:-.01em;display:flex;align-items:center;gap:8px;flex-wrap:wrap}h1 .logo{width:28px;height:28px;flex:none}h1 small{font-weight:400;color:var(--muted);font-size:14px}
+form{margin:0}button,input{font:inherit}
+button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--accent)}button.primario{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+button.link{border:none;background:none;color:var(--muted);padding:2px 6px;font-size:13px}button.link:hover{color:var(--ink)}
+.anadir{display:flex;gap:8px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:22px}
+.anadir input{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:6px 10px;flex:1 1 160px;min-width:0}
+.anadir .caja{flex:1 1 160px}.anadir .caja input{flex:1;padding-right:30px}
+.caja{position:relative;display:flex;min-width:0}
+.caja input::-webkit-search-cancel-button{display:none}
+.limpiar{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:22px;height:22px;padding:0;border:0;border-radius:50%;background:none;color:var(--muted);font-size:15px;line-height:22px;cursor:pointer}
+.limpiar:hover{background:var(--line);color:var(--ink)}
+.msg{background:var(--warn-bg);color:var(--warn);border-radius:8px;padding:10px 8px 10px 14px;margin-bottom:16px;white-space:pre-wrap;
+display:flex;align-items:flex-start;gap:10px}.msg span{flex:1}
+.msg .cerrar{flex:none;width:24px;height:24px;padding:0;border:0;border-radius:50%;background:none;color:inherit;font-size:15px;line-height:24px;cursor:pointer}
+.msg .cerrar:hover{background:rgba(0,0,0,.08)}
+.msg{transition:opacity .4s}.msg.fuera{opacity:0}
+.disco{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:14px;overflow:hidden}
+.cab{display:flex;align-items:center;gap:14px;padding:14px 16px;flex-wrap:wrap}
+.cab .nombre{flex:1 1 240px}.cab .art{font-weight:600}.cab .tit{color:var(--muted)}.cab .anio{color:var(--off)}
+.mejor{text-align:right}.mejor .p{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+.mejor .s{font-size:12px;color:var(--muted)}
+.chip{display:inline-block;font-size:12px;border-radius:99px;padding:1px 8px;margin-left:6px;vertical-align:2px}
+.chip.obj{border:1px solid var(--line);color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:8px 16px;border-top:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-weight:500;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.quitar{width:1%;padding-left:4px}td.quitar button{color:var(--off);font-size:13px}td.quitar button:hover{color:var(--ink)}
+.descartadas{padding:6px 16px 12px;color:var(--muted);font-size:13px}.descartadas button{font-size:13px}
+tr.agotado td{color:var(--off)}a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+.copias{color:var(--muted);font-size:12px;margin-left:4px}
+.vacio{padding:10px 16px 14px;color:var(--muted);font-size:14px}
+.pie{color:var(--muted);font-size:13px;margin-top:24px}
+.sin-res{margin-top:24px;font-size:14px}.sin-res summary{cursor:pointer;color:var(--muted)}.sin-res summary:hover{color:var(--ink)}
+.sin-res .nota{color:var(--muted);font-size:13px;margin:8px 0}.sin-res ul{list-style:none;margin:0;padding:0;
+background:var(--card);border:1px solid var(--line);border-radius:12px}
+.sin-res li{display:flex;align-items:center;gap:6px;padding:8px 10px 8px 16px;border-top:1px solid var(--line)}
+.sin-res li:first-child{border-top:0}.sin-res li>span{flex:1}.sin-res .art{font-weight:600}
+.sin-res .tit{color:var(--muted)}.sin-res .fecha{color:var(--off);font-size:13px}.sin-res .todos{margin-top:6px;display:flex;align-items:center;gap:6px;color:var(--muted)}
+.portada{width:56px;height:56px;border-radius:6px;object-fit:cover;flex:none;background:var(--line);
+box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.portada.vacia{display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:22px;box-shadow:none}
+button:disabled{opacity:.6;cursor:default}
+.progreso{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-bottom:16px}
+.progreso .txt{font-size:14px;color:var(--muted);margin-bottom:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.progreso .barra{height:6px;background:var(--line);border-radius:99px;overflow:hidden}
+.progreso .barra div{height:100%;width:0;background:var(--accent);border-radius:99px;transition:width .4s}
+.acciones{display:flex;align-items:center;gap:14px}
+.vista{display:flex;justify-content:space-between;align-items:center;gap:10px 18px;flex-wrap:wrap;
+font-size:14px;margin:-6px 2px 14px}
+.vista .orden,.vista .filtros{display:flex;align-items:center;gap:4px 16px;flex-wrap:wrap}
+.vista .orden{gap:4px}.vista .etq{color:var(--muted);margin-right:6px}
+.vista .orden a,.vista .orden .activo{padding:3px 10px;border-radius:99px;border:1px solid transparent}
+.vista .orden .activo{background:var(--card);border-color:var(--line);color:var(--ink);font-weight:500}
+.vista .orden a{color:var(--muted)}.vista .orden a:hover{color:var(--ink);text-decoration:none}
+.vista.tiendas{margin-top:-4px}
+a.tienda{white-space:nowrap;color:inherit;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+a.tienda:hover{color:var(--accent);text-decoration-color:currentColor}
+[hidden]{display:none!important}
+.buscar{display:flex;align-items:center;gap:10px;margin:-6px 2px 14px;font-size:14px}
+.buscar .caja{flex:0 1 320px}
+.buscar .caja input{flex:1;min-width:0;padding:6px 30px 6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+.buscar-en{position:relative;margin-left:auto;color:var(--muted)}
+.buscar-en summary{cursor:pointer;padding:3px 10px;border-radius:99px;list-style:none}
+.buscar-en summary::-webkit-details-marker{display:none}
+.buscar-en summary::after{content:" ▾"}.buscar-en[open] summary::after{content:" ▴"}
+.buscar-en summary:hover,.buscar-en[open] summary{color:var(--ink);background:var(--card)}
+.buscar-en form{position:absolute;right:0;top:calc(100% + 6px);z-index:5;width:min(340px,94vw);background:var(--card);
+ border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.12);color:var(--ink)}
+.buscar-en .casillas{display:flex;flex-direction:column;gap:6px}
+.buscar-en label{display:flex;gap:6px;align-items:center;cursor:pointer;white-space:nowrap}
+.buscar-en .ciudad{color:var(--muted);margin-left:-2px}
+.buscar-en .web{color:var(--muted);padding:0 4px;border-radius:4px}.buscar-en .web:hover{color:var(--accent);background:var(--line);text-decoration:none}
+.pie-tiendas{display:flex;flex-direction:column;gap:10px;margin-top:12px;font-size:12px;color:var(--muted)}
+.pie-tiendas button{align-self:flex-end}
+.vista .n{color:var(--muted)}.vista .n:empty{display:none}
+.vista .filtros a{color:var(--muted)}.vista .filtros a:hover{color:var(--ink)}.vista .apagado{color:var(--off)}
+"""
+
+
+JS_LIMPIAR = """
+(function () {
+  // Botón ✕ de las cajas de texto (.caja): solo se ve si hay algo escrito; al
+  // pulsarlo borra, avisa a quien escuche la caja (p. ej. el buscador) y deja el cursor.
+  document.querySelectorAll('.caja').forEach(function (c) {
+    var caja = c.querySelector('input'), boton = c.querySelector('.limpiar');
+    function mirar() { boton.hidden = !caja.value; }
+    caja.addEventListener('input', mirar);
+    boton.addEventListener('click', function () {
+      caja.value = ''; caja.dispatchEvent(new Event('input')); caja.focus();
+    });
+    mirar();
+  });
+})();
+"""
+
+
+JS_BUSCAR = """
+(function () {
+  // Filtra en el navegador, mientras se escribe, por artista (sin tildes ni mayúsculas).
+  // Se guarda en sessionStorage para que no se pierda al recargar (p. ej. al acabar una actualización).
+  var caja = document.getElementById('buscar-artista'), total = %d;
+  var discos = document.querySelectorAll('section.disco'), cont = document.getElementById('mostrados');
+  var nada = document.getElementById('buscar-nada');
+  function norm(t) {
+    return t.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+            .replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+  }
+  function filtrar() {
+    var q = norm(caja.value), n = 0;
+    sessionStorage.setItem('buscar-artista', caja.value);
+    discos.forEach(function (d) {
+      var ver = !q || (' ' + d.dataset.artista).indexOf(' ' + q) >= 0;   // desde el principio de una palabra
+      d.hidden = !ver; if (ver) n++;
+    });
+    cont.textContent = total + ' en seguimiento' + (n === total ? '' : ' · ' + n + (n === 1 ? ' mostrado' : ' mostrados'));
+    nada.hidden = !(q && n === 0);
+  }
+  caja.addEventListener('input', filtrar);
+  caja.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { caja.value = ''; caja.dispatchEvent(new Event('input')); }
+  });
+  caja.value = sessionStorage.getItem('buscar-artista') || '';
+  filtrar();
+})();
+"""
+
+
+JS_PROGRESO = """
+(function () {
+  var txt = document.getElementById('progreso-txt'), barra = document.getElementById('progreso-barra');
+  function mirar() {
+    fetch('/estado', {cache: 'no-store'}).then(function (r) { return r.json(); }).then(function (e) {
+      if (!e.en_curso) {
+        // Terminado: recargar para ver los precios nuevos (y los errores, si los hubo)
+        // Los errores se quedan hasta cerrarlos; el aviso de discos apartados se va solo.
+        var q = [];
+        if (e.errores.length) q.push('msg=' + encodeURIComponent(e.errores.join('\\n')));
+        if (e.apartados.length)
+          q.push('aviso=' + encodeURIComponent('Sin ningún resultado; pasa a «Búsquedas sin resultado»: '
+                                               + e.apartados.join(', ')));
+        location.href = '/' + (q.length ? '?' + q.join('&') : '');
+        return;
+      }
+      var t = e.solo_tiendas ? 'Buscando en tiendas nuevas (' + e.solo_tiendas + ')…'
+            : e.rastreando ? 'Buscando…' : 'Actualizando…';
+      if (e.total > 1) t += ' ' + e.hechos + ' de ' + e.total;
+      if (e.actual) t += ' · ' + e.actual;
+      if (e.pendientes) t += ' (y ' + e.pendientes + ' más en cola)';
+      txt.textContent = t;
+      barra.style.width = (e.total ? Math.round(100 * e.hechos / e.total) : 0) + '%';
+      setTimeout(mirar, 1500);
+    }).catch(function () { setTimeout(mirar, 3000); });
+  }
+  mirar();
+})();
+"""
+
+
+# Clave corta de cada tienda para la URL y la cookie: "Disco 100" -> "disco-100"
+CLAVES_TIENDA = {normalizar(t.NOMBRE).replace(" ", "-"): t.NOMBRE for t in TIENDAS}
+CLAVE_DE = {v: k for k, v in CLAVES_TIENDA.items()}
+
+# Opciones de vista: se guardan en cookies; el primer valor es el de por defecto.
+PREFERENCIAS = {
+    "agotados": ("0", "1"),                  # mostrar ediciones agotadas (y los discos sin stock)
+    "orden": ("artista", "barato", "caro"),
+    "tienda": ("todas", *CLAVES_TIENDA),     # ver solo lo de una tienda
+}
+ORDENES = {"artista": "Artista", "barato": "Más barato", "caro": "Más caro"}
+
+
+def leer_preferencias(cabecera_cookie):
+    galleta = SimpleCookie()
+    try:
+        galleta.load(cabecera_cookie or "")
+    except Exception:
+        pass
+    return {k: (galleta[k].value if k in galleta and galleta[k].value in v else v[0])
+            for k, v in PREFERENCIAS.items()}
+
+
+def ordenar(filas, orden):
+    """filas: lista de (disco, ediciones visibles, mejor visible). Los discos sin precio van al final."""
+    por_artista = lambda f: (f[0]["artista"].casefold(), f[0]["titulo"].casefold())
+    filas = sorted(filas, key=por_artista)
+    if orden in ("barato", "caro"):
+        signo = 1 if orden == "barato" else -1
+        filas.sort(key=lambda f: (f[2] is None, signo * (f[2] or {"precio": 0})["precio"]))
+    return filas
+
+
+def enlace_tienda(nombre):
+    """Nombre de tienda que, al pulsarlo, filtra la lista por esa tienda."""
+    clave = CLAVE_DE.get(nombre)
+    if not clave:
+        return escape(nombre)
+    return (f"<a class='tienda' href='/?tienda={clave}' title='Ver solo los discos de {escape(nombre)}'>"
+            f"{escape(nombre)}</a>")
+
+
+def panel_tiendas(apagadas):
+    """Desplegable para elegir en qué tiendas buscar."""
+    n = len(TIENDAS) - len(apagadas)
+    casillas = "".join(
+        f"<label><input type='checkbox' name='tienda' value='{clave}'"
+        f"{'' if nombre in apagadas else ' checked'}> {escape(nombre)}"
+        + (f" <span class='ciudad'>({escape(CIUDADES[nombre])})</span>" if nombre in CIUDADES else "")
+        + (f" <a class='web' href='{escape(WEBS[nombre])}' target='_blank' rel='noopener' "
+           f"title='Abrir la web de {escape(nombre)}'>↗</a>" if nombre in WEBS else "")
+        + "</label>"
+        for clave, nombre in sorted(CLAVES_TIENDA.items(), key=lambda kv: normalizar(kv[1])))
+    return (f"<details class='buscar-en'><summary>Buscar en {n} de {len(TIENDAS)} tiendas</summary>"
+            f"<form method='post' action='/tiendas'><div class='casillas'>{casillas}</div>"
+            "<div class='pie-tiendas'><span>Las tiendas desmarcadas no se buscan y sus resultados no se muestran. "
+            "Al volver a marcar una, se busca en ella enseguida.</span>"
+            "<button class='primario'>Guardar</button></div></form></details>")
+
+
+def barra_tiendas(prefs, por_tienda, apagadas=()):
+    """Selector de tienda; solo se muestra cuando hay una tienda elegida."""
+    if prefs["tienda"] == "todas":
+        return ""
+    opciones = ["<a href='/?tienda=todas'>Todas</a>"]
+    for clave, nombre in CLAVES_TIENDA.items():
+        if nombre in apagadas:
+            continue
+        texto = f"{escape(nombre)} ({por_tienda.get(nombre, 0)})"
+        opciones.append(f"<span class='activo'>{texto}</span>" if prefs["tienda"] == clave
+                        else f"<a href='/?tienda={clave}'>{texto}</a>")
+    return (f"<nav class='vista tiendas'><div class='orden'><span class='etq'>Tienda:</span>{''.join(opciones)}</div>"
+            "<div class='filtros'><a href='/?tienda=todas'>✕ Quitar filtro de tienda</a></div></nav>")
+
+
+def barra_vista(prefs, n_agotados, mostrados=""):
+    orden = " ".join(
+        f"<span class='activo'>{t}</span>" if prefs["orden"] == k else f"<a href='/?orden={k}'>{t}</a>"
+        for k, t in ORDENES.items())
+    if prefs["agotados"] == "1":
+        agotados = "<a href='/?agotados=0'>Ocultar agotados</a>"
+    elif n_agotados:
+        agotados = f"<a href='/?agotados=1'>Mostrar agotados ({n_agotados})</a>"
+    else:
+        agotados = "<span class='apagado' title='Ninguna edición agotada ahora mismo'>Sin agotados</span>"
+    return (f"<nav class='vista'><div class='orden'><span class='etq'>Ordenar:</span>{orden}</div>"
+            f"<div class='filtros'><span class='n' id='mostrados'>{mostrados}</span>{agotados}</div></nav>")
+
+
+def lista_sin_resultados(con):
+    """Discos apartados porque al buscarlos no salió nada: se pueden volver a añadir."""
+    filas = db.discos_sin_resultados(con)
+    if not filas:
+        return ""
+    h = [f"<details class='sin-res'><summary>Búsquedas sin resultado ({len(filas)})</summary>"
+         "<p class='nota'>No se encontraron en CD en ninguna tienda y ya no se buscan al actualizar. "
+         "Al volver a añadir uno se busca otra vez; si sigue sin salir nada, vuelve aquí.</p><ul>"]
+    for d in filas:
+        h.append(f"<li><span><span class='art'>{escape(d['artista'])}</span> "
+                 f"<span class='tit'>– {escape(d['titulo'])}</span> "
+                 f"<span class='fecha'>· {escape(d['sin_resultados'][:10])}</span></span>"
+                 f"<form method='post' action='/reactivar'><input type='hidden' name='id' value='{d['id']}'>"
+                 "<button class='link' title='Volver a la lista y buscarlo otra vez'>Volver a añadir</button></form>"
+                 f"<form method='post' action='/borrar' onsubmit=\"return confirm('¿Borrarlo también de aquí?')\">"
+                 f"<input type='hidden' name='id' value='{d['id']}'><button class='link' title='Borrar'>✕</button></form></li>")
+    h.append("</ul>")
+    if len(filas) > 1:
+        h.append("<div class='todos'><form method='post' action='/reactivar'>"
+                 "<button class='link'>Volver a añadir todos</button></form> · "
+                 f"<form method='post' action='/borrar_sin_resultados' onsubmit=\"return confirm("
+                 f"'¿Borrar los {len(filas)} discos de esta lista? No se puede deshacer.')\">"
+                 "<button class='link'>Borrar todos</button></form></div>")
+    h.append("</details>")
+    return "".join(h)
+
+
+def recuperar(d):
+    """Aviso de ediciones descartadas en un disco, con botón para volver a mostrarlas."""
+    n = d["descartadas"]
+    if not n:
+        return ""
+    return (f"<form class='descartadas' method='post' action='/recuperar'>"
+            f"<input type='hidden' name='id' value='{d['id']}'>"
+            f"{n} {'edición descartada' if n == 1 else 'ediciones descartadas'} · "
+            f"<button class='link'>Volver a mostrar</button></form>")
+
+
+def caja_mensaje(texto, param, segundos=0):
+    """Aviso arriba con ✕ para cerrarlo. Al cerrarlo se quita también ?<param>= de la
+    dirección, para que no vuelva al recargar. Con segundos, se cierra solo."""
+    cerrar = ("var c=this.closest('.msg');c.remove();var u=new window.URL(location.href);"
+              f"u.searchParams.delete('{param}');history.replaceState(null,'',u.pathname+u.search+u.hash)")
+    h = (f"<div class='msg'><span>{escape(texto)}</span>"
+         f"<button type='button' class='cerrar' title='Cerrar' aria-label='Cerrar' onclick=\"{cerrar}\">✕</button></div>")
+    if segundos:
+        h += ("<script>(function(b){setTimeout(function(){var c=b.closest('.msg');c.classList.add('fuera');"
+              f"setTimeout(function(){{if(c.isConnected)b.click();}},400);}},{segundos * 1000});}})"
+              "(document.currentScript.previousElementSibling.querySelector('.cerrar'));</script>")
+    return h
+
+
+def pagina(con, mensaje="", prefs=None, aviso=""):
+    prefs = prefs or leer_preferencias("")
+    ver_agotados = prefs["agotados"] == "1"
+    est = actualizador.estado()
+    discos = datos(con)
+    apagadas = db.tiendas_apagadas(con)
+    # Discos con alguna edición agotada (uno por disco, aunque tenga varias)
+    n_agotados = sum(any(not o["en_stock"] for o in d["ofertas"]) for d in discos)
+    # Las agotadas se siguen guardando (para saber cuándo vuelven), solo se ocultan.
+    filas = [(d, d["ofertas"] if ver_agotados else [o for o in d["ofertas"] if o["en_stock"]]) for d in discos]
+    # Con los agotados ocultos, también se ocultan los discos que se quedan sin nada
+    # (todas sus ediciones agotadas). Los que aún no se han buscado se siguen viendo.
+    if not ver_agotados:
+        filas = [f for f in filas if f[1] or not f[0]["ofertas"]]
+    # Cuántos discos tiene cada tienda (con los filtros de agotados actuales)
+    por_tienda = {}
+    for _, visibles in filas:
+        for nombre in {o["tienda"] for o in visibles}:
+            por_tienda[nombre] = por_tienda.get(nombre, 0) + 1
+    tienda_elegida = CLAVES_TIENDA.get(prefs["tienda"])
+    if tienda_elegida:
+        # Solo las ediciones de esa tienda, y solo los discos que tienen alguna
+        filas = [(d, [o for o in v if o["tienda"] == tienda_elegida]) for d, v in filas]
+        filas = [f for f in filas if f[1]]
+    # Mejor precio con stock entre lo que se ve (con filtro de tienda, el de esa tienda)
+    filas = [(d, v, min((o for o in v if o["en_stock"]), key=lambda o: o["precio"], default=None))
+             for d, v in filas]
+    filas = ordenar(filas, prefs["orden"])
+    h = [f"<!doctype html><html lang='es'><head><meta charset='utf-8'>"
+         f"<meta name='viewport' content='width=device-width,initial-scale=1'>"
+         f"<title>CD Tracker</title>{LINKS_ICONOS}<style>{CSS}</style></head><body><main>"]
+    texto_progreso = "Buscando…" if est["rastreando"] else "Actualizando…"
+    boton = (f"<button class='primario' disabled>{texto_progreso}</button>" if est["en_curso"]
+             else "<button class='primario'>Actualizar</button>")
+    # Cuántos se ven, si los filtros (sin resultados, tienda) esconden alguno
+    mostrados = f"{len(discos)} en seguimiento" + (
+        f" · {len(filas)} {'mostrado' if len(filas) == 1 else 'mostrados'}" if len(filas) != len(discos) else "")
+    h.append(f"<header><h1>{LOGO}CD Tracker"
+             "</h1>"
+             f"<div class='acciones'><form method='post' action='/actualizar'>{boton}</form></div></header>")
+    if est["en_curso"]:
+        # El texto y la barra los va actualizando el script de abajo
+        h.append(f"<div class='progreso' id='progreso'><div class='txt' id='progreso-txt'>{texto_progreso}</div>"
+                 "<div class='barra'><div id='progreso-barra'></div></div></div>"
+                 f"<script>{JS_PROGRESO}</script>")
+    if mensaje:
+        h.append(caja_mensaje(mensaje, "msg"))
+    if aviso:
+        h.append(caja_mensaje(aviso, "aviso", segundos=3))
+    h.append("<form class='anadir' method='post' action='/anadir'>"
+             "<div class='caja'><input name='artista' placeholder='Artista' aria-label='Artista' required><button type='button' class='limpiar' title='Borrar' aria-label='Borrar' hidden>✕</button></div>"
+             "<div class='caja'><input name='titulo' placeholder='Título del disco' aria-label='Título del disco' required><button type='button' class='limpiar' title='Borrar' aria-label='Borrar' hidden>✕</button></div>"
+             "<button>Añadir</button></form>")
+    if not discos:
+        h.append("<p class='vacio'>Aún no sigues ningún disco. Añade el primero arriba.</p>")
+    else:
+        h.append("<div class='buscar'><div class='caja'><input type='search' id='buscar-artista' placeholder='Buscar artista…' "
+                 "autocomplete='off' aria-label='Buscar artista'>"
+                 "<button type='button' class='limpiar' title='Borrar' aria-label='Borrar' hidden>✕</button>"
+                 f"</div>{panel_tiendas(apagadas)}</div>")
+        h.append(barra_vista(prefs, n_agotados, mostrados))
+        h.append(barra_tiendas(prefs, por_tienda, apagadas))
+        if not filas:
+            h.append("<p class='vacio'>Ningún disco tiene resultados con estos filtros.</p>")
+        h.append("<p class='vacio' id='buscar-nada' hidden>Ningún disco de ese artista con estos filtros.</p>")
+    for d, visibles, m in filas:
+        if db.ruta_portada(d["id"]).exists():
+            fuente = f"Portada: {d['portada_fuente']}" if d["portada_fuente"] else ""
+            portada = (f"<img class='portada' src='/portadas/{d['id']}.jpg' alt='' loading='lazy' "
+                       f"title='{escape(fuente)}'>")
+        else:
+            portada = "<div class='portada vacia' title='Sin portada'>♪</div>"
+        anio = f" <span class='anio'>({d['anio']})</span>" if d["anio"] else ""
+        h.append(f"<section id='d{d['id']}' class='disco' "
+                 f"data-artista='{escape(normalizar(d['artista']))}'><div class='cab'>{portada}"
+                 f"<div class='nombre'><span class='art'>{escape(d['artista'])}</span> "
+                 f"<span class='tit'>– {escape(d['titulo'])}</span>{anio}</div>"
+                 f"<div class='mejor'><div class='p'>{euros(m['precio']) if m else '—'}</div>"
+                 f"<div class='s'>{enlace_tienda(m['tienda']) if m else ('sin stock' if d['ofertas'] else '')}</div></div>"
+                 f"<form method='post' action='/actualizar'><input type='hidden' name='id' value='{d['id']}'>"
+                 f"<button class='link' title='Buscar ahora solo este disco'>↻</button></form>"
+                 f"<form method='post' action='/borrar' onsubmit=\"return confirm('¿Dejar de seguir este disco?')\">"
+                 f"<input type='hidden' name='id' value='{d['id']}'><button class='link' title='Quitar'>✕</button></form>"
+                 "</div>")
+        if not visibles:
+            if not d["ultima_busqueda"]:
+                txt = "Buscando precios…" if est["en_curso"] else "Todavía no se ha buscado. Pulsa ↻."
+            elif d["ofertas"]:
+                txt = "Agotado en todas las tiendas. Aparecerá aquí cuando vuelva a haber stock."
+            else:
+                txt = "No se ha encontrado en CD en ninguna tienda."
+            h.append(f"<div class='vacio'>{txt}</div>{recuperar(d)}</section>")
+            continue
+        h.append("<table><tr><th>Tienda</th><th>Edición</th><th>Formato</th>"
+                 "<th class='num'>Precio</th><th></th></tr>")
+        for o in visibles:
+            stock = "" if o["en_stock"] else " <span class='chip obj'>agotado</span>"
+            h.append(f"<tr class='{'' if o['en_stock'] else 'agotado'}'>"
+                     f"<td>{enlace_tienda(o['tienda'])}</td>"
+                     f"<td><a href='{escape(o['url'])}' target='_blank' rel='noopener'>{escape(o['nombre'])}</a>{stock}"
+                     + (f" <span class='copias' title='Hay más ejemplares de este disco en la tienda; se muestra el más barato'>"
+                        f"×{o['copias']}</span>" if o.get("copias", 1) > 1 else "") + "</td>"
+                     f"<td>{escape(o['formato'] or '')}{' · ' + escape(o['sello']) if o['sello'] else ''}</td>"
+                     f"<td class='num'>{euros(o['precio'])}</td>"
+                     f"<td class='quitar'><form method='post' action='/descartar'>"
+                     f"<input type='hidden' name='id' value='{o['id']}'>"
+                     f"<button class='link' title='Descartar esta edición: no es la que buscas'>✕</button></form></td></tr>")
+        h.append(f"</table>{recuperar(d)}</section>")
+    h.append(lista_sin_resultados(con))
+    ult = con.execute("SELECT max(ultima_busqueda) FROM discos").fetchone()[0]
+    h.append(f"<p class='pie'>Última actualización: {escape(ult.replace('T', ' ')) if ult else 'nunca'}.</p>")
+    if discos:
+        h.append(f"<script>{JS_BUSCAR % len(discos)}</script>")
+    h.append(f"<script>{JS_LIMPIAR}</script>")  # después del buscador: así ve el texto que este recupera
+    h.append("</main></body></html>")
+    return "".join(h)
+
+
+class Handler(BaseHTTPRequestHandler):
+    def _html(self, cuerpo, codigo=200):
+        b = cuerpo.encode("utf-8")
+        self.send_response(codigo)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+
+    def _portada(self, disco_id):
+        ruta = db.ruta_portada(disco_id)
+        if not ruta.is_file():
+            return self._html("Sin portada", 404)
+        datos = ruta.read_bytes()
+        # Puede venir de una tienda como PNG o WebP aunque se guarde como .jpg
+        if datos.startswith(b"\x89PNG"):
+            tipo = "image/png"
+        elif datos[:4] == b"RIFF" and datos[8:12] == b"WEBP":
+            tipo = "image/webp"
+        elif datos[:3] == b"GIF":
+            tipo = "image/gif"
+        else:
+            tipo = "image/jpeg"
+        self.send_response(200)
+        self.send_header("Content-Type", tipo)
+        self.send_header("Content-Length", str(len(datos)))
+        self.send_header("Cache-Control", "max-age=86400")
+        self.end_headers()
+        self.wfile.write(datos)
+
+    def _icono(self, archivo, tipo):
+        if archivo is None:
+            datos = FAVICON_SVG.encode("utf-8")
+        else:
+            ruta = CARPETA_ICONOS / archivo
+            if not ruta.is_file():
+                return self._html("Sin icono", 404)
+            datos = ruta.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", tipo)
+        self.send_header("Content-Length", str(len(datos)))
+        self.send_header("Cache-Control", "max-age=604800")
+        self.end_headers()
+        self.wfile.write(datos)
+
+    def _volver(self, mensaje="", disco_id=None):
+        self.send_response(303)
+        # Con disco_id se vuelve a ese disco en la página, no arriba del todo
+        self.send_header("Location", "/" + ("?msg=" + urllib.parse.quote(mensaje) if mensaje else "")
+                         + (f"#d{disco_id}" if disco_id else ""))
+        self.end_headers()
+
+    def do_GET(self):
+        u = urllib.parse.urlparse(self.path)
+        m = re.fullmatch(r"/portadas/(\d+)\.jpg", u.path)
+        if m:
+            return self._portada(int(m[1]))
+        if u.path in ICONOS:
+            return self._icono(*ICONOS[u.path])
+        if u.path == "/estado":
+            b = json.dumps(actualizador.estado()).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(b)))
+            self.end_headers()
+            self.wfile.write(b)
+            return
+        if u.path != "/":
+            return self._html("No encontrado", 404)
+        q = urllib.parse.parse_qs(u.query)
+        cambios = {k: q[k][0] for k in PREFERENCIAS if k in q and q[k][0] in PREFERENCIAS[k]}
+        if cambios:
+            # Se recuerdan en cookies para que se mantengan tras añadir, borrar o actualizar.
+            self.send_response(303)
+            for k, v in cambios.items():
+                self.send_header("Set-Cookie", f"{k}={v}; Path=/; Max-Age=31536000; SameSite=Lax")
+            self.send_header("Location", "/")
+            self.end_headers()
+            return
+        prefs = leer_preferencias(self.headers.get("Cookie"))
+        msg = q.get("msg", [""])[0]
+        con = db.conectar()
+        try:
+            self._html(pagina(con, msg, prefs, aviso=q.get("aviso", [""])[0]))
+        finally:
+            con.close()
+
+    def do_POST(self):
+        largo = int(self.headers.get("Content-Length") or 0)
+        campos = urllib.parse.parse_qs(self.rfile.read(largo).decode("utf-8"))
+        f = {k: v[0] for k, v in campos.items()}
+        con = db.conectar()
+        try:
+            if self.path == "/anadir":
+                if f.get("artista", "").strip() and f.get("titulo", "").strip():
+                    db.anadir_disco(con, f["artista"], f["titulo"])
+                    nuevo = con.execute("SELECT id FROM discos WHERE artista=? AND titulo=?",
+                                        (f["artista"].strip(), f["titulo"].strip())).fetchone()
+                    db.recuperar_sin_resultados(con, nuevo["id"])  # por si estaba apartado
+                    actualizador.pedir(nuevo["id"], nuevo=True)
+            elif self.path == "/descartar" and f.get("id"):
+                fila = con.execute("SELECT disco_id FROM ofertas WHERE id=?", (int(f["id"]),)).fetchone()
+                for oferta_id in copias_de(con, int(f["id"])):  # con ella, sus copias iguales ocultas
+                    db.descartar_oferta(con, oferta_id)
+                return self._volver(disco_id=fila["disco_id"] if fila else None)
+            elif self.path == "/recuperar" and f.get("id"):
+                db.recuperar_descartadas(con, int(f["id"]))
+                return self._volver(disco_id=int(f["id"]))
+            elif self.path == "/borrar" and f.get("id"):
+                db.borrar_disco(con, int(f["id"]))
+            elif self.path == "/borrar_sin_resultados":
+                db.borrar_sin_resultados(con)
+            elif self.path == "/tiendas":
+                marcadas = {CLAVES_TIENDA[c] for c in campos.get("tienda", []) if c in CLAVES_TIENDA}
+                antes = db.tiendas_apagadas(con)
+                db.apagar_tiendas(con, [t.NOMBRE for t in TIENDAS if t.NOMBRE not in marcadas])
+                # Las que se vuelven a marcar se buscan ya: sus resultados pueden estar viejos
+                encendidas = [t for t in TIENDAS if t.NOMBRE in antes and t.NOMBRE in marcadas]
+                if encendidas and db.hay_discos(con):
+                    actualizador.pedir_tiendas(encendidas)
+            elif self.path == "/reactivar":
+                if f.get("id"):
+                    db.recuperar_sin_resultados(con, int(f["id"]))
+                    actualizador.pedir(int(f["id"]), nuevo=True)
+                else:
+                    db.recuperar_sin_resultados(con)
+                    actualizador.pedir()
+            elif self.path == "/actualizar":
+                actualizador.pedir(int(f["id"]) if f.get("id") else None)
+            self._volver()
+        finally:
+            con.close()
+
+    def log_message(self, *a):
+        pass
+
+
+def servir():
+    print(f"Abre http://{HOST}:{PUERTO}  (Ctrl+C para parar)")
+    con = db.conectar()
+    try:
+        nuevas = tiendas_sin_buscar(con) if db.hay_discos(con) else []
+    finally:
+        con.close()
+    if nuevas:
+        print("Buscando tus discos en tiendas nuevas:", ", ".join(t.NOMBRE for t in nuevas))
+        actualizador.pedir_tiendas(nuevas)
+    servidor = ThreadingHTTPServer((HOST, PUERTO), Handler)
+    try:
+        servidor.serve_forever()
+    except KeyboardInterrupt:
+        print("\nWeb parada.")
+    finally:
+        servidor.server_close()

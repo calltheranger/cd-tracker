@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+"""cdtracker — sigue precios de una lista de CDs en tiendas españolas.
+
+Uso:
+    python3 cdtracker.py web                      # abre la web en http://127.0.0.1:8765
+    python3 cdtracker.py actualizar               # busca precios de todos los discos
+    python3 cdtracker.py anadir "Artista" "Título" [precio_objetivo]
+    python3 cdtracker.py importar discos.txt      # una línea por disco: Artista - Título [; precio]
+"""
+import sqlite3
+import sys
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+import db
+import portadas
+from tiendas import TIENDAS
+
+
+# Un candado por tienda: nunca dos peticiones a la vez a la misma tienda,
+# aunque se busque en varias tiendas en paralelo.
+_candados = {id(t): threading.Lock() for t in TIENDAS}
+
+
+REINTENTO_SEGUNDOS = 5
+
+
+def _buscar_en(tienda, d):
+    # Si falla (la tienda tarda demasiado, devuelve una página de error...), se
+    # reintenta una vez al cabo de unos segundos: suelen ser fallos puntuales.
+    # Si vuelve a fallar, el error llega a la web.
+    with _candados[id(tienda)]:
+        try:
+            return tienda.buscar(d["artista"], d["titulo"])
+        except Exception:
+            time.sleep(REINTENTO_SEGUNDOS)
+            return tienda.buscar(d["artista"], d["titulo"])
+
+
+def actualizar(con, solo_disco=None, log=print, progreso=None, tiendas=None, apartados=None):
+    """Busca precios (y portada si falta) de todos los discos o de uno, en todas
+    las tiendas o solo en las indicadas (p. ej. las recién añadidas). Las tiendas
+    apagadas en la web se saltan siempre.
+
+    Los discos apartados por no tener resultados no se buscan (salvo pidiendo
+    ese disco). Un disco que, buscado en todas las tiendas sin ningún fallo, no
+    tiene ningún resultado se aparta; su nombre se añade a la lista apartados.
+    progreso(hechos, total, disco_en_curso) se llama al empezar cada disco y al acabar."""
+    apagadas = db.tiendas_apagadas(con)
+    completa = tiendas is None   # en todas las tiendas: solo así se puede decir que no hay nada
+    tiendas = [t for t in (tiendas or TIENDAS) if t.NOMBRE not in apagadas]
+    if not tiendas:
+        return []
+    q = "SELECT * FROM discos" + (" WHERE id=?" if solo_disco else " WHERE sin_resultados IS NULL") \
+        + " ORDER BY artista, titulo"
+    discos = con.execute(q, (solo_disco,) if solo_disco else ()).fetchall()
+    errores = []
+    for t in tiendas:  # las de Discogs eligen cómo buscar según cuántos discos son
+        if hasattr(t, "preparar"):
+            t.preparar(len(discos))
+    # Todas las búsquedas (disco × tienda) se encolan de golpe: las tiendas trabajan
+    # a la vez y, mientras aquí se guarda un disco, ya se está buscando el siguiente.
+    with ThreadPoolExecutor(max_workers=2 * len(tiendas)) as pool:
+        pendientes = [[(t, pool.submit(_buscar_en, t, d)) for t in tiendas] for d in discos]
+        try:
+            for n, (d, busquedas) in enumerate(zip(discos, pendientes)):
+                if progreso:
+                    progreso(n, len(discos), f"{d['artista']} – {d['titulo']}")
+                fallos = len(errores)
+                _guardar_disco(con, d, busquedas, errores, log)
+                if completa and len(errores) == fallos and db.existe_disco(con, d["id"]) \
+                        and not db.n_resultados(con, d["id"]):
+                    db.apartar_sin_resultados(con, d["id"])
+                    log(f"  Sin resultados: {d['artista']} – {d['titulo']} (apartado)")
+                    if apartados is not None:
+                        apartados.append(f"{d['artista']} – {d['titulo']}")
+        finally:
+            for busquedas in pendientes:  # si algo falla, no seguir buscando
+                for _, f in busquedas:
+                    f.cancel()
+    if progreso:
+        progreso(len(discos), len(discos), None)
+    if not solo_disco and discos:
+        # Una tienda cuenta como buscada si ha respondido al menos para un disco
+        # (si ha fallado en todos, se volverá a intentar al arrancar la web).
+        fallos = {t.NOMBRE: sum(e.startswith(f"{t.NOMBRE} / ") for e in errores) for t in tiendas}
+        db.marcar_tiendas_buscadas(con, [n for n, f in fallos.items() if f < len(discos)])
+    return errores
+
+
+def tiendas_sin_buscar(con):
+    """Tiendas recién añadidas: aún no se han buscado tus discos en ellas."""
+    hechas = db.tiendas_buscadas(con) | db.tiendas_apagadas(con)
+    return [t for t in TIENDAS if t.NOMBRE not in hechas]
+
+
+def _guardar_disco(con, d, busquedas, errores, log):
+    imagenes_tienda = []  # plan B para la portada
+    for tienda, futuro in busquedas:
+        try:
+            ofertas = futuro.result()
+        except Exception as e:  # una tienda caída no debe parar el resto
+            errores.append(f"{tienda.NOMBRE} / {d['artista']} – {d['titulo']}: {e}")
+            log(f"  ERROR {errores[-1]}")
+            continue
+        imagenes_tienda += [(o["imagen"], tienda.NOMBRE) for o in ofertas if o.get("imagen")]
+        try:
+            # La búsqueda tarda; el disco puede haberse borrado mientras tanto.
+            if not db.existe_disco(con, d["id"]):
+                return
+            for o in ofertas:
+                db.guardar_oferta(con, d["id"], o)
+            db.marcar_desaparecidas(con, d["id"], tienda.NOMBRE, {o["producto_id"] for o in ofertas})
+            # Se guarda ya: no dejar la base bloqueada mientras se espera a la tienda
+            # siguiente (las lentas tardan bastante y la web no podría escribir).
+            con.commit()
+        except sqlite3.IntegrityError:
+            con.rollback()  # borrado justo entre la comprobación y el guardado
+            return
+        log(f"{d['artista']} – {d['titulo']} @ {tienda.NOMBRE}: {len(ofertas)} resultado(s)")
+    con.execute("UPDATE discos SET ultima_busqueda=? WHERE id=?", (db.ahora(), d["id"]))
+    con.commit()
+    # Un fallo con la portada no se cuenta como error: se reintenta en otra actualización.
+    for aviso in (portadas.actualizar_portada(con, d, imagenes_tienda), portadas.actualizar_anio(con, d)):
+        if aviso:
+            log(f"  AVISO {aviso}")
+
+
+def a_centimos(texto):
+    texto = (texto or "").strip().replace("€", "").replace(",", ".")
+    return round(float(texto) * 100) if texto else None
+
+
+def importar(con, ruta):
+    n = 0
+    for linea in open(ruta, encoding="utf-8"):
+        linea = linea.strip()
+        if not linea or linea.startswith("#"):
+            continue
+        linea, _, precio = linea.partition(";")
+        for sep in (" – ", " - "):
+            if sep in linea:
+                artista, titulo = linea.split(sep, 1)
+                db.anadir_disco(con, artista, titulo, a_centimos(precio))
+                n += 1
+                break
+        else:
+            print(f"Ignorada (falta ' - '): {linea}")
+    print(f"{n} disco(s) importados.")
+
+
+def main(argv):
+    if not argv or argv[0] in ("-h", "--help"):
+        print(__doc__)
+        return
+    con = db.conectar()
+    cmd = argv[0]
+    if cmd == "actualizar":
+        errores = actualizar(con)
+        sys.exit(1 if errores else 0)
+    elif cmd == "anadir" and len(argv) >= 3:
+        db.anadir_disco(con, argv[1], argv[2], a_centimos(argv[3]) if len(argv) > 3 else None)
+        print("Añadido.")
+    elif cmd == "importar" and len(argv) == 2:
+        importar(con, argv[1])
+    elif cmd == "web":
+        import web
+        web.servir()
+    else:
+        print(__doc__)
+        sys.exit(2)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

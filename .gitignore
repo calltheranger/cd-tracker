@@ -1,0 +1,11 @@
+# Datos personales: no se suben nunca
+cdtracker.db
+cdtracker.db-journal
+discos.txt
+discogs_token.txt
+portadas/
+*.log
+
+# Archivos temporales de Python
+__pycache__/
+*.pyc

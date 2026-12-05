@@ -1,0 +1,8 @@
+# Lista de discos de ejemplo para importar:
+#   python3 cdtracker.py importar discos.ejemplo.txt
+# Un disco por línea: Artista - Título
+# Opcionalmente, el precio que pagarías como máximo, tras un punto y coma.
+# Las líneas que empiezan por # se ignoran.
+Television - Marquee Moon
+The Cure - Disintegration
+Paco de Lucía - Almoraima;15
