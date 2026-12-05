@@ -192,7 +192,7 @@ Los pasos son para un **UGREEN NAS (UGOS Pro)**; en otras marcas son muy parecid
 6. **Ábrelo:** en el navegador de cualquier equipo de tu casa, entra en `http://IP-DEL-NAS:8765`, cambiando `IP-DEL-NAS` por la dirección de tu NAS (la ves en el Panel de control del NAS → Red, y suele ser algo como `192.168.1.50`). Guárdala en marcadores.
 
 **Cosas que puedes cambiar** editando `compose.yaml` (y volviendo a desplegar el proyecto):
-- `CDTRACKER_ACTUALIZAR_A: "09:00"`: la hora de la actualización diaria. Déjalo vacío (`""`) para que no se actualice solo.
+- `CDTRACKER_ACTUALIZAR_A: "00:00"`: la hora de la actualización diaria (por defecto, a medianoche; en formato de 24 horas, p. ej. `"09:00"` para las 9 de la mañana). Déjalo vacío (`""`) para que no se actualice solo.
 - `"8765:8765"`: si el puerto 8765 ya lo usa otra cosa del NAS, cambia el **primer** número (por ejemplo `"8790:8765"`) y entra por ese puerto.
 
 **Para actualizar CD Tracker** a una versión nueva, sustituye los archivos de la carpeta `cdtracker` por los nuevos, **sin tocar la carpeta `datos`**, y vuelve a desplegar el proyecto. Tus discos están en `datos`, así que no se pierden. Conviene incluir esa carpeta en las copias de seguridad del NAS.

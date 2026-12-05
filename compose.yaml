@@ -9,6 +9,6 @@ services:
       - "8765:8765"              # cambia el primer número si el 8765 está ocupado
     environment:
       TZ: Europe/Madrid          # zona horaria (para la hora de actualización)
-      CDTRACKER_ACTUALIZAR_A: "09:00"   # actualización automática diaria; vacío = desactivada
+      CDTRACKER_ACTUALIZAR_A: "00:00"   # actualización automática diaria (00:00 = medianoche); vacío = desactivada
     volumes:
       - ./datos:/datos           # tus discos, portadas y discogs_token.txt
