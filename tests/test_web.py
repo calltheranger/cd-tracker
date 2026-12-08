@@ -75,6 +75,30 @@ class PruebasWeb(unittest.TestCase):
             return e.code, e.headers.get("Location")
         self.fail("se esperaba una redirección")
 
+    def test_conexion_cortada_no_es_error(self):
+        # Si el navegador corta la conexión (p. ej. se pulsa otra vez mientras
+        # MusicBrainz responde), no debe salir un error en la terminal.
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), web.Handler)
+        srv.handle_error = mock.Mock()
+        hilo = threading.Thread(target=srv.serve_forever, daemon=True)
+        hilo.start()
+        self.addCleanup(lambda: (srv.shutdown(), srv.server_close(), hilo.join()))
+        with mock.patch.object(web.Handler, "_html", side_effect=ConnectionAbortedError):
+            with self.assertRaises(Exception):
+                urllib.request.urlopen(f"http://127.0.0.1:{srv.server_port}/artista?q=Low", timeout=5)
+        srv.handle_error.assert_not_called()
+
+    def test_pagina_artista_tiene_volver(self):
+        for h in (web.pagina_artista(self.con, q="Low"), web.pagina_artista(self.con, mbid="no-vale")):
+            self.assertIn("<a href='/'>← Volver a mi lista</a>", h)
+
+    def test_buscadores_con_nombres_distintos(self):
+        db.anadir_disco(self.con, "Low", "Secret Name")
+        h = web.pagina(self.con)
+        self.assertIn("Busca un artista y elige sus discos", h)
+        self.assertIn("Filtrar mi lista por artista", h)
+        self.assertNotIn("placeholder='Buscar artista…'", h)
+
     def test_varios_candidatos_muestra_lista(self):
         self.buscar.return_value = [LOW, OTRO]
         h = web.pagina_artista(self.con, q="Low")

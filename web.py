@@ -591,16 +591,20 @@ def pagina(con, mensaje="", prefs=None, aviso=""):
              "<div class='caja'><input name='artista' placeholder='Artista' aria-label='Artista' required><button type='button' class='limpiar' title='Borrar' aria-label='Borrar' hidden>✕</button></div>"
              "<div class='caja'><input name='titulo' placeholder='Título del disco' aria-label='Título del disco' required><button type='button' class='limpiar' title='Borrar' aria-label='Borrar' hidden>✕</button></div>"
              "<button>Añadir</button></form>")
-    h.append("<form class='anadir' method='get' action='/artista'>"
-             "<div class='caja'><input name='q' placeholder='Buscar por artista…' aria-label='Buscar por artista' required><button type='button' class='limpiar' title='Borrar' aria-label='Borrar' hidden>✕</button></div>"
-             "<button>Ver discografía</button></form>")
+    # Al enviar, el botón dice «Buscando…»: MusicBrainz tarda unos segundos y así no
+    # se pulsa otra vez (lo que además cortaría la respuesta en curso).
+    h.append("<form class='anadir' method='get' action='/artista' "
+             "onsubmit=\"var b=this.querySelector('.ir');b.disabled=true;b.textContent='Buscando…'\">"
+             "<div class='caja'><input name='q' placeholder='Busca un artista y elige sus discos para seguirlos…' "
+             "aria-label='Buscar un artista y ver su discografía' required><button type='button' class='limpiar' title='Borrar' aria-label='Borrar' hidden>✕</button></div>"
+             "<button class='ir'>Ver discografía</button></form>")
     if not discos:
         # Sin discos no hace falta el buscador, pero sí poder elegir las tiendas antes de empezar
         h.append(f"<div class='buscar'>{panel_tiendas(apagadas)}</div>")
         h.append("<p class='vacio'>Aún no sigues ningún disco. Añade el primero arriba.</p>")
     else:
-        h.append("<div class='buscar'><div class='caja'><input type='search' id='buscar-artista' placeholder='Buscar artista…' "
-                 "autocomplete='off' aria-label='Buscar artista'>"
+        h.append("<div class='buscar'><div class='caja'><input type='search' id='buscar-artista' placeholder='Filtrar mi lista por artista…' "
+                 "autocomplete='off' aria-label='Filtrar mi lista por artista'>"
                  "<button type='button' class='limpiar' title='Borrar' aria-label='Borrar' hidden>✕</button>"
                  f"</div>{panel_tiendas(apagadas)}</div>")
         h.append(barra_vista(prefs, n_agotados, mostrados))
@@ -669,6 +673,7 @@ def _pagina_simple(cuerpo):
             "<meta name='viewport' content='width=device-width,initial-scale=1'>"
             f"<title>CD Tracker · Buscar por artista</title>{LINKS_ICONOS}<style>{CSS}</style></head><body><main>"
             f"<header><h1>{LOGO}<a href='/' style='color:inherit;text-decoration:none'>CD Tracker</a></h1></header>"
+            f"<p class='volver'><a href='/'>← Volver a mi lista</a></p>"
             f"{cuerpo}</main></body></html>")
 
 
@@ -748,6 +753,15 @@ def pagina_artista(con, q="", mbid="", ver=frozenset(), elegir=False):
 
 
 class Handler(BaseHTTPRequestHandler):
+    def handle(self):
+        # Si el navegador corta la conexión antes de recibir la respuesta (se pulsa
+        # otra vez o se cambia de página mientras MusicBrainz responde), no es un
+        # error: no hay a quién contestar. Sin esto sale un traceback en la terminal.
+        try:
+            super().handle()
+        except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+            pass
+
     def _html(self, cuerpo, codigo=200):
         b = cuerpo.encode("utf-8")
         self.send_response(codigo)
