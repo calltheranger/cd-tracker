@@ -41,10 +41,17 @@ class PruebasMusicBrainz(unittest.TestCase):
         self.assertEqual(musicbrainz.buscar_artistas("Low")[0]["anios"], "desde 1993")
 
     def test_candidato_claro(self):
-        primero = {"puntuacion": 100}
-        self.assertIs(musicbrainz.candidato_claro([primero, {"puntuacion": 45}]), primero)
-        self.assertIsNone(musicbrainz.candidato_claro([{"puntuacion": 100}, {"puntuacion": 100}]))
+        primero = {"nombre": "Low", "puntuacion": 100}
+        self.assertIs(musicbrainz.candidato_claro([primero, {"nombre": "Otro", "puntuacion": 45}]), primero)
+        self.assertIsNone(musicbrainz.candidato_claro(
+            [{"nombre": "A", "puntuacion": 100}, {"nombre": "B", "puntuacion": 100}]))
         self.assertIsNone(musicbrainz.candidato_claro([]))
+
+    def test_candidato_claro_homonimos(self):
+        self.assertIsNone(musicbrainz.candidato_claro(
+            [{"nombre": "Nirvana", "puntuacion": 100}, {"nombre": "Nirvana", "puntuacion": 75}]))
+        low = {"nombre": "Low", "puntuacion": 100}
+        self.assertIs(musicbrainz.candidato_claro([low, {"nombre": "Down Low", "puntuacion": 89}]), low)
 
     def test_discografia_clasifica_y_ordena(self):
         def rg(id, titulo, fecha, primario, secundarios=()):

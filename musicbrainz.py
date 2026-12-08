@@ -11,7 +11,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from tiendas import USER_AGENT
+from tiendas import USER_AGENT, normalizar
 
 URL_BASE = "https://musicbrainz.org/ws/2/"
 URL_PORTADA = "https://coverartarchive.org/release-group/{}/front-250"
@@ -93,9 +93,15 @@ def buscar_artistas(nombre):
 
 
 def candidato_claro(candidatos):
-    """El candidato si es el único con puntuación alta; con dudas, None (que elija el usuario)."""
+    """El candidato si es el único con puntuación alta y ningún otro se llama igual
+    (homónimos, como los dos «Nirvana»); con dudas, None (que elija el usuario)."""
     claros = [c for c in candidatos if c["puntuacion"] >= 90]
-    return claros[0] if len(claros) == 1 else None
+    if len(claros) != 1:
+        return None
+    nombre = normalizar(claros[0]["nombre"])
+    if any(c is not claros[0] and normalizar(c["nombre"]) == nombre for c in candidatos):
+        return None
+    return claros[0]
 
 
 def artista(mbid):
