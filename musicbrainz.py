@@ -19,6 +19,7 @@ PAUSA = 1.1          # segundos entre peticiones (los tests la ponen a 0)
 REINTENTOS = 3       # tras un 429/503
 DURACION_CACHE = 600
 POR_PAGINA = 100
+MAX_PAGINAS = 5      # 500 grupos como mucho: más haría tardar la búsqueda (1 s por página)
 
 _lock = threading.Lock()
 _ultima = 0.0
@@ -26,7 +27,16 @@ _cache = {}          # (ruta, params ordenados) -> (cuándo, respuesta)
 
 
 class ErrorMusicBrainz(Exception):
-    """Fallo de red o de HTTP tras agotar los reintentos."""
+    """Fallo de red o de HTTP tras agotar los reintentos (`codigo`: el HTTP, si lo hubo)."""
+
+    def __init__(self, mensaje, codigo=None):
+        super().__init__(mensaje)
+        self.codigo = codigo
+
+
+class ListaDiscos(list):
+    """Lista de discos; `truncada` indica que MusicBrainz tenía más de los que se leyeron."""
+    truncada = False
 
 
 def _descargar(url):
@@ -36,15 +46,25 @@ def _descargar(url):
         return r.read()
 
 
+def _en_cache(clave):
+    guardado = _cache.get(clave)
+    if guardado and time.monotonic() - guardado[0] < DURACION_CACHE:
+        return guardado[1]
+    return None
+
+
 def pedir(ruta, params):
     """GET a MusicBrainz con `fmt=json`. Devuelve el JSON ya descodificado."""
     clave = (ruta, tuple(sorted((str(k), str(v)) for k, v in params.items())))
     url = URL_BASE + ruta + "/?" + urllib.parse.urlencode({**params, "fmt": "json"})
+    guardado = _en_cache(clave)
+    if guardado is not None:     # sin tocar el lock: puede estar retenido por una descarga lenta
+        return guardado
     # El lock cubre también la pausa y los reintentos: mientras uno espera, nadie más consulta
     with _lock:
-        guardado = _cache.get(clave)
-        if guardado and time.monotonic() - guardado[0] < DURACION_CACHE:
-            return guardado[1]
+        guardado = _en_cache(clave)
+        if guardado is not None:
+            return guardado
         global _ultima
         try:
             for i in range(REINTENTOS + 1):
@@ -59,13 +79,16 @@ def pedir(ruta, params):
                         # MusicBrainz responde 503 a menudo cuando va cargado: esperar cada vez más
                         time.sleep(3 * (i + 1))
                         continue
-                    raise ErrorMusicBrainz(f"MusicBrainz respondió {e.code}") from e
+                    raise ErrorMusicBrainz(f"MusicBrainz respondió {e.code}", e.code) from e
                 _ultima = time.monotonic()
                 break
             respuesta = json.loads(cuerpo)
         except (urllib.error.URLError, OSError, ValueError) as e:
             raise ErrorMusicBrainz(f"No se pudo consultar MusicBrainz: {e}") from e
-        _cache[clave] = (time.monotonic(), respuesta)
+        ahora = time.monotonic()
+        for k in [k for k, (cuando, _) in _cache.items() if ahora - cuando >= DURACION_CACHE]:
+            del _cache[k]        # que no crezca sin límite en un servidor que lleva meses encendido
+        _cache[clave] = (ahora, respuesta)
         return respuesta
 
 
@@ -120,9 +143,9 @@ def _clase(rg):
 
 
 def discografia(mbid):
-    discos = []
+    discos = ListaDiscos()
     offset = 0
-    while True:
+    for _ in range(MAX_PAGINAS):
         datos = pedir("release-group", {"artist": mbid, "type": "album|ep", "limit": POR_PAGINA,
                                         "offset": offset})
         grupos = datos.get("release-groups", [])
@@ -135,5 +158,7 @@ def discografia(mbid):
         offset += POR_PAGINA
         if not grupos or offset >= datos.get("release-group-count", 0):
             break
+    else:
+        discos.truncada = True
     discos.sort(key=lambda d: (d["anio"] is None, d["anio"] or 0, d["titulo"].lower()))
     return discos

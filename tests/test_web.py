@@ -12,9 +12,11 @@ import db
 import musicbrainz
 import web
 
-LOW = {"mbid": "m-low", "nombre": "Low", "aclaracion": "Duluth slowcore", "pais": "US",
+UUID = "11111111-2222-3333-4444-555555555555"
+UUID2 = "66666666-7777-8888-9999-000000000000"
+LOW = {"mbid": UUID, "nombre": "Low", "aclaracion": "Duluth slowcore", "pais": "US",
        "anios": "1993–2022", "puntuacion": 100}
-OTRO = {"mbid": "m-otro", "nombre": "Low", "aclaracion": "banda belga", "pais": "BE",
+OTRO = {"mbid": UUID2, "nombre": "Low", "aclaracion": "banda belga", "pais": "BE",
         "anios": "1980–1985", "puntuacion": 100}
 DISCOS = [
     {"mbid": "rg1", "titulo": "Things We Lost in the Fire", "anio": 2001, "clase": "album"},
@@ -76,13 +78,13 @@ class PruebasWeb(unittest.TestCase):
     def test_varios_candidatos_muestra_lista(self):
         self.buscar.return_value = [LOW, OTRO]
         h = web.pagina_artista(self.con, q="Low")
-        for t in ("Duluth slowcore", "banda belga", "/artista?id=m-low", "/artista?id=m-otro"):
+        for t in ("Duluth slowcore", "banda belga", f"/artista?id={UUID}", f"/artista?id={UUID2}"):
             self.assertIn(t, h)
         self.assertNotIn("Secret Name", h)
 
     def test_elegir_muestra_lista_aunque_haya_uno_claro(self):
         h = web.pagina_artista(self.con, q="Low", elegir=True)
-        self.assertIn("/artista?id=m-low", h)
+        self.assertIn(f"/artista?id={UUID}", h)
         self.assertNotIn("Secret Name", h)
 
     def test_candidato_claro_muestra_discografia(self):
@@ -90,19 +92,19 @@ class PruebasWeb(unittest.TestCase):
         self.assertIn("Things We Lost in the Fire", h)
         self.assertIn("Secret Name", h)
         self.assertNotIn("Songs for a Dead Pilot", h)
-        h = web.pagina_artista(self.con, mbid="m-low", ver={"ep"})
+        h = web.pagina_artista(self.con, mbid=UUID, ver={"ep"})
         self.assertIn("Songs for a Dead Pilot", h)
 
     def test_escapa_html(self):
         self.parchear("discografia", return_value=[
             {"mbid": "rgx", "titulo": '<b>Hola</b> & "más"', "anio": None, "clase": "album"}])
-        h = web.pagina_artista(self.con, mbid="m-low")
+        h = web.pagina_artista(self.con, mbid=UUID)
         self.assertIn("&lt;b&gt;", h)
         self.assertNotIn("<b>Hola", h)
 
     def test_ya_lo_sigues(self):
         db.anadir_disco(self.con, "LOW", "things we lost in the fire")
-        h = web.pagina_artista(self.con, mbid="m-low")
+        h = web.pagina_artista(self.con, mbid=UUID)
         self.assertIn("ya lo sigues", h)
         self.assertNotIn("value='rg1'", h)
         self.assertIn("value='rg2'", h)
@@ -132,6 +134,72 @@ class PruebasWeb(unittest.TestCase):
         self.post("/seguir", {"artista": "Low", "rg": "rg2", "titulo_rg2": "Secret Name", "anio_rg2": "1999"})
         fila = self.con.execute("SELECT sin_resultados FROM discos WHERE id=?", (i,)).fetchone()
         self.assertIsNone(fila["sin_resultados"])
+
+    def test_enlaces_de_candidatos_llevan_q(self):
+        self.buscar.return_value = [LOW, OTRO]
+        h = web.pagina_artista(self.con, q="Low")
+        self.assertIn(f"/artista?id={UUID}&amp;q=Low", h)
+        self.assertIn(f"/artista?id={UUID2}&amp;q=Low", h)
+
+    def test_otro_artista_lleva_elegir_y_q(self):
+        h = web.pagina_artista(self.con, mbid=UUID, q="Lowe")
+        self.assertIn("/artista?q=Lowe&amp;elegir=1", h)
+
+    def test_otro_artista_sin_q_usa_el_nombre(self):
+        h = web.pagina_artista(self.con, mbid=UUID)
+        self.assertIn("/artista?q=Low&amp;elegir=1", h)
+
+    def test_candidato_claro_no_vuelve_a_pedir_el_artista(self):
+        art = self.parchear("artista", return_value={})
+        h = web.pagina_artista(self.con, q="Low")
+        art.assert_not_called()
+        self.assertIn("Duluth slowcore", h)
+        self.assertIn("Secret Name", h)
+
+    def test_id_invalido_no_llama_a_musicbrainz(self):
+        h = web.pagina_artista(self.con, mbid="<script>")
+        self.assertIn("No he encontrado a ese artista", h)
+        self.assertNotIn("no responde", h)
+        self.assertNotIn("<script>", h)
+        self.assertFalse(web.musicbrainz.artista.called)
+        self.assertFalse(web.musicbrainz.discografia.called)
+
+    def test_artista_404(self):
+        self.parchear("artista", side_effect=musicbrainz.ErrorMusicBrainz("x", codigo=404))
+        h = web.pagina_artista(self.con, mbid=UUID)
+        self.assertIn("No he encontrado a ese artista", h)
+        self.assertNotIn("no responde", h)
+
+    def test_discografia_truncada_avisa(self):
+        lista = musicbrainz.ListaDiscos(DISCOS)
+        lista.truncada = True
+        self.parchear("discografia", return_value=lista)
+        self.assertIn("Solo se muestran los primeros 500 discos.", web.pagina_artista(self.con, mbid=UUID))
+        self.parchear("discografia", return_value=musicbrainz.ListaDiscos(DISCOS))
+        self.assertNotIn("primeros 500", web.pagina_artista(self.con, mbid=UUID))
+
+    def test_seguir_reutiliza_disco_escrito_a_mano(self):
+        i = db.anadir_disco(self.con, "LOW", "things we lost in the fire")
+        db.apartar_sin_resultados(self.con, i)
+        self.post("/seguir", {"artista": "Low", "rg": "rg1", "titulo_rg1": "Things We Lost in the Fire",
+                              "anio_rg1": "2001"})
+        filas = self.con.execute("SELECT * FROM discos").fetchall()
+        self.assertEqual(len(filas), 1)
+        self.assertEqual((filas[0]["id"], filas[0]["mbid"], filas[0]["anio"]), (i, "rg1", 2001))
+        self.assertIsNone(filas[0]["sin_resultados"])
+        self.assertEqual(self.pedidos, [((i,), True)])
+
+    def test_seguir_anio_unicode_no_rompe(self):
+        codigo, _ = self.post("/seguir", {"artista": "Low", "rg": "rg2", "titulo_rg2": "Secret Name",
+                                          "anio_rg2": "²"})
+        self.assertEqual(codigo, 303)
+        self.assertIsNone(self.con.execute("SELECT anio FROM discos").fetchone()["anio"])
+
+    def test_seguir_deduplica_rg(self):
+        codigo, destino = self.post("/seguir", {"artista": "Low", "rg": ["rg2", "rg2"],
+                                                "titulo_rg2": "Secret Name", "anio_rg2": "1999"})
+        self.assertIn("Siguiendo%201%20disco", destino)
+        self.assertEqual(len(self.pedidos[0][0]), 1)
 
     def test_todas_las_cajas_tienen_boton_limpiar(self):
         db.anadir_disco(self.con, "Low", "Secret Name")

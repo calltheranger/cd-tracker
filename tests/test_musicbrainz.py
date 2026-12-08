@@ -1,4 +1,6 @@
+import io
 import json
+import threading
 import unittest
 import urllib.error
 import urllib.parse
@@ -85,6 +87,51 @@ class PruebasMusicBrainz(unittest.TestCase):
         self.assertEqual(len(musicbrainz.discografia("xyz")), 150)
         offsets = [urllib.parse.parse_qs(urllib.parse.urlparse(u).query)["offset"][0] for u in self.urls]
         self.assertEqual(offsets, ["0", "100"])
+
+    def test_discografia_limita_paginas(self):
+        def respuesta(url):
+            offset = int(urllib.parse.parse_qs(urllib.parse.urlparse(url).query)["offset"][0])
+            return {"release-group-count": 1500, "release-groups": [
+                {"id": f"{offset + i}", "title": f"Disco {offset + i}", "first-release-date": "2000",
+                 "primary-type": "Album", "secondary-types": []} for i in range(100)]}
+        self.respuesta = respuesta
+        discos = musicbrainz.discografia("xyz")
+        self.assertEqual(len(self.urls), 5)
+        self.assertEqual(len(discos), 500)
+        self.assertTrue(discos.truncada)
+
+    def test_discografia_completa_no_esta_truncada(self):
+        self.respuesta = lambda url: {"release-group-count": 0, "release-groups": []}
+        self.assertFalse(musicbrainz.discografia("xyz").truncada)
+
+    def test_cache_no_espera_al_lock(self):
+        self.respuesta = lambda url: {"artists": []}
+        musicbrainz.pedir("artist", {"query": "x"})
+        resultado = []
+        with musicbrainz._lock:      # como si el actualizador estuviera descargando
+            hilo = threading.Thread(
+                target=lambda: resultado.append(musicbrainz.pedir("artist", {"query": "x"})))
+            hilo.start()
+            hilo.join(2)
+            self.assertFalse(hilo.is_alive(), "un acierto de caché se quedó esperando al lock")
+        hilo.join()
+        self.assertEqual(resultado, [{"artists": []}])
+        self.assertEqual(len(self.urls), 1)
+
+    def test_cache_descarta_caducadas(self):
+        musicbrainz._cache[("viejo", ())] = (-10 ** 9, {})
+        self.respuesta = lambda url: {"artists": []}
+        musicbrainz.pedir("artist", {"query": "x"})
+        self.assertNotIn(("viejo", ()), musicbrainz._cache)
+
+    def test_404_lleva_codigo(self):
+        def falla(url):
+            raise urllib.error.HTTPError(url, 404, "no", None, io.BytesIO())
+        with mock.patch.object(musicbrainz, "_descargar", falla):
+            with self.assertRaises(musicbrainz.ErrorMusicBrainz) as c:
+                musicbrainz.pedir("artist/x", {})
+        c.exception.__cause__.close()
+        self.assertEqual(c.exception.codigo, 404)
 
     def test_error_de_red(self):
         def falla(url):

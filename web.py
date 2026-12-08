@@ -672,8 +672,9 @@ def _pagina_simple(cuerpo):
             f"{cuerpo}</main></body></html>")
 
 
-def _discografia_html(con, mbid, q, ver):
-    art = musicbrainz.artista(mbid)
+def _discografia_html(con, mbid, q, ver, art=None):
+    if art is None:
+        art = musicbrainz.artista(mbid)
     discos = musicbrainz.discografia(mbid)
     siguiendo = {(normalizar(d["artista"]), normalizar(d["titulo"]))
                  for d in con.execute("SELECT artista, titulo FROM discos WHERE sin_resultados IS NULL")}
@@ -688,10 +689,12 @@ def _discografia_html(con, mbid, q, ver):
         marca = " checked" if clave in ver else ""
         h.append(f"<label><input type='checkbox' name='ver' value='{clave}'{marca}> {nombre}</label>")
     h.append("<button>Aplicar</button></form>")
+    aviso = (f"<p class='vacio'>Solo se muestran los primeros {musicbrainz.MAX_PAGINAS * musicbrainz.POR_PAGINA} "
+             "discos.</p>" if getattr(discos, "truncada", False) else "")
     visibles = [d for d in discos if d["clase"] == "album" or d["clase"] in ver]
     if not visibles:
         h.append("<p class='vacio'>No hay discos de este tipo.</p>")
-        return "".join(h)
+        return "".join(h) + aviso
     h.append("<form method='post' action='/seguir'>"
              f"<input type='hidden' name='artista' value='{escape(art['nombre'])}'>")
     for d in visibles:
@@ -706,21 +709,28 @@ def _discografia_html(con, mbid, q, ver):
         h.append(f"<div class='artista-fila'><label><input type='checkbox' name='rg' value='{m}'>{info}</label>"
                  f"<input type='hidden' name='titulo_{m}' value='{escape(d['titulo'])}'>"
                  f"<input type='hidden' name='anio_{m}' value='{d['anio'] or ''}'></div>")
-    h.append("<p><button class='primario'>Seguir los marcados</button></p></form>")
+    h.append("<p><button class='primario'>Seguir los marcados</button></p></form>" + aviso)
     return "".join(h)
+
+
+NO_ENCONTRADO = ("<p class='vacio'>No he encontrado a ese artista en MusicBrainz. "
+                 "Puedes añadir el disco a mano en <a href='/'>la página principal</a>.</p>")
+UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.I)
 
 
 def pagina_artista(con, q="", mbid="", ver=frozenset(), elegir=False):
     """Buscar por artista: candidatos de MusicBrainz o, con un artista elegido, su discografía."""
+    if mbid and not UUID.fullmatch(mbid):
+        return _pagina_simple(NO_ENCONTRADO)
+    art = None
     try:
         if not mbid:
             candidatos = musicbrainz.buscar_artistas(q) if q.strip() else []
             claro = None if elegir else musicbrainz.candidato_claro(candidatos)
             if claro:
-                mbid = claro["mbid"]
+                mbid, art = claro["mbid"], claro
             elif not candidatos:
-                return _pagina_simple("<p class='vacio'>No he encontrado a ese artista en MusicBrainz. "
-                                      "Puedes añadir el disco a mano en <a href='/'>la página principal</a>.</p>")
+                return _pagina_simple(NO_ENCONTRADO)
             else:
                 h = ["<h2>¿Qué artista?</h2><ul class='artista-lista'>"]
                 for c in candidatos:
@@ -730,8 +740,10 @@ def pagina_artista(con, q="", mbid="", ver=frozenset(), elegir=False):
                              f"<div class='a'>{escape(detalle)}</div></li>")
                 h.append("</ul>")
                 return _pagina_simple("".join(h))
-        return _pagina_simple(_discografia_html(con, mbid, q, ver))
-    except musicbrainz.ErrorMusicBrainz:
+        return _pagina_simple(_discografia_html(con, mbid, q, ver, art))
+    except musicbrainz.ErrorMusicBrainz as e:
+        if e.codigo == 404:
+            return _pagina_simple(NO_ENCONTRADO)
         return _pagina_simple("<p class='vacio'>MusicBrainz no responde, prueba en un momento.</p>")
 
 
@@ -838,21 +850,24 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if self.path == "/anadir":
                 if f.get("artista", "").strip() and f.get("titulo", "").strip():
-                    db.anadir_disco(con, f["artista"], f["titulo"])
-                    nuevo = con.execute("SELECT id FROM discos WHERE artista=? AND titulo=?",
-                                        (f["artista"].strip(), f["titulo"].strip())).fetchone()
-                    db.recuperar_sin_resultados(con, nuevo["id"])  # por si estaba apartado
-                    actualizador.pedir(nuevo["id"], nuevo=True)
+                    nuevo = db.anadir_disco(con, f["artista"], f["titulo"])
+                    db.recuperar_sin_resultados(con, nuevo)  # por si estaba apartado
+                    actualizador.pedir(nuevo, nuevo=True)
             elif self.path == "/seguir":
                 ids = []
                 artista = f.get("artista", "").strip()
-                for rg in campos.get("rg", []):
+                existentes = {(normalizar(d["artista"]), normalizar(d["titulo"])): d
+                              for d in con.execute("SELECT artista, titulo FROM discos")}
+                for rg in dict.fromkeys(campos.get("rg", [])):
                     titulo = campos.get(f"titulo_{rg}", [""])[0].strip()
                     anio = campos.get(f"anio_{rg}", [""])[0].strip()
                     if not (artista and titulo):
                         continue
-                    ids.append(db.anadir_disco(con, artista, titulo, mbid=rg,
-                                               anio=int(anio) if anio.isdigit() else None))
+                    # Si ya había uno escrito a mano con otras mayúsculas o tildes, se aprovecha ese
+                    previo = existentes.get((normalizar(artista), normalizar(titulo)))
+                    ids.append(db.anadir_disco(con, previo["artista"] if previo else artista,
+                                               previo["titulo"] if previo else titulo, mbid=rg,
+                                               anio=int(anio) if re.fullmatch(r"\d{1,4}", anio) else None))
                     db.recuperar_sin_resultados(con, ids[-1])
                 if ids:
                     actualizador.pedir(tuple(ids), nuevo=True)
