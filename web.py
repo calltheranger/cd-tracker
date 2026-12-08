@@ -592,7 +592,7 @@ def pagina(con, mensaje="", prefs=None, aviso=""):
              "<div class='caja'><input name='titulo' placeholder='Título del disco' aria-label='Título del disco' required><button type='button' class='limpiar' title='Borrar' aria-label='Borrar' hidden>✕</button></div>"
              "<button>Añadir</button></form>")
     h.append("<form class='anadir' method='get' action='/artista'>"
-             "<div class='caja'><input name='q' placeholder='Buscar por artista…' aria-label='Buscar por artista' required></div>"
+             "<div class='caja'><input name='q' placeholder='Buscar por artista…' aria-label='Buscar por artista' required><button type='button' class='limpiar' title='Borrar' aria-label='Borrar' hidden>✕</button></div>"
              "<button>Ver discografía</button></form>")
     if not discos:
         # Sin discos no hace falta el buscador, pero sí poder elegir las tiendas antes de empezar

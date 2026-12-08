@@ -133,6 +133,14 @@ class PruebasWeb(unittest.TestCase):
         fila = self.con.execute("SELECT sin_resultados FROM discos WHERE id=?", (i,)).fetchone()
         self.assertIsNone(fila["sin_resultados"])
 
+    def test_todas_las_cajas_tienen_boton_limpiar(self):
+        db.anadir_disco(self.con, "Low", "Secret Name")
+        h = web.pagina(self.con)
+        cajas = h.split("<div class='caja'>")[1:]
+        self.assertGreaterEqual(len(cajas), 4)
+        for c in cajas:
+            self.assertIn("class='limpiar'", c.split("</div>")[0])
+
     def test_seguir_sin_marcar(self):
         codigo, destino = self.post("/seguir", {"artista": "Low"})
         self.assertEqual((codigo, destino), (303, "/"))
