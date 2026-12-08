@@ -73,7 +73,7 @@ Puedes guardarla en marcadores para la próxima vez.
 
 ### Añadir discos
 
-**Buscar por artista (lo más cómodo).** Debajo del formulario hay otro, «Buscar por artista…». Escribe el artista y pulsa **Ver discografía**: CD Tracker consulta MusicBrainz y te enseña sus álbumes con portada y año (si hay varios artistas con ese nombre, antes te deja elegir). Con las casillas *EPs*, *Directos* y *Recopilatorios* y el botón **Aplicar** puedes ver también esos otros tipos. Marca los discos que quieras y pulsa **Seguir los marcados**: se añaden todos de golpe y se buscan en las tiendas. Los que ya sigues salen con «ya lo sigues». Si MusicBrainz no responde, prueba en un momento.
+**Buscar por artista (lo más cómodo).** Debajo del formulario hay otro: «Busca un artista y elige sus discos para seguirlos…». Escribe el artista y pulsa **Ver discografía**: CD Tracker consulta MusicBrainz y te enseña sus álbumes con portada y año (si hay varios artistas con ese nombre, antes te deja elegir). Con las casillas *EPs*, *Directos* y *Recopilatorios* y el botón **Aplicar** puedes ver también esos otros tipos. Marca los discos que quieras y pulsa **Seguir los marcados**: se añaden todos de golpe y se buscan en las tiendas. Los que ya sigues salen con «ya lo sigues». Si MusicBrainz no responde, prueba en un momento. Para volver a tu lista, pulsa «← Volver a mi lista».
 
 **A mano.** Si no encuentras el artista, o prefieres hacerlo así:
 
@@ -108,7 +108,7 @@ Si una tienda tiene varios ejemplares del mismo disco, sale solo el más barato,
 ### Ordenar y filtrar
 
 - **Ordenar:** por artista, del más barato al más caro o al revés.
-- **Buscar artista:** escribe un nombre para ver solo sus discos.
+- **Filtrar mi lista por artista:** escribe un nombre para ver solo los discos que sigues de ese artista.
 - **Mostrar / Ocultar agotados:** enseña u oculta las ediciones que ya no tienen stock.
 - Haz clic en el **nombre de una tienda** (en la columna «Tienda») para ver solo los discos que tiene.
 
