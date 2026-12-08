@@ -65,13 +65,14 @@ def _es_imagen(tipo, datos):
     return bool(datos) and (tipo or "").startswith("image/") and len(datos) <= TAMANO_MAXIMO
 
 
-def buscar(artista, titulo, imagenes_tienda=()):
-    """Devuelve (bytes_imagen, fuente) o (None, None).
+def buscar(artista, titulo, imagenes_tienda=(), mbid=None):
+    """Devuelve (bytes_imagen, fuente) o (None, None). Con mbid (ya conocido) no
+    se busca en MusicBrainz.
     Si MusicBrainz falla y la tienda no tiene imagen, relanza el error para
     que no cuente como intento y se pruebe otra vez en la próxima actualización."""
     fallo = None
     try:
-        mbid, _ = _musicbrainz(artista, titulo)
+        mbid = mbid or _musicbrainz(artista, titulo)[0]
         if mbid:
             tipo, datos = _abrir(musicbrainz.URL_PORTADA.format(mbid))
             if _es_imagen(tipo, datos):
@@ -104,7 +105,7 @@ def actualizar_portada(con, disco, imagenes_tienda=(), forzar=False):
     if not db.existe_disco(con, disco["id"]) or (not forzar and not toca_buscar(disco)):
         return None
     try:
-        datos, fuente = buscar(disco["artista"], disco["titulo"], imagenes_tienda)
+        datos, fuente = buscar(disco["artista"], disco["titulo"], imagenes_tienda, disco["mbid"])
     except Exception as e:  # sin portada no pasa nada; se reintenta más adelante
         return f"Portada de {disco['artista']} – {disco['titulo']}: {e}"
     if datos and db.existe_disco(con, disco["id"]):
