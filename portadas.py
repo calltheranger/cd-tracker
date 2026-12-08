@@ -8,20 +8,18 @@
 La portada se descarga una vez y se guarda en portadas/<id_disco>.jpg.
 El año (de la primera edición del álbum) sale también de MusicBrainz.
 """
-import json
 import time
 import urllib.error
-import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta
 
 import db
+import musicbrainz
 from tiendas import USER_AGENT, coincide
 
 REINTENTAR_TRAS = timedelta(days=7)  # si no se encontró, volver a probar pasada una semana
 TAMANO_MAXIMO = 3 * 1024 * 1024
 
-_ultima_mb = 0.0
 _cache_mb = {}   # (artista, título) -> (cuándo, (id, año)): portada y año usan la misma consulta
 
 
@@ -53,24 +51,9 @@ def _musicbrainz(artista, titulo):
 
 
 def _consultar_musicbrainz(artista, titulo):
-    global _ultima_mb
-    espera = 1.1 - (time.monotonic() - _ultima_mb)
-    if espera > 0:
-        time.sleep(espera)
-
-    def frase(texto):
-        return '"' + texto.replace("\\", "\\\\").replace('"', '\\"') + '"'
-
-    q = f"artist:{frase(artista)} AND releasegroup:{frase(titulo)}"
-    url = "https://musicbrainz.org/ws/2/release-group/?" + urllib.parse.urlencode(
-        {"query": q, "fmt": "json", "limit": 10})
-    try:
-        _, cuerpo = _abrir(url)
-    finally:
-        _ultima_mb = time.monotonic()
-    if not cuerpo:
-        return None, None
-    for rg in json.loads(cuerpo).get("release-groups", []):
+    q = f"artist:{musicbrainz.frase(artista)} AND releasegroup:{musicbrainz.frase(titulo)}"
+    datos = musicbrainz.pedir("release-group", {"query": q, "limit": 10})
+    for rg in datos.get("release-groups", []):
         nombre_artista = "".join(c.get("name", "") + c.get("joinphrase", "") for c in rg.get("artist-credit", []))
         if coincide(artista, titulo, nombre_artista, rg.get("title", "")):
             fecha = rg.get("first-release-date") or ""
@@ -90,7 +73,7 @@ def buscar(artista, titulo, imagenes_tienda=()):
     try:
         mbid, _ = _musicbrainz(artista, titulo)
         if mbid:
-            tipo, datos = _abrir(f"https://coverartarchive.org/release-group/{mbid}/front-250")
+            tipo, datos = _abrir(musicbrainz.URL_PORTADA.format(mbid))
             if _es_imagen(tipo, datos):
                 return datos, "Cover Art Archive"
     except Exception as e:
