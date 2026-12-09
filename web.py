@@ -14,6 +14,7 @@ from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import db
+import musicbrainz
 from cdtracker import actualizar, agrupar_errores, tiendas_sin_buscar
 from tiendas import CIUDADES, TIENDAS, WEBS, normalizar
 
@@ -228,6 +229,15 @@ button:hover{border-color:var(--accent)}button.primario{background:var(--accent)
 button.link{border:none;background:none;color:var(--muted);padding:2px 6px;font-size:13px}button.link:hover{color:var(--ink)}
 .anadir{display:flex;gap:8px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:22px}
 .anadir input{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:6px 10px;flex:1 1 160px;min-width:0}
+.artista-fila{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+.artista-fila img,.artista-fila .sin-portada{width:56px;height:56px;flex:none;border-radius:6px;object-fit:cover;background:var(--line)}
+.artista-fila .t{flex:1;min-width:0}.artista-fila .a{color:var(--muted);font-size:13px}
+.artista-fila label{display:flex;align-items:center;gap:12px;flex:1;min-width:0;cursor:pointer}
+.artista-fila .ya{color:var(--muted);font-size:13px}
+.artista-opciones{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.artista-lista{list-style:none;padding:0;margin:0}.artista-lista li{padding:8px 0;border-top:1px solid var(--line)}
+.artista-lista .a{color:var(--muted);font-size:13px}
+@media(max-width:600px){.artista-fila{flex-wrap:wrap}.artista-fila .t{flex-basis:calc(100% - 70px)}}
 .anadir .caja{flex:1 1 160px}.anadir .caja input{flex:1;padding-right:30px}
 .caja{position:relative;display:flex;min-width:0}
 .caja input::-webkit-search-cancel-button{display:none}
@@ -581,13 +591,20 @@ def pagina(con, mensaje="", prefs=None, aviso=""):
              "<div class='caja'><input name='artista' placeholder='Artista' aria-label='Artista' required><button type='button' class='limpiar' title='Borrar' aria-label='Borrar' hidden>✕</button></div>"
              "<div class='caja'><input name='titulo' placeholder='Título del disco' aria-label='Título del disco' required><button type='button' class='limpiar' title='Borrar' aria-label='Borrar' hidden>✕</button></div>"
              "<button>Añadir</button></form>")
+    # Al enviar, el botón dice «Buscando…»: MusicBrainz tarda unos segundos y así no
+    # se pulsa otra vez (lo que además cortaría la respuesta en curso).
+    h.append("<form class='anadir' method='get' action='/artista' "
+             "onsubmit=\"var b=this.querySelector('.ir');b.disabled=true;b.textContent='Buscando…'\">"
+             "<div class='caja'><input name='q' placeholder='Busca un artista y elige sus discos para seguirlos…' "
+             "aria-label='Buscar un artista y ver su discografía' required><button type='button' class='limpiar' title='Borrar' aria-label='Borrar' hidden>✕</button></div>"
+             "<button class='ir'>Ver discografía</button></form>")
     if not discos:
         # Sin discos no hace falta el buscador, pero sí poder elegir las tiendas antes de empezar
         h.append(f"<div class='buscar'>{panel_tiendas(apagadas)}</div>")
         h.append("<p class='vacio'>Aún no sigues ningún disco. Añade el primero arriba.</p>")
     else:
-        h.append("<div class='buscar'><div class='caja'><input type='search' id='buscar-artista' placeholder='Buscar artista…' "
-                 "autocomplete='off' aria-label='Buscar artista'>"
+        h.append("<div class='buscar'><div class='caja'><input type='search' id='buscar-artista' placeholder='Filtrar mi lista por artista…' "
+                 "autocomplete='off' aria-label='Filtrar mi lista por artista'>"
                  "<button type='button' class='limpiar' title='Borrar' aria-label='Borrar' hidden>✕</button>"
                  f"</div>{panel_tiendas(apagadas)}</div>")
         h.append(barra_vista(prefs, n_agotados, mostrados))
@@ -648,7 +665,103 @@ def pagina(con, mensaje="", prefs=None, aviso=""):
     return "".join(h)
 
 
+CLASES_EXTRA = (("ep", "EPs"), ("directo", "Directos"), ("recopilatorio", "Recopilatorios"))
+
+
+def _pagina_simple(cuerpo):
+    return ("<!doctype html><html lang='es'><head><meta charset='utf-8'>"
+            "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+            f"<title>CD Tracker · Buscar por artista</title>{LINKS_ICONOS}<style>{CSS}</style></head><body><main>"
+            f"<header><h1>{LOGO}<a href='/' style='color:inherit;text-decoration:none'>CD Tracker</a></h1></header>"
+            f"<p class='volver'><a href='/'>← Volver a mi lista</a></p>"
+            f"{cuerpo}</main></body></html>")
+
+
+def _discografia_html(con, mbid, q, ver, art=None):
+    if art is None:
+        art = musicbrainz.artista(mbid)
+    discos = musicbrainz.discografia(mbid)
+    siguiendo = {(normalizar(d["artista"]), normalizar(d["titulo"]))
+                 for d in con.execute("SELECT artista, titulo FROM discos WHERE sin_resultados IS NULL")}
+    otro = urllib.parse.urlencode({"q": q or art["nombre"], "elegir": 1})
+    aclara = f" <span class='a'>({escape(art['aclaracion'])})</span>" if art.get("aclaracion") else ""
+    h = [f"<h2>{escape(art['nombre'])}{aclara}</h2>"
+         f"<p><a href='/artista?{escape(otro)}'>otro artista</a></p>",
+         "<form method='get' action='/artista' class='artista-opciones'>"
+         f"<input type='hidden' name='id' value='{escape(mbid)}'>"
+         + (f"<input type='hidden' name='q' value='{escape(q)}'>" if q else "")]
+    for clave, nombre in CLASES_EXTRA:
+        marca = " checked" if clave in ver else ""
+        h.append(f"<label><input type='checkbox' name='ver' value='{clave}'{marca}> {nombre}</label>")
+    h.append("<button>Aplicar</button></form>")
+    aviso = (f"<p class='vacio'>Solo se muestran los primeros {musicbrainz.MAX_PAGINAS * musicbrainz.POR_PAGINA} "
+             "discos.</p>" if getattr(discos, "truncada", False) else "")
+    visibles = [d for d in discos if d["clase"] == "album" or d["clase"] in ver]
+    if not visibles:
+        h.append("<p class='vacio'>No hay discos de este tipo.</p>")
+        return "".join(h) + aviso
+    h.append("<form method='post' action='/seguir'>"
+             f"<input type='hidden' name='artista' value='{escape(art['nombre'])}'>")
+    for d in visibles:
+        portada = (f"<img loading='lazy' alt='' src='{escape(musicbrainz.URL_PORTADA.format(d['mbid']))}' "
+                   "onerror=\"this.style.visibility='hidden'\">")
+        anio = f"<div class='a'>{d['anio']}</div>" if d["anio"] else ""
+        info = f"{portada}<div class='t'>{escape(d['titulo'])}{anio}</div>"
+        if (normalizar(art["nombre"]), normalizar(d["titulo"])) in siguiendo:
+            h.append(f"<div class='artista-fila'>{info}<span class='ya'>ya lo sigues</span></div>")
+            continue
+        m = escape(d["mbid"])
+        h.append(f"<div class='artista-fila'><label><input type='checkbox' name='rg' value='{m}'>{info}</label>"
+                 f"<input type='hidden' name='titulo_{m}' value='{escape(d['titulo'])}'>"
+                 f"<input type='hidden' name='anio_{m}' value='{d['anio'] or ''}'></div>")
+    h.append("<p><button class='primario'>Seguir los marcados</button></p></form>" + aviso)
+    return "".join(h)
+
+
+NO_ENCONTRADO = ("<p class='vacio'>No he encontrado a ese artista en MusicBrainz. "
+                 "Puedes añadir el disco a mano en <a href='/'>la página principal</a>.</p>")
+UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.I)
+
+
+def pagina_artista(con, q="", mbid="", ver=frozenset(), elegir=False):
+    """Buscar por artista: candidatos de MusicBrainz o, con un artista elegido, su discografía."""
+    if mbid and not UUID.fullmatch(mbid):
+        return _pagina_simple(NO_ENCONTRADO)
+    art = None
+    try:
+        if not mbid:
+            candidatos = musicbrainz.buscar_artistas(q) if q.strip() else []
+            claro = None if elegir else musicbrainz.candidato_claro(candidatos)
+            if claro:
+                mbid, art = claro["mbid"], claro
+            elif not candidatos:
+                return _pagina_simple(NO_ENCONTRADO)
+            else:
+                h = ["<h2>¿Qué artista?</h2><ul class='artista-lista'>"]
+                for c in candidatos:
+                    enlace = urllib.parse.urlencode({"id": c["mbid"], "q": q})
+                    detalle = " · ".join(x for x in (c["aclaracion"], c["pais"], c["anios"]) if x)
+                    h.append(f"<li><a href='/artista?{escape(enlace)}'>{escape(c['nombre'])}</a>"
+                             f"<div class='a'>{escape(detalle)}</div></li>")
+                h.append("</ul>")
+                return _pagina_simple("".join(h))
+        return _pagina_simple(_discografia_html(con, mbid, q, ver, art))
+    except musicbrainz.ErrorMusicBrainz as e:
+        if e.codigo == 404:
+            return _pagina_simple(NO_ENCONTRADO)
+        return _pagina_simple("<p class='vacio'>MusicBrainz no responde, prueba en un momento.</p>")
+
+
 class Handler(BaseHTTPRequestHandler):
+    def handle(self):
+        # Si el navegador corta la conexión antes de recibir la respuesta (se pulsa
+        # otra vez o se cambia de página mientras MusicBrainz responde), no es un
+        # error: no hay a quién contestar. Sin esto sale un traceback en la terminal.
+        try:
+            super().handle()
+        except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+            pass
+
     def _html(self, cuerpo, codigo=200):
         b = cuerpo.encode("utf-8")
         self.send_response(codigo)
@@ -716,9 +829,16 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(b)
             return
+        q = urllib.parse.parse_qs(u.query)
+        if u.path == "/artista":
+            con = db.conectar()
+            try:
+                return self._html(pagina_artista(con, q.get("q", [""])[0], q.get("id", [""])[0],
+                                                 set(q.get("ver", [])), elegir="elegir" in q))
+            finally:
+                con.close()
         if u.path != "/":
             return self._html("No encontrado", 404)
-        q = urllib.parse.parse_qs(u.query)
         cambios = {k: q[k][0] for k in PREFERENCIAS if k in q and q[k][0] in PREFERENCIAS[k]}
         if cambios:
             # Se recuerdan en cookies para que se mantengan tras añadir, borrar o actualizar.
@@ -744,11 +864,28 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if self.path == "/anadir":
                 if f.get("artista", "").strip() and f.get("titulo", "").strip():
-                    db.anadir_disco(con, f["artista"], f["titulo"])
-                    nuevo = con.execute("SELECT id FROM discos WHERE artista=? AND titulo=?",
-                                        (f["artista"].strip(), f["titulo"].strip())).fetchone()
-                    db.recuperar_sin_resultados(con, nuevo["id"])  # por si estaba apartado
-                    actualizador.pedir(nuevo["id"], nuevo=True)
+                    nuevo = db.anadir_disco(con, f["artista"], f["titulo"])
+                    db.recuperar_sin_resultados(con, nuevo)  # por si estaba apartado
+                    actualizador.pedir(nuevo, nuevo=True)
+            elif self.path == "/seguir":
+                ids = []
+                artista = f.get("artista", "").strip()
+                existentes = {(normalizar(d["artista"]), normalizar(d["titulo"])): d
+                              for d in con.execute("SELECT artista, titulo FROM discos")}
+                for rg in dict.fromkeys(campos.get("rg", [])):
+                    titulo = campos.get(f"titulo_{rg}", [""])[0].strip()
+                    anio = campos.get(f"anio_{rg}", [""])[0].strip()
+                    if not (artista and titulo):
+                        continue
+                    # Si ya había uno escrito a mano con otras mayúsculas o tildes, se aprovecha ese
+                    previo = existentes.get((normalizar(artista), normalizar(titulo)))
+                    ids.append(db.anadir_disco(con, previo["artista"] if previo else artista,
+                                               previo["titulo"] if previo else titulo, mbid=rg,
+                                               anio=int(anio) if re.fullmatch(r"\d{1,4}", anio) else None))
+                    db.recuperar_sin_resultados(con, ids[-1])
+                if ids:
+                    actualizador.pedir(tuple(ids), nuevo=True)
+                    return self._volver(f"Siguiendo {len(ids)} disco(s)")
             elif self.path == "/descartar" and f.get("id"):
                 fila = con.execute("SELECT disco_id FROM ofertas WHERE id=?", (int(f["id"]),)).fetchone()
                 for oferta_id in copias_de(con, int(f["id"])):  # con ella, sus copias iguales ocultas

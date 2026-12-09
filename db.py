@@ -76,6 +76,9 @@ def conectar():
         con.execute("ALTER TABLE discos ADD COLUMN anio INTEGER")        # año de la primera edición
         con.execute("ALTER TABLE discos ADD COLUMN anio_intento TEXT")   # último intento de buscarlo
         con.commit()
+    if "mbid" not in columnas:
+        con.execute("ALTER TABLE discos ADD COLUMN mbid TEXT")   # id del álbum en MusicBrainz (release group)
+        con.commit()
     if "sin_resultados" not in columnas:
         # Discos que al buscarlos no dieron ningún resultado: salen de la lista y no
         # se vuelven a buscar; se ven aparte y se pueden volver a añadir.
@@ -133,12 +136,20 @@ def existe_disco(con, disco_id):
     return con.execute("SELECT 1 FROM discos WHERE id=?", (disco_id,)).fetchone() is not None
 
 
-def anadir_disco(con, artista, titulo, precio_objetivo=None):
+def anadir_disco(con, artista, titulo, precio_objetivo=None, mbid=None, anio=None):
+    """Añade el disco (si ya estaba, no lo duplica) y devuelve su id. Si ya estaba,
+    rellena mbid y año solo cuando aún no los tenía."""
+    artista, titulo = artista.strip(), titulo.strip()
     con.execute(
         "INSERT OR IGNORE INTO discos(artista, titulo, precio_objetivo, creado) VALUES (?,?,?,?)",
-        (artista.strip(), titulo.strip(), precio_objetivo, ahora()),
+        (artista, titulo, precio_objetivo, ahora()),
+    )
+    con.execute(
+        "UPDATE discos SET mbid=COALESCE(mbid, ?), anio=COALESCE(anio, ?) WHERE artista=? AND titulo=?",
+        (mbid, anio, artista, titulo),
     )
     con.commit()
+    return con.execute("SELECT id FROM discos WHERE artista=? AND titulo=?", (artista, titulo)).fetchone()["id"]
 
 
 def apartar_sin_resultados(con, disco_id):

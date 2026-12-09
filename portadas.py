@@ -8,20 +8,18 @@
 La portada se descarga una vez y se guarda en portadas/<id_disco>.jpg.
 El año (de la primera edición del álbum) sale también de MusicBrainz.
 """
-import json
 import time
 import urllib.error
-import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta
 
 import db
+import musicbrainz
 from tiendas import USER_AGENT, coincide
 
 REINTENTAR_TRAS = timedelta(days=7)  # si no se encontró, volver a probar pasada una semana
 TAMANO_MAXIMO = 3 * 1024 * 1024
 
-_ultima_mb = 0.0
 _cache_mb = {}   # (artista, título) -> (cuándo, (id, año)): portada y año usan la misma consulta
 
 
@@ -53,24 +51,9 @@ def _musicbrainz(artista, titulo):
 
 
 def _consultar_musicbrainz(artista, titulo):
-    global _ultima_mb
-    espera = 1.1 - (time.monotonic() - _ultima_mb)
-    if espera > 0:
-        time.sleep(espera)
-
-    def frase(texto):
-        return '"' + texto.replace("\\", "\\\\").replace('"', '\\"') + '"'
-
-    q = f"artist:{frase(artista)} AND releasegroup:{frase(titulo)}"
-    url = "https://musicbrainz.org/ws/2/release-group/?" + urllib.parse.urlencode(
-        {"query": q, "fmt": "json", "limit": 10})
-    try:
-        _, cuerpo = _abrir(url)
-    finally:
-        _ultima_mb = time.monotonic()
-    if not cuerpo:
-        return None, None
-    for rg in json.loads(cuerpo).get("release-groups", []):
+    q = f"artist:{musicbrainz.frase(artista)} AND releasegroup:{musicbrainz.frase(titulo)}"
+    datos = musicbrainz.pedir("release-group", {"query": q, "limit": 10})
+    for rg in datos.get("release-groups", []):
         nombre_artista = "".join(c.get("name", "") + c.get("joinphrase", "") for c in rg.get("artist-credit", []))
         if coincide(artista, titulo, nombre_artista, rg.get("title", "")):
             fecha = rg.get("first-release-date") or ""
@@ -82,15 +65,16 @@ def _es_imagen(tipo, datos):
     return bool(datos) and (tipo or "").startswith("image/") and len(datos) <= TAMANO_MAXIMO
 
 
-def buscar(artista, titulo, imagenes_tienda=()):
-    """Devuelve (bytes_imagen, fuente) o (None, None).
+def buscar(artista, titulo, imagenes_tienda=(), mbid=None):
+    """Devuelve (bytes_imagen, fuente) o (None, None). Con mbid (ya conocido) no
+    se busca en MusicBrainz.
     Si MusicBrainz falla y la tienda no tiene imagen, relanza el error para
     que no cuente como intento y se pruebe otra vez en la próxima actualización."""
     fallo = None
     try:
-        mbid, _ = _musicbrainz(artista, titulo)
+        mbid = mbid or _musicbrainz(artista, titulo)[0]
         if mbid:
-            tipo, datos = _abrir(f"https://coverartarchive.org/release-group/{mbid}/front-250")
+            tipo, datos = _abrir(musicbrainz.URL_PORTADA.format(mbid))
             if _es_imagen(tipo, datos):
                 return datos, "Cover Art Archive"
     except Exception as e:
@@ -121,7 +105,7 @@ def actualizar_portada(con, disco, imagenes_tienda=(), forzar=False):
     if not db.existe_disco(con, disco["id"]) or (not forzar and not toca_buscar(disco)):
         return None
     try:
-        datos, fuente = buscar(disco["artista"], disco["titulo"], imagenes_tienda)
+        datos, fuente = buscar(disco["artista"], disco["titulo"], imagenes_tienda, disco["mbid"])
     except Exception as e:  # sin portada no pasa nada; se reintenta más adelante
         return f"Portada de {disco['artista']} – {disco['titulo']}: {e}"
     if datos and db.existe_disco(con, disco["id"]):
