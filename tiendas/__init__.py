@@ -22,6 +22,7 @@ CIUDADES = {
     "Wah Wah Records": "Barcelona", "HDS Collectors": "Terrassa", "Malpais Records": "Lanzarote",
     "Piula Discos": "Almería", "Escridiscos": "Madrid", "La Conxita": "Barcelona", "Devil Records": "Valencia", "Fresno": "Mallorca", "10000 Records": "Castelldefels", "El Ártico Discos": "A Coruña", "Carlos Prince": "España", "Botxo Records": "Cerdanyola", "Elefant Records": "Madrid", "La Bomba Records": "Oviedo", "MUSICOM": "Girona", "Black Market Records": "Barcelona", "Sweet Grooves Records": "Cáceres", "RecycleRockShop": "España", "limboman": "España",
     "Lostracks Records": "Barcelona",
+    "Flexidiscos": "Valencia",
 }
 # Web de cada tienda (sección de CD cuando la hay), enlazada en el mismo desplegable
 _DISCOGS = "https://www.discogs.com/seller/{}/profile?format=CD"
@@ -51,6 +52,7 @@ WEBS = {
     "Sweet Grooves Records": _DISCOGS.format("SweetGroovesrecords"), "RecycleRockShop": _DISCOGS.format("RecycleRockShop"),
     "limboman": _DISCOGS.format("limboman"),
     "Lostracks Records": _DISCOGS.format("lostracks"),
+    "Flexidiscos": _DISCOGS.format("flexidiscos"),
 }
 USER_AGENT = "cdtracker/0.1 (seguimiento personal de precios; uso privado)"
 PAUSA_SEGUNDOS = 2.0  # entre peticiones a la misma tienda
@@ -135,4 +137,4 @@ if discogs.hay_token():
                 discogs.diezmil, discogs.artico, discogs.carlosprince,
                 discogs.botxo, discogs.elefant, discogs.labomba,
                 discogs.musicom, discogs.blackmarket, discogs.sweetgrooves,
-                discogs.recyclerock, discogs.limboman, discogs.lostracks]
+                discogs.recyclerock, discogs.limboman, discogs.lostracks, discogs.flexidiscos]

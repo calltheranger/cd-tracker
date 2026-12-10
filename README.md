@@ -114,7 +114,7 @@ Si una tienda tiene varios ejemplares del mismo disco, sale solo el más barato,
 
 ### Elegir en qué tiendas buscar
 
-Pulsa **«Buscar en 41 de 41 tiendas»** para ver la lista de tiendas, con su ciudad y un enlace **↗** a su web. Desmarca las que no te interesen y pulsa **Guardar**: dejarán de buscarse y de mostrarse. Si vuelves a marcar una, se busca en ella enseguida.
+Pulsa **«Buscar en 42 de 42 tiendas»** para ver la lista de tiendas, con su ciudad y un enlace **↗** a su web. Desmarca las que no te interesen y pulsa **Guardar**: dejarán de buscarse y de mostrarse. Si vuelves a marcar una, se busca en ella enseguida.
 
 ### Búsquedas sin resultado
 
@@ -208,7 +208,7 @@ Los pasos son para un **UGREEN NAS (UGOS Pro)**; en otras marcas son muy parecid
 **Para comprobar que ha encontrado tus datos**, mira el **Registro** del contenedor (Docker → Contenedor → `cdtracker` → Registro). Al arrancar, CD Tracker escribe dónde están tus datos, cuántos discos tiene y si ha encontrado el token de Discogs:
 ```
 Datos: /datos/cdtracker.db (32 discos)
-Token de Discogs: encontrado en /datos/discogs_token.txt. Se usan las 22 tiendas de Discogs.
+Token de Discogs: encontrado en /datos/discogs_token.txt. Se usan las 23 tiendas de Discogs.
 ```
 Si pone «sin discos» (y ya tenías una lista) o «Token de Discogs: NO encontrado», detén el proyecto, mueve esos archivos a la carpeta `datos` y vuelve a iniciarlo.
 
@@ -226,7 +226,7 @@ Si pone «sin discos» (y ya tenías una lista) o «Token de Discogs: NO encontr
 
 **Con web propia (19):** Revólver Records, El Genio Equivocado, Disco 100, BCore Disc, Jazz Messengers y Discmedi Blau (Barcelona), Alta Fidelidad (Oviedo), La Metralleta, Nakasha Discos, Liquidator Music, Four Skulls y ROTOR discos (Madrid), Discos Comix (Murcia), Discos Marcapasos (Granada), Don Disco (Lugo), Tremolo Discos (A Coruña), Vinylora (Vitoria), Supersonic Discos (Santander) y Bloody Mary (Irún).
 
-**En Discogs (22, necesitan el token):** Ultra-Local Records, Wah Wah Records, La Conxita, Black Market Records y Lostracks Records (Barcelona), Espai Records (Sabadell), HDS Collectors (Terrassa), Malpais Records (Lanzarote), Piula Discos (Almería), Escridiscos y Elefant Records (Madrid), Devil Records (Valencia), Fresno (Mallorca), 10000 Records (Castelldefels), El Ártico Discos (A Coruña), Carlos Prince, RecycleRockShop y limboman (España), Botxo Records (Cerdanyola), La Bomba Records (Oviedo), MUSICOM (Girona) y Sweet Grooves Records (Cáceres).
+**En Discogs (23, necesitan el token):** Ultra-Local Records, Wah Wah Records, La Conxita, Black Market Records y Lostracks Records (Barcelona), Espai Records (Sabadell), HDS Collectors (Terrassa), Malpais Records (Lanzarote), Piula Discos (Almería), Escridiscos y Elefant Records (Madrid), Devil Records y Flexidiscos (Valencia), Fresno (Mallorca), 10000 Records (Castelldefels), El Ártico Discos (A Coruña), Carlos Prince, RecycleRockShop y limboman (España), Botxo Records (Cerdanyola), La Bomba Records (Oviedo), MUSICOM (Girona) y Sweet Grooves Records (Cáceres).
 
 ---
 
