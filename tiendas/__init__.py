@@ -23,6 +23,14 @@ CIUDADES = {
     "Piula Discos": "Almería", "Escridiscos": "Madrid", "La Conxita": "Barcelona", "Devil Records": "Valencia", "Fresno": "Mallorca", "10000 Records": "Castelldefels", "El Ártico Discos": "A Coruña", "Carlos Prince": "España", "Botxo Records": "Cerdanyola", "Elefant Records": "Madrid", "La Bomba Records": "Oviedo", "MUSICOM": "Girona", "Black Market Records": "Barcelona", "Sweet Grooves Records": "Cáceres", "RecycleRockShop": "España", "limboman": "España",
     "Lostracks Records": "Barcelona",
     "Flexidiscos": "Valencia",
+    "Tapiman": "Madrid",
+    "Trivial Records": "Madrid",
+    "Barcelona City Records": "Barcelona",
+    "Erlantzgur": "España",
+    "Runaway Records": "Mallorca",
+    "CDLOKO": "Vizcaya",
+    "Crazy Great Records": "Barcelona",
+    "David Balasch": "Madrid",
 }
 # Web de cada tienda (sección de CD cuando la hay), enlazada en el mismo desplegable
 _DISCOGS = "https://www.discogs.com/seller/{}/profile?format=CD"
@@ -53,6 +61,14 @@ WEBS = {
     "limboman": _DISCOGS.format("limboman"),
     "Lostracks Records": _DISCOGS.format("lostracks"),
     "Flexidiscos": _DISCOGS.format("flexidiscos"),
+    "Tapiman": _DISCOGS.format("Tapiman"),
+    "Trivial Records": _DISCOGS.format("TrivialRecords"),
+    "Barcelona City Records": _DISCOGS.format("Barcelonacitycds"),
+    "Erlantzgur": _DISCOGS.format("Erlantzgur"),
+    "Runaway Records": _DISCOGS.format("runawaydiscos"),
+    "CDLOKO": _DISCOGS.format("CDLOKO"),
+    "Crazy Great Records": _DISCOGS.format("CrazyGreatRecords"),
+    "David Balasch": _DISCOGS.format("davidbalasch"),
 }
 USER_AGENT = "cdtracker/0.1 (seguimiento personal de precios; uso privado)"
 PAUSA_SEGUNDOS = 2.0  # entre peticiones a la misma tienda
@@ -137,4 +153,6 @@ if discogs.hay_token():
                 discogs.diezmil, discogs.artico, discogs.carlosprince,
                 discogs.botxo, discogs.elefant, discogs.labomba,
                 discogs.musicom, discogs.blackmarket, discogs.sweetgrooves,
-                discogs.recyclerock, discogs.limboman, discogs.lostracks, discogs.flexidiscos]
+                discogs.recyclerock, discogs.limboman, discogs.lostracks, discogs.flexidiscos,
+                discogs.tapiman, discogs.trivial, discogs.bcncity, discogs.erlantzgur,
+                discogs.runaway, discogs.cdloko, discogs.crazygreat, discogs.balasch]
