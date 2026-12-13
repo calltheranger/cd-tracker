@@ -37,6 +37,10 @@ CIUDADES = {
     "Better Times Records": "Barcelona",
     "CollectorsItems1982": "España",
     "Giradiscos": "Madrid",
+    "Hamelyn": "Madrid",
+    "Firadisc": "Barcelona",
+    "Picolisto": "Madrid",
+    "shangrilaa": "España",
 }
 # Web de cada tienda (sección de CD cuando la hay), enlazada en el mismo desplegable
 _DISCOGS = "https://www.discogs.com/seller/{}/profile?format=CD"
@@ -81,6 +85,10 @@ WEBS = {
     "Better Times Records": _DISCOGS.format("Bettertimes"),
     "CollectorsItems1982": _DISCOGS.format("Collectorsitems1982"),
     "Giradiscos": _DISCOGS.format("acidmamma"),
+    "Hamelyn": _DISCOGS.format("hamelyntech"),
+    "Firadisc": _DISCOGS.format("FIRADISC"),
+    "Picolisto": _DISCOGS.format("Picolisto1"),
+    "shangrilaa": _DISCOGS.format("shangrilaa"),
 }
 USER_AGENT = "cdtracker/0.1 (seguimiento personal de precios; uso privado)"
 PAUSA_SEGUNDOS = 2.0  # entre peticiones a la misma tienda
@@ -169,4 +177,5 @@ if discogs.hay_token():
                 discogs.tapiman, discogs.trivial, discogs.bcncity, discogs.erlantzgur,
                 discogs.runaway, discogs.cdloko, discogs.crazygreat, discogs.balasch,
             discogs.mm8, discogs.abods, discogs.bcstore,
-            discogs.bettertimes, discogs.collectors82, discogs.giradiscos]
+            discogs.bettertimes, discogs.collectors82, discogs.giradiscos,
+            discogs.hamelyn, discogs.firadisc, discogs.picolisto, discogs.shangrilaa]
