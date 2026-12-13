@@ -31,6 +31,12 @@ CIUDADES = {
     "CDLOKO": "Vizcaya",
     "Crazy Great Records": "Barcelona",
     "David Balasch": "Madrid",
+    "8mm Records": "Barcelona",
+    "ABODS HCPUNK.COM": "Donostia",
+    "BCstore": "Barcelona",
+    "Better Times Records": "Barcelona",
+    "CollectorsItems1982": "España",
+    "Giradiscos": "Madrid",
 }
 # Web de cada tienda (sección de CD cuando la hay), enlazada en el mismo desplegable
 _DISCOGS = "https://www.discogs.com/seller/{}/profile?format=CD"
@@ -69,6 +75,12 @@ WEBS = {
     "CDLOKO": _DISCOGS.format("CDLOKO"),
     "Crazy Great Records": _DISCOGS.format("CrazyGreatRecords"),
     "David Balasch": _DISCOGS.format("davidbalasch"),
+    "8mm Records": _DISCOGS.format("BarcelonaReListen"),
+    "ABODS HCPUNK.COM": _DISCOGS.format("ABODS"),
+    "BCstore": _DISCOGS.format("BCORE-MAILORDER"),
+    "Better Times Records": _DISCOGS.format("Bettertimes"),
+    "CollectorsItems1982": _DISCOGS.format("Collectorsitems1982"),
+    "Giradiscos": _DISCOGS.format("acidmamma"),
 }
 USER_AGENT = "cdtracker/0.1 (seguimiento personal de precios; uso privado)"
 PAUSA_SEGUNDOS = 2.0  # entre peticiones a la misma tienda
@@ -155,4 +167,6 @@ if discogs.hay_token():
                 discogs.musicom, discogs.blackmarket, discogs.sweetgrooves,
                 discogs.recyclerock, discogs.limboman, discogs.lostracks, discogs.flexidiscos,
                 discogs.tapiman, discogs.trivial, discogs.bcncity, discogs.erlantzgur,
-                discogs.runaway, discogs.cdloko, discogs.crazygreat, discogs.balasch]
+                discogs.runaway, discogs.cdloko, discogs.crazygreat, discogs.balasch,
+            discogs.mm8, discogs.abods, discogs.bcstore,
+            discogs.bettertimes, discogs.collectors82, discogs.giradiscos]
