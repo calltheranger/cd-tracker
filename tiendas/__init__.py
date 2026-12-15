@@ -48,6 +48,8 @@ CIUDADES = {
     "elgatoandaluz": "Barcelona",
     "Unclugarrot": "Barcelona",
     "sanchonomicon": "Barcelona",
+    "Discos Babel": "Pontevedra",
+    "Nano Cañas": "Madrid",
 }
 # Web de cada tienda (sección de CD cuando la hay), enlazada en el mismo desplegable
 _DISCOGS = "https://www.discogs.com/seller/{}/profile?format=CD"
@@ -103,6 +105,8 @@ WEBS = {
     "elgatoandaluz": _DISCOGS.format("elgatoandaluz"),
     "Unclugarrot": _DISCOGS.format("Unclugarrot"),
     "sanchonomicon": _DISCOGS.format("sanchonomicon"),
+    "Discos Babel": _DISCOGS.format("Discosbabel-oeste"),
+    "Nano Cañas": _DISCOGS.format("nanocanas"),
 }
 USER_AGENT = "cdtracker/0.1 (seguimiento personal de precios; uso privado)"
 PAUSA_SEGUNDOS = 2.0  # entre peticiones a la misma tienda
@@ -194,4 +198,5 @@ if discogs.hay_token():
             discogs.bettertimes, discogs.collectors82, discogs.giradiscos,
             discogs.hamelyn, discogs.firadisc, discogs.picolisto, discogs.shangrilaa,
             discogs.asfalto, discogs.munsterama, discogs.rosebud, discogs.estrobista,
-            discogs.elgatoandaluz, discogs.unclugarrot, discogs.sanchonomicon]
+            discogs.elgatoandaluz, discogs.unclugarrot, discogs.sanchonomicon,
+            discogs.babel, discogs.nanocanas]
