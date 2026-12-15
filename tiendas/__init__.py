@@ -41,6 +41,13 @@ CIUDADES = {
     "Firadisc": "Barcelona",
     "Picolisto": "Madrid",
     "shangrilaa": "España",
+    "Asfalto": "España",
+    "Munsterama": "Vizcaya",
+    "Rosebud Records": "Granada",
+    "Estrobista": "España",
+    "elgatoandaluz": "Barcelona",
+    "Unclugarrot": "Barcelona",
+    "sanchonomicon": "Barcelona",
 }
 # Web de cada tienda (sección de CD cuando la hay), enlazada en el mismo desplegable
 _DISCOGS = "https://www.discogs.com/seller/{}/profile?format=CD"
@@ -89,6 +96,13 @@ WEBS = {
     "Firadisc": _DISCOGS.format("FIRADISC"),
     "Picolisto": _DISCOGS.format("Picolisto1"),
     "shangrilaa": _DISCOGS.format("shangrilaa"),
+    "Asfalto": _DISCOGS.format("Asfalto"),
+    "Munsterama": _DISCOGS.format("MUNSTERAMA"),
+    "Rosebud Records": _DISCOGS.format("Rosebud-Records"),
+    "Estrobista": _DISCOGS.format("Estrobista"),
+    "elgatoandaluz": _DISCOGS.format("elgatoandaluz"),
+    "Unclugarrot": _DISCOGS.format("Unclugarrot"),
+    "sanchonomicon": _DISCOGS.format("sanchonomicon"),
 }
 USER_AGENT = "cdtracker/0.1 (seguimiento personal de precios; uso privado)"
 PAUSA_SEGUNDOS = 2.0  # entre peticiones a la misma tienda
@@ -178,4 +192,6 @@ if discogs.hay_token():
                 discogs.runaway, discogs.cdloko, discogs.crazygreat, discogs.balasch,
             discogs.mm8, discogs.abods, discogs.bcstore,
             discogs.bettertimes, discogs.collectors82, discogs.giradiscos,
-            discogs.hamelyn, discogs.firadisc, discogs.picolisto, discogs.shangrilaa]
+            discogs.hamelyn, discogs.firadisc, discogs.picolisto, discogs.shangrilaa,
+            discogs.asfalto, discogs.munsterama, discogs.rosebud, discogs.estrobista,
+            discogs.elgatoandaluz, discogs.unclugarrot, discogs.sanchonomicon]
