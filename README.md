@@ -114,7 +114,7 @@ Si una tienda tiene varios ejemplares del mismo disco, sale solo el más barato,
 
 ### Elegir en qué tiendas buscar
 
-Pulsa **«Buscar en 73 de 73 tiendas»** para ver la lista de tiendas, con su ciudad y un enlace **↗** a su web. Desmarca las que no te interesen y pulsa **Guardar**: dejarán de buscarse y de mostrarse. Si vuelves a marcar una, se busca en ella enseguida.
+Pulsa **«Buscar en 75 de 75 tiendas»** para ver la lista de tiendas, con su ciudad y un enlace **↗** a su web. Desmarca las que no te interesen y pulsa **Guardar**: dejarán de buscarse y de mostrarse. Si vuelves a marcar una, se busca en ella enseguida.
 
 ### Búsquedas sin resultado
 
@@ -208,7 +208,7 @@ Los pasos son para un **UGREEN NAS (UGOS Pro)**; en otras marcas son muy parecid
 **Para comprobar que ha encontrado tus datos**, mira el **Registro** del contenedor (Docker → Contenedor → `cdtracker` → Registro). Al arrancar, CD Tracker escribe dónde están tus datos, cuántos discos tiene y si ha encontrado el token de Discogs:
 ```
 Datos: /datos/cdtracker.db (32 discos)
-Token de Discogs: encontrado en /datos/discogs_token.txt. Se usan las 54 tiendas de Discogs.
+Token de Discogs: encontrado en /datos/discogs_token.txt. Se usan las 56 tiendas de Discogs.
 ```
 Si pone «sin discos» (y ya tenías una lista) o «Token de Discogs: NO encontrado», detén el proyecto, mueve esos archivos a la carpeta `datos` y vuelve a iniciarlo.
 
@@ -226,7 +226,7 @@ Si pone «sin discos» (y ya tenías una lista) o «Token de Discogs: NO encontr
 
 **Con web propia (19):** Revólver Records, El Genio Equivocado, Disco 100, BCore Disc, Jazz Messengers y Discmedi Blau (Barcelona), Alta Fidelidad (Oviedo), La Metralleta, Nakasha Discos, Liquidator Music, Four Skulls y ROTOR discos (Madrid), Discos Comix (Murcia), Discos Marcapasos (Granada), Don Disco (Lugo), Tremolo Discos (A Coruña), Vinylora (Vitoria), Supersonic Discos (Santander) y Bloody Mary (Irún).
 
-**En Discogs (54, necesitan el token):** Ultra-Local Records, Wah Wah Records, La Conxita, Black Market Records, Lostracks Records, Barcelona City Records, Crazy Great Records, 8mm Records, BCstore, Better Times Records, Firadisc, elgatoandaluz, Unclugarrot, sanchonomicon y Bebsi (Barcelona), Espai Records (Sabadell), HDS Collectors (Terrassa), Malpais Records (Lanzarote), Piula Discos (Almería), Rosebud Records (Granada), Discos Babel (Pontevedra), Artabro (A Coruña), dentaku (Zaragoza), TotemTanz (Sevilla), Escridiscos, Elefant Records, Tapiman, Trivial Records, David Balasch, Giradiscos, Hamelyn, Picolisto y Nano Cañas (Madrid), Devil Records y Flexidiscos (Valencia), Fresno y Runaway Records (Mallorca), CDLOKO y Munsterama (Vizcaya), ABODS HCPUNK.COM (Donostia), 10000 Records (Castelldefels), El Ártico Discos (A Coruña), Carlos Prince, RecycleRockShop, limboman, Erlantzgur, CollectorsItems1982, shangrilaa, Asfalto y Estrobista (España), Botxo Records (Cerdanyola), La Bomba Records (Oviedo), MUSICOM (Girona) y Sweet Grooves Records (Cáceres).
+**En Discogs (56, necesitan el token):** Ultra-Local Records, Wah Wah Records, La Conxita, Black Market Records, Lostracks Records, Barcelona City Records, Crazy Great Records, 8mm Records, BCstore, Better Times Records, Firadisc, elgatoandaluz, Unclugarrot, sanchonomicon y Bebsi (Barcelona), Espai Records (Sabadell), HDS Collectors (Terrassa), Malpais Records (Lanzarote), Piula Discos (Almería), Rosebud Records (Granada), Discos Babel (Pontevedra), Artabro (A Coruña), dentaku (Zaragoza), TotemTanz (Sevilla), Escridiscos, Elefant Records, Tapiman, Trivial Records, David Balasch, Giradiscos, Hamelyn, Picolisto, Nano Cañas y RLazaro Discos (Madrid), Devil Records y Flexidiscos (Valencia), Fresno y Runaway Records (Mallorca), CDLOKO y Munsterama (Vizcaya), ABODS HCPUNK.COM (Donostia), 10000 Records (Castelldefels), El Ártico Discos (A Coruña), Carlos Prince, RecycleRockShop, limboman, Erlantzgur, CollectorsItems1982, shangrilaa, Asfalto, Estrobista y ngc891 (España), Botxo Records (Cerdanyola), La Bomba Records (Oviedo), MUSICOM (Girona) y Sweet Grooves Records (Cáceres).
 
 ---
 

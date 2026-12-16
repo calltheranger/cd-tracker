@@ -54,6 +54,8 @@ CIUDADES = {
     "Bebsi": "Barcelona",
     "dentaku": "Zaragoza",
     "TotemTanz": "Sevilla",
+    "ngc891": "España",
+    "RLazaro Discos": "Madrid",
 }
 # Web de cada tienda (sección de CD cuando la hay), enlazada en el mismo desplegable
 _DISCOGS = "https://www.discogs.com/seller/{}/profile?format=CD"
@@ -115,6 +117,8 @@ WEBS = {
     "Bebsi": _DISCOGS.format("Bebsi"),
     "dentaku": _DISCOGS.format("dentaku"),
     "TotemTanz": _DISCOGS.format("TotemTanz"),
+    "ngc891": _DISCOGS.format("ngc891"),
+    "RLazaro Discos": _DISCOGS.format("RLazaroDiscos"),
 }
 USER_AGENT = "cdtracker/0.1 (seguimiento personal de precios; uso privado)"
 PAUSA_SEGUNDOS = 2.0  # entre peticiones a la misma tienda
@@ -208,4 +212,5 @@ if discogs.hay_token():
             discogs.asfalto, discogs.munsterama, discogs.rosebud, discogs.estrobista,
             discogs.elgatoandaluz, discogs.unclugarrot, discogs.sanchonomicon,
             discogs.babel, discogs.nanocanas,
-            discogs.artabro, discogs.bebsi, discogs.dentaku, discogs.totemtanz]
+            discogs.artabro, discogs.bebsi, discogs.dentaku, discogs.totemtanz,
+            discogs.ngc891, discogs.rlazaro]
