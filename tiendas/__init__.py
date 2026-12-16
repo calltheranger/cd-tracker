@@ -50,6 +50,10 @@ CIUDADES = {
     "sanchonomicon": "Barcelona",
     "Discos Babel": "Pontevedra",
     "Nano Cañas": "Madrid",
+    "Artabro": "A Coruña",
+    "Bebsi": "Barcelona",
+    "dentaku": "Zaragoza",
+    "TotemTanz": "Sevilla",
 }
 # Web de cada tienda (sección de CD cuando la hay), enlazada en el mismo desplegable
 _DISCOGS = "https://www.discogs.com/seller/{}/profile?format=CD"
@@ -107,6 +111,10 @@ WEBS = {
     "sanchonomicon": _DISCOGS.format("sanchonomicon"),
     "Discos Babel": _DISCOGS.format("Discosbabel-oeste"),
     "Nano Cañas": _DISCOGS.format("nanocanas"),
+    "Artabro": _DISCOGS.format("Artabro"),
+    "Bebsi": _DISCOGS.format("Bebsi"),
+    "dentaku": _DISCOGS.format("dentaku"),
+    "TotemTanz": _DISCOGS.format("TotemTanz"),
 }
 USER_AGENT = "cdtracker/0.1 (seguimiento personal de precios; uso privado)"
 PAUSA_SEGUNDOS = 2.0  # entre peticiones a la misma tienda
@@ -199,4 +207,5 @@ if discogs.hay_token():
             discogs.hamelyn, discogs.firadisc, discogs.picolisto, discogs.shangrilaa,
             discogs.asfalto, discogs.munsterama, discogs.rosebud, discogs.estrobista,
             discogs.elgatoandaluz, discogs.unclugarrot, discogs.sanchonomicon,
-            discogs.babel, discogs.nanocanas]
+            discogs.babel, discogs.nanocanas,
+            discogs.artabro, discogs.bebsi, discogs.dentaku, discogs.totemtanz]
