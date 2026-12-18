@@ -240,5 +240,23 @@ class PruebasWeb(unittest.TestCase):
         self.assertEqual(self.pedidos, [])
 
 
+class PruebasMarcaDiscogs(unittest.TestCase):
+    def test_marca_solo_en_vendedores_de_discogs(self):
+        self.assertIn("class='origen'", web.enlace_tienda("Tapiman"))
+        self.assertNotIn("class='origen'", web.enlace_tienda("Disco 100"))
+
+    def test_panel_agrupa_y_conserva_todas_las_casillas(self):
+        claves = {"Disco 100": "disco-100", "Tapiman": "tapiman", "Bebsi": "bebsi"}
+        with mock.patch.object(web, "CLAVE_DE", claves):
+            html = web.panel_tiendas(set())
+        self.assertIn("Webs propias (1)", html)
+        self.assertIn("Discogs (2)", html)
+        self.assertEqual(html.count("type='checkbox'"), 3)
+
+    def test_panel_sin_discogs_no_muestra_el_grupo(self):
+        with mock.patch.object(web, "CLAVE_DE", {"Disco 100": "disco-100"}):
+            html = web.panel_tiendas(set())
+        self.assertNotIn("Discogs (", html)
+
 if __name__ == "__main__":
     unittest.main()

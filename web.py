@@ -17,6 +17,7 @@ import db
 import musicbrainz
 from cdtracker import actualizar, agrupar_errores, tiendas_sin_buscar
 from tiendas import CIUDADES, TIENDAS, WEBS, normalizar
+from tiendas import discogs as _discogs
 
 HOST = os.environ.get("CDTRACKER_HOST", "127.0.0.1")
 PUERTO = int(os.environ.get("CDTRACKER_PUERTO", "8765"))
@@ -291,6 +292,7 @@ font-size:14px;margin:-6px 2px 14px}
 a.tienda{white-space:nowrap;color:inherit;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
 a.tienda:hover{color:var(--accent);text-decoration-color:currentColor}
 [hidden]{display:none!important}
+.origen{display:inline-block;font-size:11px;line-height:16px;color:var(--muted);border:1px solid var(--line);border-radius:99px;padding:0 7px;margin-left:6px;vertical-align:1px;white-space:nowrap}
 .buscar{display:flex;align-items:center;gap:10px;margin:-6px 2px 14px;font-size:14px}
 .buscar .caja{flex:0 1 320px}
 .buscar .caja input{flex:1;min-width:0;padding:6px 30px 6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
@@ -301,7 +303,12 @@ a.tienda:hover{color:var(--accent);text-decoration-color:currentColor}
 .buscar-en summary:hover,.buscar-en[open] summary{color:var(--ink);background:var(--card)}
 .buscar-en form{position:absolute;right:0;top:calc(100% + 6px);z-index:5;width:min(340px,94vw);background:var(--card);
  border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.12);color:var(--ink)}
+.buscar-en .grupos{max-height:min(55vh,480px);overflow-y:auto;padding-right:4px}
 .buscar-en .casillas{display:flex;flex-direction:column;gap:6px}
+.buscar-en .grupo-cab{display:flex;justify-content:space-between;align-items:center;margin:12px 0 6px;font-size:12px;
+ text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.buscar-en .grupo:first-child .grupo-cab{margin-top:0}
+.buscar-en .grupo-cab button.link{font-size:12px;text-transform:none;letter-spacing:0;padding:0 4px}
 .todas-tiendas{display:flex;gap:14px;margin-bottom:10px;font-size:13px}
 .buscar-en label{display:flex;gap:6px;align-items:center;cursor:pointer;white-space:nowrap}
 .buscar-en .ciudad{color:var(--muted);margin-left:-2px}
@@ -395,6 +402,8 @@ JS_PROGRESO = """
 # Clave corta de cada tienda para la URL y la cookie: "Disco 100" -> "disco-100"
 CLAVES_TIENDA = {normalizar(t.NOMBRE).replace(" ", "-"): t.NOMBRE for t in TIENDAS}
 CLAVE_DE = {v: k for k, v in CLAVES_TIENDA.items()}
+# Vendedores de Discogs (el resto son tiendas con web propia)
+DE_DISCOGS = {v.NOMBRE for v in vars(_discogs).values() if isinstance(v, _discogs.TiendaDiscogs)}
 
 # Opciones de vista: se guardan en cookies; el primer valor es el de por defecto.
 PREFERENCIAS = {
@@ -428,30 +437,43 @@ def ordenar(filas, orden):
 def enlace_tienda(nombre):
     """Nombre de tienda que, al pulsarlo, filtra la lista por esa tienda."""
     clave = CLAVE_DE.get(nombre)
+    marca = "<span class='origen' title='Vendedor de Discogs'>Discogs</span>" if nombre in DE_DISCOGS else ""
     if not clave:
-        return escape(nombre)
+        return escape(nombre) + marca
     return (f"<a class='tienda' href='/?tienda={clave}' title='Ver solo los discos de {escape(nombre)}'>"
-            f"{escape(nombre)}</a>")
+            f"{escape(nombre)}</a>{marca}")
 
 
 def panel_tiendas(apagadas):
     """Desplegable para elegir en qué tiendas buscar."""
     n = len(TIENDAS) - len(apagadas)
-    casillas = "".join(
-        f"<label><input type='checkbox' name='tienda' value='{clave}'"
-        f"{'' if nombre in apagadas else ' checked'}> {escape(nombre)}"
-        + (f" <span class='ciudad'>({escape(CIUDADES[nombre])})</span>" if nombre in CIUDADES else "")
-        + (f" <a class='web' href='{escape(WEBS[nombre])}' target='_blank' rel='noopener' "
-           f"title='Abrir la web de {escape(nombre)}'>↗</a>" if nombre in WEBS else "")
-        + "</label>"
-        for clave, nombre in sorted(CLAVES_TIENDA.items(), key=lambda kv: normalizar(kv[1])))
+
+    def casilla(clave, nombre):
+        return (f"<label><input type='checkbox' name='tienda' value='{clave}'"
+                f"{'' if nombre in apagadas else ' checked'}> {escape(nombre)}"
+                + (f" <span class='ciudad'>({escape(CIUDADES[nombre])})</span>" if nombre in CIUDADES else "")
+                + (f" <a class='web' href='{escape(WEBS[nombre])}' target='_blank' rel='noopener' "
+                   f"title='Abrir la web de {escape(nombre)}'>↗</a>" if nombre in WEBS else "")
+                + "</label>")
+
+    def grupo(titulo, nombres):
+        marcar = "this.closest('.grupo').querySelectorAll('input').forEach(function(c){c.checked=%s})"
+        casillas = "".join(casilla(CLAVE_DE[nombre], nombre) for nombre in sorted(nombres, key=normalizar))
+        return (f"<div class='grupo'><div class='grupo-cab'><span>{titulo} ({len(nombres)})</span><span>"
+                f"<button type='button' class='link' onclick=\"{marcar % 'true'}\">todas</button>"
+                f"<button type='button' class='link' onclick=\"{marcar % 'false'}\">ninguna</button></span></div>"
+                f"<div class='casillas'>{casillas}</div></div>")
+
+    propias = [n for n in CLAVE_DE if n not in DE_DISCOGS]
+    en_discogs = [n for n in CLAVE_DE if n in DE_DISCOGS]  # sin token de Discogs no hay ninguna
+    casillas = "".join(grupo(t, ns) for t, ns in (("Webs propias", propias), ("Discogs", en_discogs)) if ns)
     return (f"<details class='buscar-en'><summary>Buscar en {n} de {len(TIENDAS)} tiendas</summary>"
             f"<form method='post' action='/tiendas'>"
             "<div class='todas-tiendas'>"
             + "".join(f"<button type='button' class='link' onclick=\"this.form.querySelectorAll("
                       f"'.casillas input').forEach(function(c){{c.checked={v}}})\">{t}</button>"
                       for v, t in (("true", "Marcar todas"), ("false", "Desmarcar todas")))
-            + f"</div><div class='casillas'>{casillas}</div>"
+            + f"</div><div class='grupos'>{casillas}</div>"
             "<div class='pie-tiendas'><span>Las tiendas desmarcadas no se buscan y sus resultados no se muestran. "
             "Al volver a marcar una, se busca en ella enseguida.</span>"
             "<button class='primario'>Guardar</button></div></form></details>")
