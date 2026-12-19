@@ -1,6 +1,6 @@
 # CD Tracker
 
-CD Tracker te ayuda a encontrar CDs en **tiendas de discos independientes españolas**. Apuntas los discos que buscas y CD Tracker los busca por ti en unas 70 tiendas: tiendas con web propia (Revólver, Discmedi, Bloody Mary, Tremolo…) y tiendas que venden en Discogs (El Ártico, La Bomba, limboman…).
+CD Tracker te ayuda a encontrar CDs en **tiendas de discos independientes españolas**. Apuntas los discos que buscas y CD Tracker los busca por ti en unas 90 tiendas: tiendas con web propia (Revólver, Discmedi, Bloody Mary, Tremolo…) y tiendas que venden en Discogs (El Ártico, La Bomba, limboman…).
 
 Para cada disco te muestra en qué tiendas está, qué edición es, cuánto cuesta y si les queda alguno. Cada vez que le das a **Actualizar**, vuelve a mirar todas las tiendas y pone al día los precios y el stock.
 
@@ -114,7 +114,7 @@ Si una tienda tiene varios ejemplares del mismo disco, sale solo el más barato,
 
 ### Elegir en qué tiendas buscar
 
-Pulsa **«Buscar en 75 de 75 tiendas»** para ver la lista de tiendas, con su ciudad y un enlace **↗** a su web. Desmarca las que no te interesen y pulsa **Guardar**: dejarán de buscarse y de mostrarse. Si vuelves a marcar una, se busca en ella enseguida.
+Pulsa **«Buscar en 94 de 94 tiendas»** para ver la lista de tiendas, con su ciudad y un enlace **↗** a su web. Desmarca las que no te interesen y pulsa **Guardar**: dejarán de buscarse y de mostrarse. Si vuelves a marcar una, se busca en ella enseguida.
 
 ### Búsquedas sin resultado
 
@@ -157,7 +157,7 @@ Si tienes una lista larga, en vez de añadirlos uno a uno puedes importarlos des
 En el archivo `cdtracker.db`, dentro de la carpeta de CD Tracker. Para hacer una copia de seguridad, copia ese archivo. Si un día descargas una versión nueva de CD Tracker, copia `cdtracker.db` (y `discogs_token.txt`, si lo tienes) a la carpeta nueva para conservar tus discos.
 
 **La primera búsqueda tarda mucho. ¿Es normal?**
-Sí. Hay unas 70 tiendas y CD Tracker las visita con calma para no molestarlas; algunas, como Vinylora o Liquidator, son especialmente lentas. Con unos pocos discos tarda unos minutos.
+Sí. Hay unas 90 tiendas y CD Tracker las visita con calma para no molestarlas; algunas, como Vinylora o Liquidator, son especialmente lentas. Con unos pocos discos tarda unos minutos.
 
 **Arriba sale un aviso con el nombre de una tienda y un error.**
 Esa tienda no respondió (puede estar caída o en mantenimiento). CD Tracker lo reintenta una vez y, si sigue fallando, lo avisa. Los demás resultados se guardan igual; prueba a actualizar más tarde. Puedes cerrar el mensaje con su ✕.
@@ -208,7 +208,7 @@ Los pasos son para un **UGREEN NAS (UGOS Pro)**; en otras marcas son muy parecid
 **Para comprobar que ha encontrado tus datos**, mira el **Registro** del contenedor (Docker → Contenedor → `cdtracker` → Registro). Al arrancar, CD Tracker escribe dónde están tus datos, cuántos discos tiene y si ha encontrado el token de Discogs:
 ```
 Datos: /datos/cdtracker.db (32 discos)
-Token de Discogs: encontrado en /datos/discogs_token.txt. Se usan las 56 tiendas de Discogs.
+Token de Discogs: encontrado en /datos/discogs_token.txt. Se usan las 75 tiendas de Discogs.
 ```
 Si pone «sin discos» (y ya tenías una lista) o «Token de Discogs: NO encontrado», detén el proyecto, mueve esos archivos a la carpeta `datos` y vuelve a iniciarlo.
 
@@ -226,7 +226,7 @@ Si pone «sin discos» (y ya tenías una lista) o «Token de Discogs: NO encontr
 
 **Con web propia (19):** Revólver Records, El Genio Equivocado, Disco 100, BCore Disc, Jazz Messengers y Discmedi Blau (Barcelona), Alta Fidelidad (Oviedo), La Metralleta, Nakasha Discos, Liquidator Music, Four Skulls y ROTOR discos (Madrid), Discos Comix (Murcia), Discos Marcapasos (Granada), Don Disco (Lugo), Tremolo Discos (A Coruña), Vinylora (Vitoria), Supersonic Discos (Santander) y Bloody Mary (Irún).
 
-**En Discogs (56, necesitan el token):** Ultra-Local Records, Wah Wah Records, La Conxita, Black Market Records, Lostracks Records, Barcelona City Records, Crazy Great Records, 8mm Records, BCstore, Better Times Records, Firadisc, elgatoandaluz, Unclugarrot, sanchonomicon y Bebsi (Barcelona), Espai Records (Sabadell), HDS Collectors (Terrassa), Malpais Records (Lanzarote), Piula Discos (Almería), Rosebud Records (Granada), Discos Babel (Pontevedra), Artabro (A Coruña), dentaku (Zaragoza), TotemTanz (Sevilla), Escridiscos, Elefant Records, Tapiman, Trivial Records, David Balasch, Giradiscos, Hamelyn, Picolisto, Nano Cañas y RLazaro Discos (Madrid), Devil Records y Flexidiscos (Valencia), Fresno y Runaway Records (Mallorca), CDLOKO y Munsterama (Vizcaya), ABODS HCPUNK.COM (Donostia), 10000 Records (Castelldefels), El Ártico Discos (A Coruña), Carlos Prince, RecycleRockShop, limboman, Erlantzgur, CollectorsItems1982, shangrilaa, Asfalto, Estrobista y ngc891 (España), Botxo Records (Cerdanyola), La Bomba Records (Oviedo), MUSICOM (Girona) y Sweet Grooves Records (Cáceres).
+**En Discogs (75, necesitan el token):** Ultra-Local Records, Wah Wah Records, La Conxita, Black Market Records, Lostracks Records, Barcelona City Records, Crazy Great Records, 8mm Records, BCstore, Better Times Records, Firadisc, elgatoandaluz, Unclugarrot, sanchonomicon, Bebsi y Vinil Vintage (Barcelona), Espai Records (Sabadell), HDS Collectors (Terrassa), Malpais Records (Lanzarote), Piula Discos y Cristina Records (Almería), Rosebud Records y Tandori55 (Granada), Discos Babel (Pontevedra), Artabro y La Galleta (A Coruña), dentaku y La Gramola (Zaragoza), TotemTanz (Sevilla), Escridiscos, Elefant Records, Tapiman, Trivial Records, David Balasch, Giradiscos, Hamelyn, Picolisto, Nano Cañas, RLazaro Discos, haole_redux, Ziggy Discos, mudo y jcprichart (Madrid), Devil Records, Flexidiscos y Delta Records (Valencia), Fresno y Runaway Records (Mallorca), CDLOKO y Munsterama (Vizcaya), hcpunk.com (Donostia), 10000 Records (Castelldefels), El Ártico Discos (A Coruña), Carlos Prince, RecycleRockShop, limboman, Erlantzgur, CollectorsItems1982, shangrilaa, Asfalto, Estrobista, ngc891, RAB-751, arquimax, Planetes, davebuzzo y elmerkogan (España), Botxo Records (Cerdanyola), La Bomba Records (Oviedo), MUSICOM (Girona), Sweet Grooves Records (Cáceres), Debonair79 (Burgos), Vinilmaniak (Vic), _rookie_ (Bilbao) y X4D Records (Alicante).
 
 ---
 
