@@ -1,4 +1,4 @@
-"""ROTOR discos (Madrid) — web propia (Django), la tienda del sello Geometrik.
+"""Rotor Discos (Madrid) — web propia (Django), la tienda del sello Geometrik.
 Electrónica, industrial, experimental, krautrock...
 
 No tiene robots.txt (no pone restricciones). Búsqueda avanzada:
@@ -35,7 +35,7 @@ def _precio(texto):
 
 
 class Rotor:
-    NOMBRE = "ROTOR discos"
+    NOMBRE = "Rotor Discos"
 
     def __init__(self):
         self._ultima_peticion = 0.0

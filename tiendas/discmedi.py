@@ -1,4 +1,4 @@
-"""Discmedi Blau (Barcelona) — PrestaShop.
+"""Discmedi (Barcelona) — PrestaShop.
 
 Su robots.txt prohíbe el buscador (/es/busqueda, search_query...), pero permite
 el catálogo (/es/catalogo) y sus filtros (?q=...). Se usa el filtro de artista:
@@ -47,7 +47,7 @@ def _precio(texto):
 
 
 class Discmedi:
-    NOMBRE = "Discmedi Blau"
+    NOMBRE = "Discmedi"
 
     def __init__(self):
         self._ultima_peticion = 0.0

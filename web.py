@@ -276,6 +276,8 @@ tr.agotado td{color:var(--off)}a{color:var(--accent);text-decoration:none}a:hove
 .copias{color:var(--muted);font-size:12px;margin-left:4px}
 .vacio{padding:10px 16px 14px;color:var(--muted);font-size:14px}
 .pie{color:var(--muted);font-size:13px;margin-top:24px}
+.abajo{display:flex;align-items:flex-start;gap:12px;margin-top:24px}.abajo .sin-res{flex:1;margin-top:0}
+.abajo .subir{margin-left:auto;color:var(--muted);font-size:14px;white-space:nowrap;text-decoration:none}.abajo .subir:hover{color:var(--ink)}
 .sin-res{margin-top:24px;font-size:14px}.sin-res summary{cursor:pointer;color:var(--muted)}.sin-res summary:hover{color:var(--ink)}
 .sin-res .nota{color:var(--muted);font-size:13px;margin:8px 0}.sin-res ul{list-style:none;margin:0;padding:0;
 background:var(--card);border:1px solid var(--line);border-radius:12px}
@@ -691,7 +693,9 @@ def pagina(con, mensaje="", prefs=None, aviso=""):
                      f"<input type='hidden' name='id' value='{o['id']}'>"
                      f"<button class='link' title='Descartar esta edición: no es la que buscas'>✕</button></form></td></tr>")
         h.append(f"</table>{recuperar(d)}</section>")
-    h.append(lista_sin_resultados(con))
+    h.append("<div class='abajo'>" + lista_sin_resultados(con)
+             + "<a class='subir' href='#' title='Volver arriba' "
+               "onclick=\"window.scrollTo({top:0,behavior:'smooth'});return false\">↑ Subir</a></div>")
     ult = con.execute("SELECT max(ultima_busqueda) FROM discos").fetchone()[0]
     h.append(f"<p class='pie'>Última actualización: {escape(ult.replace('T', ' ')) if ult else 'nunca'}.</p>")
     if discos:

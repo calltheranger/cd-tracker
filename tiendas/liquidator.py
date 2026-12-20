@@ -1,4 +1,4 @@
-"""Liquidator Music (Madrid) — PrestaShop 1.7. Ska, reggae, soul, punk.
+"""Liquidator (Madrid) — PrestaShop 1.7. Ska, reggae, soul, punk.
 
 Su robots.txt prohíbe el buscador (search_query, controller=search) y los
 parámetros ?n= y ?p=, pero no las categorías ni pasar de página con ?page=.
@@ -33,7 +33,7 @@ def _texto(fragmento):
 
 
 class Liquidator:
-    NOMBRE = "Liquidator Music"
+    NOMBRE = "Liquidator"
 
     def __init__(self):
         self._ultima_peticion = 0.0

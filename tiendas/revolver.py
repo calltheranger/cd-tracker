@@ -1,4 +1,4 @@
-"""Revólver Records — nombres tipo 'RADIOHEAD – OK COMPUTER'.
+"""Revólver — nombres tipo 'RADIOHEAD – OK COMPUTER'.
 Formato y sello vienen como atributos del producto."""
 from .woocommerce import TiendaWoo, atributo
 
@@ -13,7 +13,7 @@ def separar(nombre):
 
 
 tienda = TiendaWoo(
-    nombre="Revólver Records",
+    nombre="Revólver",
     web="https://www.revolverrecords.es",
     categoria_cd=68,
     separar=separar,

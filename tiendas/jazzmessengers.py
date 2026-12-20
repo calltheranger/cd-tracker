@@ -1,4 +1,4 @@
-"""Jazz Messengers (Barcelona) — PrestaShop.
+"""Jazz Msgrs. (Barcelona) — PrestaShop.
 
 Su robots.txt prohíbe el buscador (search, search_query...) y pasar de
 página en los listados (?page=, ?p=), así que no se usan. Sí permite el mapa
@@ -34,7 +34,7 @@ def _junto(texto):
 
 
 class JazzMessengers:
-    NOMBRE = "Jazz Messengers"
+    NOMBRE = "Jazz Msgrs."
 
     def __init__(self):
         self._ultima_peticion = 0.0

@@ -1,4 +1,4 @@
-"""Tremolo Discos (A Coruña) — WooCommerce.
+"""Tremolo (A Coruña) — WooCommerce.
 
 Solo tiene unos 550 CDs, y su buscador busca la frase exacta ('Vol.II' no
 encuentra 'Vol. II'), así que en lugar de buscar disco a disco se descarga la
@@ -27,7 +27,7 @@ def separar(nombre):
 
 class Tremolo(TiendaWoo):
     def __init__(self):
-        super().__init__(nombre="Tremolo Discos", web="https://tremolodiscos.com", categoria_cd=32,  # CD
+        super().__init__(nombre="Tremolo", web="https://tremolodiscos.com", categoria_cd=32,  # CD
                          separar=separar, formato=lambda p, n: "CD")
         self._lock = threading.Lock()
         self._todos, self._todos_t = None, 0.0

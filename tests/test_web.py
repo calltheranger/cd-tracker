@@ -155,6 +155,9 @@ class PruebasWeb(unittest.TestCase):
         self.assertEqual([(f["mbid"], f["anio"]) for f in filas], [("rg1", 2001), ("rg2", None)])
         self.assertEqual(self.pedidos, [(tuple(f["id"] for f in filas), True)])
 
+    def test_boton_de_subir_al_final_de_la_pagina(self):
+        self.assertIn("class='subir'", web.pagina(self.con))
+
     def test_enlace_a_busquedas_sin_resultado(self):
         db.anadir_disco(self.con, "Low", "Things We Lost in the Fire")
         self.assertNotIn("href='#sin-resultados'", web.pagina(self.con))

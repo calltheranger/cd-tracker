@@ -1,4 +1,4 @@
-"""El Genio Equivocado (egebotiga.com; antes «Egebotiga») — nombres tipo 'Brian Eno «Here Come The Warm Jets» CD'.
+"""EGE Botiga (egebotiga.com; antes «Egebotiga») — nombres tipo 'Brian Eno «Here Come The Warm Jets» CD'.
 No publica el sello; el formato es el texto que va tras el título."""
 import re
 
@@ -20,7 +20,7 @@ def formato(producto, nombre):
 
 
 tienda = TiendaWoo(
-    nombre="El Genio Equivocado",
+    nombre="EGE Botiga",
     web="https://egebotiga.com",
     categoria_cd=74,  # Formato > Compact Disc
     separar=separar,

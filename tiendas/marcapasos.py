@@ -1,4 +1,4 @@
-"""Discos Marcapasos (Granada) — web propia.
+"""Marcapasos (Granada) — web propia.
 
 Su robots.txt no prohíbe el buscador. Búsqueda: /busqueda/?query=<texto>
 (sin apóstrofos ni barras, que le hacen dar error).
@@ -43,7 +43,7 @@ def _precio(texto):
 
 
 class Marcapasos:
-    NOMBRE = "Discos Marcapasos"
+    NOMBRE = "Marcapasos"
 
     def __init__(self):
         self._ultima_peticion = 0.0

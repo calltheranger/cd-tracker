@@ -1,4 +1,4 @@
-"""Supersonic Discos (Santander) — Shopify.
+"""Supersonic (Santander) — Shopify.
 
 Su robots.txt permite el buscador. Como en Nakasha, una petición por disco:
 
@@ -40,7 +40,7 @@ def _texto_busqueda(texto):
 
 
 class Supersonic:
-    NOMBRE = "Supersonic Discos"
+    NOMBRE = "Supersonic"
 
     def __init__(self):
         self._ultima_peticion = 0.0

@@ -10,8 +10,45 @@ CARPETA_DATOS = Path(os.environ.get("CDTRACKER_DATOS") or Path(__file__).parent)
 DB_PATH = CARPETA_DATOS / "cdtracker.db"
 
 # Nombre antiguo -> nombre nuevo (ver conectar)
-TIENDAS_RENOMBRADAS = {"Discos Alta Fidelidad": "Alta Fidelidad", "Egebotiga": "El Genio Equivocado",
-                      "ABODS HCPUNK.COM": "hcpunk.com"}
+TIENDAS_RENOMBRADAS = {
+    "Discos Alta Fidelidad": "Alta Fidelidad",
+    "Egebotiga": "EGE Botiga",
+    "ABODS HCPUNK.COM": "hcpunk.com",
+    "Discos Marcapasos": "Marcapasos",
+    "Cristina Records": "Cristina Recs",
+    "Black Market Records": "Black Market",
+    "El Ártico Discos": "El Ártico",
+    "CollectorsItems1982": "CI1982",
+    "Barcelona City Records": "BCN City Recs",
+    "Lostracks Records": "Lostracks",
+    "Better Times Records": "Better Times",
+    "HDS Collectors": "HDS Colls.",
+    "X4D Records": "X4D Recs",
+    "Tremolo Discos": "Tremolo",
+    "Revólver Records": "Revólver",
+    "8mm Records": "8mm Recs",
+    "Malpais Records": "Malpais Recs",
+    "Trivial Records": "Trivial Recs",
+    "Rosebud Records": "Rosebud Recs",
+    "El Genio Equivocado": "EGE Botiga",
+    "Jazz Messengers": "Jazz Msgrs.",
+    "Discmedi Blau": "Discmedi",
+    "Liquidator Music": "Liquidator",
+    "ROTOR discos": "Rotor Discos",
+    "Supersonic Discos": "Supersonic",
+    "Ultra-Local Records": "Ultra-Local",
+    "Wah Wah Records": "Wah Wah",
+    "Espai Records": "Espai Recs",
+    "Devil Records": "Devil Recs",
+    "10000 Records": "10000 Recs",
+    "Botxo Records": "Botxo Recs",
+    "Elefant Records": "Elefant",
+    "La Bomba Records": "La Bomba",
+    "MUSICOM": "Musicom",
+    "Runaway Records": "Runaway Recs",
+    "Crazy Great Records": "Crazy Great",
+    "Delta Records": "Delta Recs",
+}
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS discos (
@@ -99,12 +136,12 @@ def conectar():
         con.commit()
     # Tiendas a las que se ha cambiado el nombre: se pasa lo guardado al nombre nuevo
     # (solo si queda algo con el nombre viejo: así no se escribe en cada conexión)
-    for viejo, nuevo in TIENDAS_RENOMBRADAS.items():
-        for tabla in ("ofertas", "tiendas_buscadas", "tiendas_apagadas"):
-            if con.execute(f"SELECT 1 FROM {tabla} WHERE tienda=? LIMIT 1", (viejo,)).fetchone():
-                con.execute(f"UPDATE OR IGNORE {tabla} SET tienda=? WHERE tienda=?", (nuevo, viejo))
-                con.execute(f"DELETE FROM {tabla} WHERE tienda=?", (viejo,))
-                con.commit()
+    for tabla in ("ofertas", "tiendas_buscadas", "tiendas_apagadas"):
+        viejos = {r[0] for r in con.execute(f"SELECT DISTINCT tienda FROM {tabla}")} & TIENDAS_RENOMBRADAS.keys()
+        for viejo in viejos:
+            con.execute(f"UPDATE OR IGNORE {tabla} SET tienda=? WHERE tienda=?", (TIENDAS_RENOMBRADAS[viejo], viejo))
+            con.execute(f"DELETE FROM {tabla} WHERE tienda=?", (viejo,))
+            con.commit()
     return con
 
 
