@@ -155,6 +155,16 @@ class PruebasWeb(unittest.TestCase):
         self.assertEqual([(f["mbid"], f["anio"]) for f in filas], [("rg1", 2001), ("rg2", None)])
         self.assertEqual(self.pedidos, [(tuple(f["id"] for f in filas), True)])
 
+    def test_enlace_a_busquedas_sin_resultado(self):
+        db.anadir_disco(self.con, "Low", "Things We Lost in the Fire")
+        self.assertNotIn("href='#sin-resultados'", web.pagina(self.con))
+        i = db.anadir_disco(self.con, "Low", "Secret Name")
+        db.apartar_sin_resultados(self.con, i)
+        html = web.pagina(self.con)
+        self.assertIn("href='#sin-resultados'", html)
+        self.assertIn("Búsquedas sin resultado (1)</a>", html)
+        self.assertIn("<details class='sin-res' id='sin-resultados'>", html)
+
     def test_seguir_recupera_sin_resultados(self):
         i = db.anadir_disco(self.con, "Low", "Secret Name")
         db.apartar_sin_resultados(self.con, i)

@@ -495,7 +495,7 @@ def barra_tiendas(prefs, por_tienda, apagadas=()):
             "<div class='filtros'><a href='/?tienda=todas'>✕ Quitar filtro de tienda</a></div></nav>")
 
 
-def barra_vista(prefs, n_agotados, mostrados=""):
+def barra_vista(prefs, n_agotados, mostrados="", n_sin_resultado=0):
     orden = " ".join(
         f"<span class='activo'>{t}</span>" if prefs["orden"] == k else f"<a href='/?orden={k}'>{t}</a>"
         for k, t in ORDENES.items())
@@ -505,8 +505,11 @@ def barra_vista(prefs, n_agotados, mostrados=""):
         agotados = f"<a href='/?agotados=1'>Mostrar agotados ({n_agotados})</a>"
     else:
         agotados = "<span class='apagado' title='Ninguna edición agotada ahora mismo'>Sin agotados</span>"
+    sin_res = (f"<a href='#sin-resultados' title='Ir a la lista de discos que no se encontraron en ninguna tienda' "
+               f"onclick=\"document.getElementById('sin-resultados').open=true\">"
+               f"Búsquedas sin resultado ({n_sin_resultado})</a>") if n_sin_resultado else ""
     return (f"<nav class='vista'><div class='orden'><span class='etq'>Ordenar:</span>{orden}</div>"
-            f"<div class='filtros'><span class='n' id='mostrados'>{mostrados}</span>{agotados}</div></nav>")
+            f"<div class='filtros'><span class='n' id='mostrados'>{mostrados}</span>{agotados}{sin_res}</div></nav>")
 
 
 def lista_sin_resultados(con):
@@ -514,7 +517,7 @@ def lista_sin_resultados(con):
     filas = db.discos_sin_resultados(con)
     if not filas:
         return ""
-    h = [f"<details class='sin-res'><summary>Búsquedas sin resultado ({len(filas)})</summary>"
+    h = [f"<details class='sin-res' id='sin-resultados'><summary>Búsquedas sin resultado ({len(filas)})</summary>"
          "<p class='nota'>No se encontraron en CD en ninguna tienda y ya no se buscan al actualizar. "
          "Al volver a añadir uno se busca otra vez; si sigue sin salir nada, vuelve aquí.</p><ul>"]
     for d in filas:
@@ -631,7 +634,7 @@ def pagina(con, mensaje="", prefs=None, aviso=""):
                  "autocomplete='off' aria-label='Filtrar mi lista por artista'>"
                  "<button type='button' class='limpiar' title='Borrar' aria-label='Borrar' hidden>✕</button>"
                  f"</div>{panel_tiendas(apagadas)}</div>")
-        h.append(barra_vista(prefs, n_agotados, mostrados))
+        h.append(barra_vista(prefs, n_agotados, mostrados, len(db.discos_sin_resultados(con))))
         h.append(barra_tiendas(prefs, por_tienda, apagadas))
         if not filas:
             h.append("<p class='vacio'>Ningún disco tiene resultados con estos filtros.</p>")
