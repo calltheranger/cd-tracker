@@ -190,7 +190,17 @@ class PruebasWeb(unittest.TestCase):
         db.anadir_disco(self.con, "Low", "Secret Name")
         html = web.pagina(self.con)
         self.assertIn("id='contraer'", html)
-        self.assertIn("html.contraido .disco table", html)
+        self.assertIn("html.contraido .disco:not(.abierto) table", html)
+
+    def test_cada_disco_con_tiendas_tiene_boton_para_abrirlas(self):
+        con_ofertas = db.anadir_disco(self.con, "Low", "Secret Name")
+        db.anadir_disco(self.con, "Low", "Things We Lost in the Fire")  # sin buscar: no hay tiendas
+        db.guardar_oferta(self.con, con_ofertas, {"tienda": "Tapiman", "producto_id": "1", "nombre": "x", "url": "u",
+                                                  "formato": "CD", "sello": None, "precio": 1000, "en_stock": True})
+        self.con.commit()
+        html = web.pagina(self.con)
+        self.assertEqual(html.count("class='link exp'"), 1)
+        self.assertIn("html.contraido .disco:not(.abierto) table", html)
 
     def test_enlace_a_busquedas_sin_resultado(self):
         db.anadir_disco(self.con, "Low", "Things We Lost in the Fire")

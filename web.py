@@ -372,7 +372,8 @@ a.tienda:hover{color:var(--accent);text-decoration-color:currentColor}
 .pie-tiendas button{align-self:flex-end}
 .vista .n{color:var(--muted)}.vista .n:empty{display:none}
 .vista .filtros button.link{font-size:14px;padding:0}
-html.contraido .disco table,html.contraido .disco .descartadas{display:none}
+html.contraido .disco:not(.abierto) table,html.contraido .disco:not(.abierto) .descartadas{display:none}
+.exp{display:none}html.contraido .exp{display:inline-block}button.exp{font-size:12px;padding:2px 6px}
 .vista .filtros a{color:var(--muted)}.vista .filtros a:hover{color:var(--ink)}.vista .apagado{color:var(--off)}
 """.replace("@@OSCURO@@", OSCURO)
 # Contraer/expandir la lista de tiendas de todos los discos (se recuerda en el navegador)
@@ -380,14 +381,42 @@ JS_CONTRAER = """
 (function () {
   var raiz = document.documentElement;
   try { if (localStorage.getItem('contraer') === '1') raiz.classList.add('contraido'); } catch (e) {}
+  function abiertos() {
+    try { return JSON.parse(localStorage.getItem('abiertos') || '[]'); } catch (e) { return []; }
+  }
+  function guardar(lista) { try { localStorage.setItem('abiertos', JSON.stringify(lista)); } catch (e) {} }
+  function pintarDisco(s) {
+    var b = s.querySelector('.exp');
+    if (!b) return;
+    var a = s.classList.contains('abierto');
+    b.textContent = a ? '▾' : '▸';
+    b.title = a ? 'Ocultar las tiendas de este disco' : 'Mostrar las tiendas de este disco';
+    b.setAttribute('aria-expanded', a ? 'true' : 'false');
+  }
   function pintar() {
     var b = document.getElementById('contraer');
     if (b) b.textContent = raiz.classList.contains('contraido') ? 'Expandir' : 'Contraer';
+    var lista = abiertos();
+    document.querySelectorAll('.disco').forEach(function (s) {
+      if (lista.indexOf(s.id) >= 0) s.classList.add('abierto');
+      pintarDisco(s);
+    });
   }
   window.alternarContraer = function () {
     var c = raiz.classList.toggle('contraido');
     try { localStorage.setItem('contraer', c ? '1' : '0'); } catch (e) {}
+    if (c) {  // «Contraer» cierra también los discos que se habían abierto a mano
+      guardar([]);
+      document.querySelectorAll('.disco.abierto').forEach(function (s) { s.classList.remove('abierto'); });
+    }
     pintar();
+  };
+  window.alternarDisco = function (boton) {
+    var s = boton.closest('.disco'), abierto = s.classList.toggle('abierto');
+    var lista = abiertos().filter(function (id) { return id !== s.id; });
+    if (abierto) lista.push(s.id);
+    guardar(lista);
+    pintarDisco(s);
   };
   document.addEventListener('DOMContentLoaded', pintar);
 })();
@@ -741,7 +770,9 @@ def pagina(con, mensaje="", prefs=None, aviso=""):
                  f"<span class='tit'>– {escape(d['titulo'])}</span>{anio}</div>"
                  f"<div class='mejor'><div class='p'>{euros(m['precio']) if m else '—'}</div>"
                  f"<div class='s'>{enlace_tienda(m['tienda']) if m else ('sin stock' if d['ofertas'] else '')}</div></div>"
-                 f"<form method='post' action='/actualizar'><input type='hidden' name='id' value='{d['id']}'>"
+                 + ("<button type='button' class='link exp' onclick='alternarDisco(this)' "
+                    "title='Mostrar las tiendas de este disco' aria-expanded='false'>▸</button>" if visibles else "")
+                 + f"<form method='post' action='/actualizar'><input type='hidden' name='id' value='{d['id']}'>"
                  f"<button class='link' title='Buscar ahora solo este disco'>↻</button></form>"
                  f"<form method='post' action='/borrar' onsubmit=\"return confirm('¿Dejar de seguir este disco?')\">"
                  f"<input type='hidden' name='id' value='{d['id']}'><button class='link' title='Quitar'>✕</button></form>"
