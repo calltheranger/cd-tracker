@@ -202,6 +202,19 @@ class PruebasWeb(unittest.TestCase):
         self.assertEqual(html.count("class='link exp'"), 1)
         self.assertIn("html.contraido .disco:not(.abierto) table", html)
 
+    def test_no_se_muestra_el_numero_de_mostrados(self):
+        con_ofertas = db.anadir_disco(self.con, "Low", "Secret Name")
+        db.guardar_oferta(self.con, con_ofertas, {"tienda": "Tapiman", "producto_id": "1", "nombre": "x", "url": "u",
+                                                  "formato": "CD", "sello": None, "precio": 1000, "en_stock": True})
+        agotado = db.anadir_disco(self.con, "Low", "Things We Lost in the Fire")  # oculto: está agotado
+        db.guardar_oferta(self.con, agotado, {"tienda": "Tapiman", "producto_id": "2", "nombre": "x", "url": "u",
+                                              "formato": "CD", "sello": None, "precio": 1000, "en_stock": False})
+        self.con.commit()
+        html = web.pagina(self.con)
+        self.assertIn("2 en seguimiento", html)
+        self.assertNotIn("· 1 mostrado", html)
+        self.assertIn(">▸ Contraer</button>", html)
+
     def test_enlace_a_busquedas_sin_resultado(self):
         db.anadir_disco(self.con, "Low", "Things We Lost in the Fire")
         self.assertNotIn("href='#sin-resultados'", web.pagina(self.con))

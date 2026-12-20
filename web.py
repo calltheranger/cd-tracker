@@ -395,7 +395,7 @@ JS_CONTRAER = """
   }
   function pintar() {
     var b = document.getElementById('contraer');
-    if (b) b.textContent = raiz.classList.contains('contraido') ? 'Expandir' : 'Contraer';
+    if (b) b.textContent = raiz.classList.contains('contraido') ? '▾ Expandir' : '▸ Contraer';
     var lista = abiertos();
     document.querySelectorAll('.disco').forEach(function (s) {
       if (lista.indexOf(s.id) >= 0) s.classList.add('abierto');
@@ -459,7 +459,7 @@ JS_BUSCAR = """
       var ver = !q || (' ' + d.dataset.artista).indexOf(' ' + q) >= 0;   // desde el principio de una palabra
       d.hidden = !ver; if (ver) n++;
     });
-    cont.textContent = total + ' en seguimiento' + (n === total ? '' : ' · ' + n + (n === 1 ? ' mostrado' : ' mostrados'));
+    cont.textContent = total + ' en seguimiento';
     nada.hidden = !(q && n === 0);
   }
   caja.addEventListener('input', filtrar);
@@ -621,7 +621,7 @@ def barra_vista(prefs, n_agotados, mostrados="", n_sin_resultado=0):
                f"onclick=\"document.getElementById('sin-resultados').open=true\">"
                f"Sin resultado ({n_sin_resultado})</a>") if n_sin_resultado else ""
     contraer = ("<button type='button' class='link' id='contraer' onclick='alternarContraer()' "
-                "title='Ocultar o mostrar la lista de tiendas de cada disco'>Contraer</button>")
+                "title='Ocultar o mostrar la lista de tiendas de cada disco'>▸ Contraer</button>")
     return (f"<nav class='vista'><div class='orden'><span class='etq'>Ordenar:</span>{orden}</div>"
             f"<div class='filtros'><span class='n' id='mostrados'>{mostrados}</span>{agotados}{sin_res}{contraer}</div></nav>")
 
@@ -712,9 +712,7 @@ def pagina(con, mensaje="", prefs=None, aviso=""):
     texto_progreso = "Buscando…" if est["rastreando"] else "Actualizando…"
     boton = (f"<button class='primario' disabled>{texto_progreso}</button>" if est["en_curso"]
              else "<button class='primario'>Actualizar</button>")
-    # Cuántos se ven, si los filtros (sin resultados, tienda) esconden alguno
-    mostrados = f"{len(discos)} en seguimiento" + (
-        f" · {len(filas)} {'mostrado' if len(filas) == 1 else 'mostrados'}" if len(filas) != len(discos) else "")
+    mostrados = f"{len(discos)} en seguimiento"
     h.append(f"<header><h1>{LOGO}<a href='{URL_PROYECTO}' target='_blank' rel='noopener' "
              "title='CD Tracker en GitHub' style='color:inherit;text-decoration:none'>CD Tracker</a>"
              "</h1>"
