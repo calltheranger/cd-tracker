@@ -7,6 +7,7 @@ import json
 import os
 import re
 import threading
+import time
 import urllib.parse
 from html import escape
 from http.cookies import SimpleCookie
@@ -41,7 +42,7 @@ class Actualizador:
         self._nuevos = set()   # discos recién añadidos: se muestra «Buscando…»
         self._estado = {"en_curso": False, "hechos": 0, "total": 0, "actual": None,
                         "errores": [], "apartados": [], "terminado": None, "solo_tiendas": None,
-                        "rastreando": False}
+                        "rastreando": False, "inicio": None}
 
     def pedir(self, disco_id=None, nuevo=False):
         """disco_id: un id, una tupla de ids o None (todos).
@@ -72,7 +73,7 @@ class Actualizador:
         """Pone en marcha el hilo si no está trabajando (con self._lock cogido)."""
         if not (self._hilo and self._hilo.is_alive()):
             self._estado.update(en_curso=True, hechos=0, total=0, actual=None, errores=[], apartados=[],
-                                rastreando=self._es_nuevo(self._cola[0]) if self._cola else False)
+                                inicio=time.time(), rastreando=self._es_nuevo(self._cola[0]) if self._cola else False)
             self._hilo = threading.Thread(target=self._trabajar, daemon=True)
             self._hilo.start()
 
@@ -84,8 +85,10 @@ class Actualizador:
 
     def estado(self):
         with self._lock:
-            return {**self._estado, "errores": agrupar_errores(self._estado["errores"]),
-                    "pendientes": len(self._cola)}
+            e = self._estado
+            return {**e, "errores": agrupar_errores(e["errores"]), "pendientes": len(self._cola),
+                    # segundos que lleva buscando (desde que se puso en marcha, aunque se hayan ido añadiendo más)
+                    "transcurrido": time.time() - e["inicio"] if e["en_curso"] and e["inicio"] else None}
 
     def _progreso(self, hechos, total, actual):
         with self._lock:
@@ -121,6 +124,12 @@ class Actualizador:
 
 
 actualizador = Actualizador()
+
+
+def tiempo_txt(segundos):
+    """12 -> '0:12', 135 -> '2:15', 3725 -> '1:02:05' (igual que en JS_PROGRESO)."""
+    s = int(max(segundos, 0))
+    return f"{s // 3600}:{s % 3600 // 60:02d}:{s % 60:02d}" if s >= 3600 else f"{s // 60}:{s % 60:02d}"
 
 
 def euros(c):
@@ -289,7 +298,9 @@ box-shadow:0 1px 2px rgba(0,0,0,.15)}
 .portada.vacia{display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:22px;box-shadow:none}
 button:disabled{opacity:.6;cursor:default}
 .progreso{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-bottom:16px}
-.progreso .txt{font-size:14px;color:var(--muted);margin-bottom:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.progreso .fila{display:flex;align-items:baseline;gap:12px;margin-bottom:8px;font-size:14px;color:var(--muted)}
+.progreso .txt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.progreso .tiempo{white-space:nowrap;font-variant-numeric:tabular-nums}
 .progreso .barra{height:6px;background:var(--line);border-radius:99px;overflow:hidden}
 .progreso .barra div{height:100%;width:0;background:var(--accent);border-radius:99px;transition:width .4s}
 .acciones{display:flex;align-items:center;gap:14px}
@@ -383,6 +394,14 @@ JS_BUSCAR = """
 JS_PROGRESO = """
 (function () {
   var txt = document.getElementById('progreso-txt'), barra = document.getElementById('progreso-barra');
+  var reloj = document.getElementById('progreso-tiempo'), t0 = null;
+  function dos(n) { return (n < 10 ? '0' : '') + n; }
+  function formato(s) {
+    s = Math.max(0, Math.floor(s));
+    return s >= 3600 ? Math.floor(s / 3600) + ':' + dos(Math.floor(s % 3600 / 60)) + ':' + dos(s % 60)
+                     : Math.floor(s / 60) + ':' + dos(s % 60);
+  }
+  setInterval(function () { if (t0 !== null) reloj.textContent = '⏱ ' + formato((Date.now() - t0) / 1000); }, 1000);
   function mirar() {
     fetch('/estado', {cache: 'no-store'}).then(function (r) { return r.json(); }).then(function (e) {
       if (!e.en_curso) {
@@ -402,6 +421,7 @@ JS_PROGRESO = """
       if (e.actual) t += ' · ' + e.actual;
       if (e.pendientes) t += ' (y ' + e.pendientes + ' más en cola)';
       txt.textContent = t;
+      if (e.transcurrido !== null) { t0 = Date.now() - e.transcurrido * 1000; reloj.textContent = '⏱ ' + formato(e.transcurrido); }
       barra.style.width = (e.total ? Math.round(100 * e.hechos / e.total) : 0) + '%';
       setTimeout(mirar, 1500);
     }).catch(function () { setTimeout(mirar, 3000); });
@@ -618,7 +638,8 @@ def pagina(con, mensaje="", prefs=None, aviso=""):
              f"<div class='acciones'><form method='post' action='/actualizar'>{boton}</form></div></header>")
     if est["en_curso"]:
         # El texto y la barra los va actualizando el script de abajo
-        h.append(f"<div class='progreso' id='progreso'><div class='txt' id='progreso-txt'>{texto_progreso}</div>"
+        h.append(f"<div class='progreso' id='progreso'><div class='fila'><span class='txt' id='progreso-txt'>{texto_progreso}</span>"
+                 f"<span class='tiempo' id='progreso-tiempo' title='Tiempo buscando'>⏱ {tiempo_txt(est['transcurrido'] or 0)}</span></div>"
                  "<div class='barra'><div id='progreso-barra'></div></div></div>"
                  f"<script>{JS_PROGRESO}</script>")
     if mensaje:

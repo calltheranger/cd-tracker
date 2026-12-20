@@ -158,6 +158,14 @@ class PruebasWeb(unittest.TestCase):
     def test_boton_de_subir_al_final_de_la_pagina(self):
         self.assertIn("class='subir'", web.pagina(self.con))
 
+    def test_la_pagina_muestra_el_temporizador_mientras_busca(self):
+        db.anadir_disco(self.con, "Low", "Secret Name")
+        act = web.Actualizador()
+        act._estado.update(en_curso=True, inicio=web.time.time() - 125)
+        with mock.patch.object(web, "actualizador", act):
+            self.assertIn("id='progreso-tiempo'", web.pagina(self.con))
+        self.assertNotIn("id='progreso-tiempo'", web.pagina(self.con))
+
     def test_enlace_a_busquedas_sin_resultado(self):
         db.anadir_disco(self.con, "Low", "Things We Lost in the Fire")
         self.assertNotIn("href='#sin-resultados'", web.pagina(self.con))
@@ -297,6 +305,19 @@ class PruebasColaDeActualizaciones(unittest.TestCase):
         self.act.pedir_tiendas([mock.Mock(NOMBRE=f"T{i}") for i in range(5)])
         self.act.pedir(None)
         self.assertEqual(self.act._cola, [None])
+
+
+class PruebasTemporizador(unittest.TestCase):
+    def test_formato_del_tiempo(self):
+        self.assertEqual([web.tiempo_txt(s) for s in (0, 12, 135, 3599, 3725)],
+                         ["0:00", "0:12", "2:15", "59:59", "1:02:05"])
+
+    def test_estado_da_los_segundos_solo_si_esta_buscando(self):
+        act = web.Actualizador()
+        self.assertIsNone(act.estado()["transcurrido"])
+        act._estado.update(en_curso=True, inicio=web.time.time() - 125)
+        self.assertGreaterEqual(act.estado()["transcurrido"], 125)
+
 
 if __name__ == "__main__":
     unittest.main()
