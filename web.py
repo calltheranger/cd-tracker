@@ -228,16 +228,46 @@ ICONOS = {
 }
 FAVICON_SVG = (LOGO.replace(" class='logo'", " xmlns='http://www.w3.org/2000/svg'")
                .replace(" aria-hidden='true'", "").replace(" fill='var(--bg)'", " fill='none'"))
+# Tema claro/oscuro: lo elegido se recuerda en el navegador; sin elegir, se sigue al sistema.
+# Va en la cabecera para que no parpadee el tema equivocado al cargar.
+JS_TEMA = """
+(function () {
+  var raiz = document.documentElement, sistema = window.matchMedia('(prefers-color-scheme: dark)');
+  try { var t = localStorage.getItem('tema'); if (t === 'claro' || t === 'oscuro') raiz.dataset.tema = t; } catch (e) {}
+  function oscuro() { return raiz.dataset.tema ? raiz.dataset.tema === 'oscuro' : sistema.matches; }
+  function pintar() {
+    var b = document.getElementById('tema');
+    if (!b) return;
+    b.textContent = oscuro() ? '☀' : '☾';
+    b.title = oscuro() ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro';
+    b.setAttribute('aria-label', b.title);
+  }
+  window.cambiarTema = function () {
+    var nuevo = oscuro() ? 'claro' : 'oscuro';
+    raiz.dataset.tema = nuevo;
+    try { localStorage.setItem('tema', nuevo); } catch (e) {}
+    pintar();
+  };
+  document.addEventListener('DOMContentLoaded', pintar);
+  if (sistema.addEventListener) sistema.addEventListener('change', pintar);
+})();
+"""
+BOTON_TEMA = "<button type='button' id='tema' class='tema' onclick='cambiarTema()' title='Cambiar a tema oscuro'>☾</button>"
+
 LINKS_ICONOS = ("<link rel='icon' href='/favicon.ico' sizes='48x48'>"
                 "<link rel='icon' href='/iconos/favicon.svg' type='image/svg+xml'>"
                 "<link rel='apple-touch-icon' href='/iconos/icono-180.png'>")
 
 
+# Colores del tema oscuro: se usan dos veces (tema del sistema y tema elegido a mano)
+OSCURO = ("color-scheme:dark;--bg:#141416;--card:#1e1e21;--ink:#ececee;--muted:#9a9aa0;--line:#2e2e33;--accent:#8fb3ec;"
+          "--ok:#6fd3a0;--bad:#f0877e;--ok-bg:#163326;--warn:#f0b866;--warn-bg:#3a2a10;--off:#6a6a70")
+
 CSS = """
-:root{--bg:#f6f5f2;--card:#fff;--ink:#1d1d1f;--muted:#6b6b70;--line:#e4e2dd;--accent:#2f5d9e;
+:root{color-scheme:light;--bg:#f6f5f2;--card:#fff;--ink:#1d1d1f;--muted:#6b6b70;--line:#e4e2dd;--accent:#2f5d9e;
 --ok:#1f7a4d;--bad:#c0291f;--ok-bg:#e3f3ea;--warn:#9a5b00;--warn-bg:#fdf0d9;--off:#a0a0a5}
-@media (prefers-color-scheme:dark){:root{--bg:#141416;--card:#1e1e21;--ink:#ececee;--muted:#9a9aa0;
---line:#2e2e33;--accent:#8fb3ec;--ok:#6fd3a0;--bad:#f0877e;--ok-bg:#163326;--warn:#f0b866;--warn-bg:#3a2a10;--off:#6a6a70}}
+@media (prefers-color-scheme:dark){:root:not([data-tema=claro]){@@OSCURO@@}}
+:root[data-tema=oscuro]{@@OSCURO@@}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);
 font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:980px;margin:0 auto;padding:28px 20px 60px}
@@ -305,6 +335,7 @@ button:disabled{opacity:.6;cursor:default}
 .progreso .barra{height:6px;background:var(--line);border-radius:99px;overflow:hidden}
 .progreso .barra div{height:100%;width:0;background:var(--accent);border-radius:99px;transition:width .4s}
 .acciones{display:flex;align-items:center;gap:14px}
+button.tema{padding:5px 9px;line-height:1;font-size:17px}
 .vista{display:flex;justify-content:space-between;align-items:center;gap:10px 18px;flex-wrap:wrap;
 font-size:14px;margin:-6px 2px 14px}
 .vista .orden,.vista .filtros{display:flex;align-items:center;gap:4px 16px;flex-wrap:wrap}
@@ -341,7 +372,8 @@ a.tienda:hover{color:var(--accent);text-decoration-color:currentColor}
 .pie-tiendas button{align-self:flex-end}
 .vista .n{color:var(--muted)}.vista .n:empty{display:none}
 .vista .filtros a{color:var(--muted)}.vista .filtros a:hover{color:var(--ink)}.vista .apagado{color:var(--off)}
-"""
+""".replace("@@OSCURO@@", OSCURO)
+ESTILO = f"<script>{JS_TEMA}</script><style>{CSS}</style>"
 
 
 JS_LIMPIAR = """
@@ -626,7 +658,7 @@ def pagina(con, mensaje="", prefs=None, aviso=""):
     filas = ordenar(filas, prefs["orden"])
     h = [f"<!doctype html><html lang='es'><head><meta charset='utf-8'>"
          f"<meta name='viewport' content='width=device-width,initial-scale=1'>"
-         f"<title>CD Tracker</title>{LINKS_ICONOS}<style>{CSS}</style></head><body><main>"]
+         f"<title>CD Tracker</title>{LINKS_ICONOS}{ESTILO}</head><body><main>"]
     texto_progreso = "Buscando…" if est["rastreando"] else "Actualizando…"
     boton = (f"<button class='primario' disabled>{texto_progreso}</button>" if est["en_curso"]
              else "<button class='primario'>Actualizar</button>")
@@ -636,7 +668,7 @@ def pagina(con, mensaje="", prefs=None, aviso=""):
     h.append(f"<header><h1>{LOGO}<a href='{URL_PROYECTO}' target='_blank' rel='noopener' "
              "title='CD Tracker en GitHub' style='color:inherit;text-decoration:none'>CD Tracker</a>"
              "</h1>"
-             f"<div class='acciones'><form method='post' action='/actualizar'>{boton}</form></div></header>")
+             f"<div class='acciones'>{BOTON_TEMA}<form method='post' action='/actualizar'>{boton}</form></div></header>")
     if est["en_curso"]:
         # El texto y la barra los va actualizando el script de abajo
         h.append(f"<div class='progreso' id='progreso'><div class='fila'><span class='txt' id='progreso-txt'>{texto_progreso}</span>"
@@ -735,8 +767,8 @@ CLASES_EXTRA = (("ep", "EPs"), ("directo", "Directos"), ("recopilatorio", "Recop
 def _pagina_simple(cuerpo):
     return ("<!doctype html><html lang='es'><head><meta charset='utf-8'>"
             "<meta name='viewport' content='width=device-width,initial-scale=1'>"
-            f"<title>CD Tracker · Buscar por artista</title>{LINKS_ICONOS}<style>{CSS}</style></head><body><main>"
-            f"<header><h1>{LOGO}<a href='/' style='color:inherit;text-decoration:none'>CD Tracker</a></h1></header>"
+            f"<title>CD Tracker · Buscar por artista</title>{LINKS_ICONOS}{ESTILO}</head><body><main>"
+            f"<header><h1>{LOGO}<a href='/' style='color:inherit;text-decoration:none'>CD Tracker</a></h1><div class='acciones'>{BOTON_TEMA}</div></header>"
             f"<p class='volver'><a href='/'>← Volver a mi lista</a></p>"
             f"{cuerpo}</main></body></html>")
 

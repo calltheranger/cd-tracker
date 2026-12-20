@@ -178,6 +178,13 @@ class PruebasWeb(unittest.TestCase):
         self.assertIn(f"<section id='d{agotado}' class='disco sin-stock'", html)
         self.assertIn(f"<section id='d{con_stock}' class='disco'", html)
 
+    def test_boton_de_tema_y_estilos_de_los_dos_temas(self):
+        html = web.pagina(self.con)
+        self.assertIn("id='tema'", html)
+        self.assertIn(":root[data-tema=oscuro]{color-scheme:dark;--bg:#141416", html)
+        self.assertIn(":root:not([data-tema=claro]){color-scheme:dark;--bg:#141416", html)
+        self.assertNotIn("@@OSCURO@@", html)
+
     def test_enlace_a_busquedas_sin_resultado(self):
         db.anadir_disco(self.con, "Low", "Things We Lost in the Fire")
         self.assertNotIn("href='#sin-resultados'", web.pagina(self.con))
@@ -220,7 +227,7 @@ class PruebasWeb(unittest.TestCase):
         h = web.pagina_artista(self.con, mbid="<script>")
         self.assertIn("No he encontrado a ese artista", h)
         self.assertNotIn("no responde", h)
-        self.assertNotIn("<script>", h)
+        self.assertEqual(h.count("<script>"), 1)  # solo el del tema: el id recibido no se cuela en la página
         self.assertFalse(web.musicbrainz.artista.called)
         self.assertFalse(web.musicbrainz.discografia.called)
 
