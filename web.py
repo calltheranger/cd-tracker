@@ -235,9 +235,9 @@ LINKS_ICONOS = ("<link rel='icon' href='/favicon.ico' sizes='48x48'>"
 
 CSS = """
 :root{--bg:#f6f5f2;--card:#fff;--ink:#1d1d1f;--muted:#6b6b70;--line:#e4e2dd;--accent:#2f5d9e;
---ok:#1f7a4d;--ok-bg:#e3f3ea;--warn:#9a5b00;--warn-bg:#fdf0d9;--off:#a0a0a5}
+--ok:#1f7a4d;--bad:#c0291f;--ok-bg:#e3f3ea;--warn:#9a5b00;--warn-bg:#fdf0d9;--off:#a0a0a5}
 @media (prefers-color-scheme:dark){:root{--bg:#141416;--card:#1e1e21;--ink:#ececee;--muted:#9a9aa0;
---line:#2e2e33;--accent:#8fb3ec;--ok:#6fd3a0;--ok-bg:#163326;--warn:#f0b866;--warn-bg:#3a2a10;--off:#6a6a70}}
+--line:#2e2e33;--accent:#8fb3ec;--ok:#6fd3a0;--bad:#f0877e;--ok-bg:#163326;--warn:#f0b866;--warn-bg:#3a2a10;--off:#6a6a70}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);
 font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:980px;margin:0 auto;padding:28px 20px 60px}
@@ -271,6 +271,7 @@ display:flex;align-items:flex-start;gap:10px}.msg span{flex:1}
 .disco{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:14px;overflow:hidden}
 .cab{display:flex;align-items:center;gap:14px;padding:14px 16px;flex-wrap:wrap}
 .cab .nombre{flex:1 1 240px}.cab .art{font-weight:600}.cab .tit{color:var(--muted)}.cab .anio{color:var(--off)}
+.disco.sin-stock .cab .art,.disco.sin-stock .cab .tit{color:var(--bad)}
 .mejor{text-align:right}.mejor .p{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
 .mejor .s{font-size:12px;color:var(--muted)}
 .chip{display:inline-block;font-size:12px;border-radius:99px;padding:1px 8px;margin-left:6px;vertical-align:2px}
@@ -679,7 +680,9 @@ def pagina(con, mensaje="", prefs=None, aviso=""):
         else:
             portada = "<div class='portada vacia' title='Sin portada'>♪</div>"
         anio = f" <span class='anio'>({d['anio']})</span>" if d["anio"] else ""
-        h.append(f"<section id='d{d['id']}' class='disco' "
+        # Con ofertas, pero todas agotadas: el nombre va en rojo
+        sin_stock = bool(d["ofertas"]) and not any(o["en_stock"] for o in d["ofertas"])
+        h.append(f"<section id='d{d['id']}' class='disco{' sin-stock' if sin_stock else ''}' "
                  f"data-artista='{escape(normalizar(d['artista']))}'><div class='cab'>{portada}"
                  f"<div class='nombre'><span class='art'>{escape(d['artista'])}</span> "
                  f"<span class='tit'>– {escape(d['titulo'])}</span>{anio}</div>"
@@ -692,7 +695,7 @@ def pagina(con, mensaje="", prefs=None, aviso=""):
                  "</div>")
         if not visibles:
             if not d["ultima_busqueda"]:
-                txt = "Buscando precios…" if est["en_curso"] else "Todavía no se ha buscado. Pulsa ↻."
+                txt = "Buscando discos…" if est["en_curso"] else "Todavía no se ha buscado. Pulsa ↻."
             elif d["ofertas"]:
                 txt = "Agotado en todas las tiendas. Aparecerá aquí cuando vuelva a haber stock."
             else:

@@ -166,6 +166,18 @@ class PruebasWeb(unittest.TestCase):
             self.assertIn("id='progreso-tiempo'", web.pagina(self.con))
         self.assertNotIn("id='progreso-tiempo'", web.pagina(self.con))
 
+    def test_disco_agotado_en_todas_las_tiendas_va_en_rojo(self):
+        agotado = db.anadir_disco(self.con, "Low", "Secret Name")
+        con_stock = db.anadir_disco(self.con, "Low", "Things We Lost in the Fire")
+        for disco, tienda, stock in ((agotado, "Tapiman", False), (agotado, "Bebsi", False),
+                                     (con_stock, "Tapiman", False), (con_stock, "Bebsi", True)):
+            db.guardar_oferta(self.con, disco, {"tienda": tienda, "producto_id": "1", "nombre": "x", "url": "u",
+                                                "formato": "CD", "sello": None, "precio": 1000, "en_stock": stock})
+        self.con.commit()
+        html = web.pagina(self.con, prefs={**web.leer_preferencias(""), "agotados": "1"})
+        self.assertIn(f"<section id='d{agotado}' class='disco sin-stock'", html)
+        self.assertIn(f"<section id='d{con_stock}' class='disco'", html)
+
     def test_enlace_a_busquedas_sin_resultado(self):
         db.anadir_disco(self.con, "Low", "Things We Lost in the Fire")
         self.assertNotIn("href='#sin-resultados'", web.pagina(self.con))
