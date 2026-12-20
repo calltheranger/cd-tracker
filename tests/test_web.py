@@ -185,6 +185,13 @@ class PruebasWeb(unittest.TestCase):
         self.assertIn(":root:not([data-tema=claro]){color-scheme:dark;--bg:#141416", html)
         self.assertNotIn("@@OSCURO@@", html)
 
+    def test_boton_para_contraer_las_tiendas_de_cada_disco(self):
+        self.assertNotIn("id='contraer'", web.pagina(self.con))  # sin discos no hay barra
+        db.anadir_disco(self.con, "Low", "Secret Name")
+        html = web.pagina(self.con)
+        self.assertIn("id='contraer'", html)
+        self.assertIn("html.contraido .disco table", html)
+
     def test_enlace_a_busquedas_sin_resultado(self):
         db.anadir_disco(self.con, "Low", "Things We Lost in the Fire")
         self.assertNotIn("href='#sin-resultados'", web.pagina(self.con))

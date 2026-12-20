@@ -371,9 +371,28 @@ a.tienda:hover{color:var(--accent);text-decoration-color:currentColor}
 .pie-tiendas{display:flex;flex-direction:column;gap:10px;margin-top:12px;font-size:12px;color:var(--muted)}
 .pie-tiendas button{align-self:flex-end}
 .vista .n{color:var(--muted)}.vista .n:empty{display:none}
+.vista .filtros button.link{font-size:14px;padding:0}
+html.contraido .disco table,html.contraido .disco .descartadas{display:none}
 .vista .filtros a{color:var(--muted)}.vista .filtros a:hover{color:var(--ink)}.vista .apagado{color:var(--off)}
 """.replace("@@OSCURO@@", OSCURO)
-ESTILO = f"<script>{JS_TEMA}</script><style>{CSS}</style>"
+# Contraer/expandir la lista de tiendas de todos los discos (se recuerda en el navegador)
+JS_CONTRAER = """
+(function () {
+  var raiz = document.documentElement;
+  try { if (localStorage.getItem('contraer') === '1') raiz.classList.add('contraido'); } catch (e) {}
+  function pintar() {
+    var b = document.getElementById('contraer');
+    if (b) b.textContent = raiz.classList.contains('contraido') ? 'Expandir' : 'Contraer';
+  }
+  window.alternarContraer = function () {
+    var c = raiz.classList.toggle('contraido');
+    try { localStorage.setItem('contraer', c ? '1' : '0'); } catch (e) {}
+    pintar();
+  };
+  document.addEventListener('DOMContentLoaded', pintar);
+})();
+"""
+ESTILO = f"<script>{JS_TEMA}{JS_CONTRAER}</script><style>{CSS}</style>"
 
 
 JS_LIMPIAR = """
@@ -572,8 +591,10 @@ def barra_vista(prefs, n_agotados, mostrados="", n_sin_resultado=0):
     sin_res = (f"<a href='#sin-resultados' title='Ir a las búsquedas sin resultado: {n_sin_resultado} disco(s) que no se encontraron en ninguna tienda' "
                f"onclick=\"document.getElementById('sin-resultados').open=true\">"
                f"Sin resultado ({n_sin_resultado})</a>") if n_sin_resultado else ""
+    contraer = ("<button type='button' class='link' id='contraer' onclick='alternarContraer()' "
+                "title='Ocultar o mostrar la lista de tiendas de cada disco'>Contraer</button>")
     return (f"<nav class='vista'><div class='orden'><span class='etq'>Ordenar:</span>{orden}</div>"
-            f"<div class='filtros'><span class='n' id='mostrados'>{mostrados}</span>{agotados}{sin_res}</div></nav>")
+            f"<div class='filtros'><span class='n' id='mostrados'>{mostrados}</span>{agotados}{sin_res}{contraer}</div></nav>")
 
 
 def lista_sin_resultados(con):
