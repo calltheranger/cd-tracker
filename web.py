@@ -21,6 +21,7 @@ from tiendas import discogs as _discogs
 
 HOST = os.environ.get("CDTRACKER_HOST", "127.0.0.1")
 PUERTO = int(os.environ.get("CDTRACKER_PUERTO", "8765"))
+URL_PROYECTO = "https://github.com/calltheranger/cd-tracker"
 
 
 class Actualizador:
@@ -597,7 +598,8 @@ def pagina(con, mensaje="", prefs=None, aviso=""):
     # Cuántos se ven, si los filtros (sin resultados, tienda) esconden alguno
     mostrados = f"{len(discos)} en seguimiento" + (
         f" · {len(filas)} {'mostrado' if len(filas) == 1 else 'mostrados'}" if len(filas) != len(discos) else "")
-    h.append(f"<header><h1>{LOGO}CD Tracker"
+    h.append(f"<header><h1>{LOGO}<a href='{URL_PROYECTO}' target='_blank' rel='noopener' "
+             "title='CD Tracker en GitHub' style='color:inherit;text-decoration:none'>CD Tracker</a>"
              "</h1>"
              f"<div class='acciones'><form method='post' action='/actualizar'>{boton}</form></div></header>")
     if est["en_curso"]:

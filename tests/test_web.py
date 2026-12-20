@@ -88,6 +88,9 @@ class PruebasWeb(unittest.TestCase):
                 urllib.request.urlopen(f"http://127.0.0.1:{srv.server_port}/artista?q=Low", timeout=5)
         srv.handle_error.assert_not_called()
 
+    def test_titulo_de_la_lista_enlaza_al_proyecto(self):
+        self.assertIn("href='https://github.com/calltheranger/cd-tracker'", web.pagina(self.con))
+
     def test_pagina_artista_tiene_volver(self):
         for h in (web.pagina_artista(self.con, q="Low"), web.pagina_artista(self.con, mbid="no-vale")):
             self.assertIn("<a href='/'>← Volver a mi lista</a>", h)
