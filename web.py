@@ -42,7 +42,7 @@ class Actualizador:
         self._nuevos = set()   # discos recién añadidos: se muestra «Buscando…»
         self._estado = {"en_curso": False, "hechos": 0, "total": 0, "actual": None,
                         "errores": [], "apartados": [], "terminado": None, "solo_tiendas": None,
-                        "rastreando": False, "inicio": None}
+                        "rastreando": False, "inicio": None, "resumen": None}
 
     def pedir(self, disco_id=None, nuevo=False):
         """disco_id: un id, una tupla de ids o None (todos).
@@ -94,6 +94,10 @@ class Actualizador:
         with self._lock:
             self._estado.update(hechos=hechos, total=total, actual=actual)
 
+    def _resumen(self, texto):
+        with self._lock:
+            self._estado["resumen"] = texto
+
     def _trabajar(self):
         while True:
             with self._lock:
@@ -113,7 +117,7 @@ class Actualizador:
                     errores = actualizar(con, tiendas=solo, log=lambda *_: None, progreso=self._progreso)
                 else:
                     errores = actualizar(con, solo_disco=trabajo, log=lambda *_: None, progreso=self._progreso,
-                                         apartados=apartados)
+                                         apartados=apartados, resumen=self._resumen)
             except Exception as e:  # que un fallo inesperado no deje la cola colgada
                 errores = [f"Error inesperado: {e}"]
             finally:
@@ -475,7 +479,12 @@ JS_BUSCAR = """
 JS_PROGRESO = """
 (function () {
   var txt = document.getElementById('progreso-txt'), barra = document.getElementById('progreso-barra');
-  var reloj = document.getElementById('progreso-tiempo'), t0 = null;
+  var reloj = document.getElementById('progreso-tiempo'), t0 = null, huella = null, cargada = Date.now();
+  function puedeRecargar() {  // no interrumpir si se está escribiendo o hay un desplegable abierto
+    var a = document.activeElement;
+    return Date.now() - cargada > 4000 && !document.querySelector('details[open]')
+           && !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
+  }
   function dos(n) { return (n < 10 ? '0' : '') + n; }
   function formato(s) {
     s = Math.max(0, Math.floor(s));
@@ -495,6 +504,11 @@ JS_PROGRESO = """
                                                + e.apartados.join(', ')));
         location.href = '/' + (q.length ? '?' + q.join('&') : '');
         return;
+      }
+      if (e.huella) {  // han llegado resultados de alguna tienda: se enseñan sin esperar al final
+        var h = e.huella.join('|');
+        if (huella === null) huella = h;
+        else if (h !== huella && puedeRecargar()) { location.reload(); return; }
       }
       var t = e.solo_tiendas ? 'Buscando en tiendas nuevas (' + e.solo_tiendas + ')…'
             : e.rastreando ? 'Buscando…' : 'Actualizando…';
@@ -803,7 +817,8 @@ def pagina(con, mensaje="", prefs=None, aviso=""):
              + "<a class='subir' href='#' title='Volver arriba' "
                "onclick=\"window.scrollTo({top:0,behavior:'smooth'});return false\">↑ Subir</a></div>")
     ult = con.execute("SELECT max(ultima_busqueda) FROM discos").fetchone()[0]
-    h.append(f"<p class='pie'>Última actualización: {escape(ult.replace('T', ' ')) if ult else 'nunca'}.</p>")
+    resumen = f" {escape(est['resumen'])}" if est.get("resumen") else ""
+    h.append(f"<p class='pie'>Última actualización: {escape(ult.replace('T', ' ')) if ult else 'nunca'}.{resumen}</p>")
     if discos:
         h.append(f"<script>{JS_BUSCAR % len(discos)}</script>")
     h.append(f"<script>{JS_LIMPIAR}</script>")  # después del buscador: así ve el texto que este recupera
@@ -967,7 +982,14 @@ class Handler(BaseHTTPRequestHandler):
         if u.path in ICONOS:
             return self._icono(*ICONOS[u.path])
         if u.path == "/estado":
-            b = json.dumps(actualizador.estado()).encode("utf-8")
+            estado = actualizador.estado()
+            if estado["en_curso"]:  # qué hay guardado: si cambia, la página se refresca con los resultados nuevos
+                con = db.conectar()
+                try:
+                    estado["huella"] = list(con.execute("SELECT COUNT(*), MAX(visto) FROM ofertas").fetchone())
+                finally:
+                    con.close()
+            b = json.dumps(estado).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Cache-Control", "no-store")
