@@ -162,7 +162,7 @@ class PruebasWeb(unittest.TestCase):
         db.apartar_sin_resultados(self.con, i)
         html = web.pagina(self.con)
         self.assertIn("href='#sin-resultados'", html)
-        self.assertIn(">Sin resultado</a>", html)
+        self.assertIn(">Sin resultado (1)</a>", html)
         self.assertIn("<details class='sin-res' id='sin-resultados'>", html)
 
     def test_seguir_recupera_sin_resultados(self):
