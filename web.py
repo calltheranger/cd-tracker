@@ -505,9 +505,9 @@ def barra_vista(prefs, n_agotados, mostrados="", n_sin_resultado=0):
         agotados = f"<a href='/?agotados=1'>Mostrar agotados ({n_agotados})</a>"
     else:
         agotados = "<span class='apagado' title='Ninguna edición agotada ahora mismo'>Sin agotados</span>"
-    sin_res = (f"<a href='#sin-resultados' title='Ir a la lista de discos que no se encontraron en ninguna tienda' "
+    sin_res = (f"<a href='#sin-resultados' title='Ir a las búsquedas sin resultado: {n_sin_resultado} disco(s) que no se encontraron en ninguna tienda' "
                f"onclick=\"document.getElementById('sin-resultados').open=true\">"
-               f"Búsquedas sin resultado ({n_sin_resultado})</a>") if n_sin_resultado else ""
+               f"Sin resultado</a>") if n_sin_resultado else ""
     return (f"<nav class='vista'><div class='orden'><span class='etq'>Ordenar:</span>{orden}</div>"
             f"<div class='filtros'><span class='n' id='mostrados'>{mostrados}</span>{agotados}{sin_res}</div></nav>")
 
