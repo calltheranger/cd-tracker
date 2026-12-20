@@ -376,14 +376,22 @@ a.tienda:hover{color:var(--accent);text-decoration-color:currentColor}
 .pie-tiendas button{align-self:flex-end}
 .vista .n{color:var(--muted)}.vista .n:empty{display:none}
 .vista .filtros button.link{font-size:14px;padding:0}
+button#contraer{display:inline-flex;align-items:center;gap:4px}
+button.exp{line-height:0}
 html.contraido .disco:not(.abierto) table,html.contraido .disco:not(.abierto) .descartadas{display:none}
 .exp{display:none}html.contraido .exp{display:inline-block}button.exp{font-size:12px;padding:2px 6px}
 .vista .filtros a{color:var(--muted)}.vista .filtros a:hover{color:var(--ink)}.vista .apagado{color:var(--off)}
 """.replace("@@OSCURO@@", OSCURO)
+# Chevrones finos (hacia la derecha: cerrado; hacia abajo: abierto), como los de los bloques de Claude
+CHEVRON_DER = ("<svg viewBox='0 0 16 16' width='12' height='12' aria-hidden='true'><path d='M6 3.5 10.5 8 6 12.5' fill='none' "
+               "stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/></svg>")
+CHEVRON_ABAJO = ("<svg viewBox='0 0 16 16' width='12' height='12' aria-hidden='true'><path d='M3.5 6 8 10.5 12.5 6' fill='none' "
+                 "stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/></svg>")
+
 # Contraer/expandir la lista de tiendas de todos los discos (se recuerda en el navegador)
 JS_CONTRAER = """
 (function () {
-  var raiz = document.documentElement;
+  var raiz = document.documentElement, DER = "@DER@", ABAJO = "@ABAJO@";
   try { if (localStorage.getItem('contraer') === '1') raiz.classList.add('contraido'); } catch (e) {}
   function abiertos() {
     try { return JSON.parse(localStorage.getItem('abiertos') || '[]'); } catch (e) { return []; }
@@ -393,13 +401,13 @@ JS_CONTRAER = """
     var b = s.querySelector('.exp');
     if (!b) return;
     var a = s.classList.contains('abierto');
-    b.textContent = a ? '▾' : '▸';
+    b.innerHTML = a ? ABAJO : DER;
     b.title = a ? 'Ocultar las tiendas de este disco' : 'Mostrar las tiendas de este disco';
     b.setAttribute('aria-expanded', a ? 'true' : 'false');
   }
   function pintar() {
     var b = document.getElementById('contraer');
-    if (b) b.textContent = raiz.classList.contains('contraido') ? '▾ Expandir' : '▸ Contraer';
+    if (b) b.innerHTML = raiz.classList.contains('contraido') ? 'Expandir' + ABAJO : 'Contraer' + DER;
     var lista = abiertos();
     document.querySelectorAll('.disco').forEach(function (s) {
       if (lista.indexOf(s.id) >= 0) s.classList.add('abierto');
@@ -424,7 +432,7 @@ JS_CONTRAER = """
   };
   document.addEventListener('DOMContentLoaded', pintar);
 })();
-"""
+""".replace("@DER@", CHEVRON_DER).replace("@ABAJO@", CHEVRON_ABAJO)
 ESTILO = f"<script>{JS_TEMA}{JS_CONTRAER}</script><style>{CSS}</style>"
 
 
@@ -635,7 +643,7 @@ def barra_vista(prefs, n_agotados, mostrados="", n_sin_resultado=0):
                f"onclick=\"document.getElementById('sin-resultados').open=true\">"
                f"Sin resultado ({n_sin_resultado})</a>") if n_sin_resultado else ""
     contraer = ("<button type='button' class='link' id='contraer' onclick='alternarContraer()' "
-                "title='Ocultar o mostrar la lista de tiendas de cada disco'>▸ Contraer</button>")
+                "title='Ocultar o mostrar la lista de tiendas de cada disco'>Contraer" + CHEVRON_DER + "</button>")
     return (f"<nav class='vista'><div class='orden'><span class='etq'>Ordenar:</span>{orden}</div>"
             f"<div class='filtros'><span class='n' id='mostrados'>{mostrados}</span>{agotados}{sin_res}{contraer}</div></nav>")
 
@@ -783,7 +791,7 @@ def pagina(con, mensaje="", prefs=None, aviso=""):
                  f"<div class='mejor'><div class='p'>{euros(m['precio']) if m else '—'}</div>"
                  f"<div class='s'>{enlace_tienda(m['tienda']) if m else ('sin stock' if d['ofertas'] else '')}</div></div>"
                  + ("<button type='button' class='link exp' onclick='alternarDisco(this)' "
-                    "title='Mostrar las tiendas de este disco' aria-expanded='false'>▸</button>" if visibles else "")
+                    "title='Mostrar las tiendas de este disco' aria-expanded='false'>" + CHEVRON_DER + "</button>" if visibles else "")
                  + f"<form method='post' action='/actualizar'><input type='hidden' name='id' value='{d['id']}'>"
                  f"<button class='link' title='Buscar ahora solo este disco'>↻</button></form>"
                  f"<form method='post' action='/borrar' onsubmit=\"return confirm('¿Dejar de seguir este disco?')\">"

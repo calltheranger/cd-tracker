@@ -213,7 +213,7 @@ class PruebasWeb(unittest.TestCase):
         html = web.pagina(self.con)
         self.assertIn("2 en seguimiento", html)
         self.assertNotIn("· 1 mostrado", html)
-        self.assertIn(">▸ Contraer</button>", html)
+        self.assertRegex(html, r"id='contraer'[^>]*>Contraer<svg")  # el chevron va detrás de la palabra
 
     def test_enlace_a_busquedas_sin_resultado(self):
         db.anadir_disco(self.con, "Low", "Things We Lost in the Fire")
