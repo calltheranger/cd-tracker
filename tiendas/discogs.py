@@ -45,6 +45,7 @@ API = "https://api.discogs.com"
 ARCHIVO_TOKEN = Path(os.environ.get("CDTRACKER_DATOS") or Path(__file__).resolve().parent.parent) / "discogs_token.txt"
 PAUSA = 1.1                 # 60 peticiones/minuto como máximo
 CACHE_SEGUNDOS = 20 * 60    # el inventario descargado vale para toda una actualización
+CACHE_TAMANO_SEGUNDOS = 12 * 3600   # cuántos CD tiene un vendedor: cambia poco, no hace falta preguntarlo en cada búsqueda
 MAX_PAGINAS = 100          # Discogs no sirve más páginas del inventario de otro vendedor
 SOLAPE = 5                 # páginas de más al leer en orden inverso (ver _inventario)
 # El límite es por token, no por vendedor: todas las tiendas de Discogs
@@ -91,6 +92,8 @@ class TiendaDiscogs:
         self._cache_t = 0.0
         self._lock = threading.Lock()
         self._n_discos = None    # discos a buscar en esta actualización (ver preparar)
+        self._n_items = None     # artículos con CD del vendedor (se recuerda unas horas)
+        self._n_items_t = 0.0
         self._por_disco = None   # None = aún sin decidir
 
     def preparar(self, n_discos):
@@ -105,6 +108,15 @@ class TiendaDiscogs:
     def _cache_valida(self):
         return self._cache is not None and time.monotonic() - self._cache_t < CACHE_SEGUNDOS
 
+    def _tamano(self):
+        """Artículos con CD del vendedor. Se recuerda unas horas: así cada búsqueda
+        cuesta una petición por vendedor en vez de dos."""
+        if self._n_items is None or time.monotonic() - self._n_items_t > CACHE_TAMANO_SEGUNDOS:
+            datos = self._get(self._ruta(), {"status": "For Sale", "q": "CD", "per_page": 1})
+            self._n_items = (datos.get("pagination") or {}).get("items", 0)
+            self._n_items_t = time.monotonic()
+        return self._n_items
+
     def _decidir(self):
         """True si sale más barato buscar disco a disco que descargar el inventario.
         Inventario: una petición por página (más el solape si pasa de 100).
@@ -114,8 +126,7 @@ class TiendaDiscogs:
                 if self._cache_valida() or not self._n_discos:
                     self._por_disco = False
                 else:
-                    datos = self._get(self._ruta(), {"status": "For Sale", "q": "CD", "per_page": 1})
-                    paginas = -(-(datos.get("pagination") or {}).get("items", 0) // 100)
+                    paginas = -(-self._tamano() // 100)
                     coste = paginas + (SOLAPE if paginas > MAX_PAGINAS else 0)
                     self._por_disco = self._n_discos < coste
             return self._por_disco

@@ -271,5 +271,29 @@ class PruebasMarcaDiscogs(unittest.TestCase):
             html = web.panel_tiendas(set())
         self.assertNotIn("Discogs (", html)
 
+class PruebasColaDeActualizaciones(unittest.TestCase):
+    def setUp(self):
+        self.act = web.Actualizador()
+        patcher = mock.patch.object(web.Actualizador, "_arrancar")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_tiendas_nuevas_van_en_tandas(self):
+        tiendas = [mock.Mock(NOMBRE=f"T{i}") for i in range(7)]
+        self.act.pedir_tiendas(tiendas)
+        self.assertEqual([len(t) for t in self.act._cola], [3, 3, 1])
+
+    def test_disco_nuevo_pasa_por_delante_de_las_tiendas_nuevas(self):
+        self.act.pedir_tiendas([mock.Mock(NOMBRE=f"T{i}") for i in range(5)])
+        self.act.pedir(7, nuevo=True)
+        self.act.pedir(8, nuevo=True)
+        self.assertEqual(self.act._cola[:2], [7, 8])
+        self.assertTrue(all(isinstance(t, list) for t in self.act._cola[2:]))
+
+    def test_actualizar_todo_sustituye_a_las_tandas_pendientes(self):
+        self.act.pedir_tiendas([mock.Mock(NOMBRE=f"T{i}") for i in range(5)])
+        self.act.pedir(None)
+        self.assertEqual(self.act._cola, [None])
+
 if __name__ == "__main__":
     unittest.main()

@@ -24,6 +24,9 @@ PUERTO = int(os.environ.get("CDTRACKER_PUERTO", "8765"))
 URL_PROYECTO = "https://github.com/calltheranger/cd-tracker"
 
 
+TIENDAS_POR_TANDA = 3   # tiendas nuevas que se buscan de una vez (ver Actualizador.pedir_tiendas)
+
+
 class Actualizador:
     """Hace las actualizaciones en segundo plano, una detrás de otra, para que
     la web responda al momento. Los trabajos son None (todos los discos), el
@@ -50,13 +53,19 @@ class Actualizador:
             if disco_id not in self._cola and None not in self._cola:
                 if disco_id is None:  # y la búsqueda en tiendas nuevas, también
                     self._cola = [t for t in self._cola if not isinstance(t, list)]
-                self._cola.append(disco_id)
+                    self._cola.append(disco_id)
+                else:  # un disco suelto pasa por delante de la búsqueda en tiendas nuevas
+                    i = next((k for k, t in enumerate(self._cola) if isinstance(t, list)), len(self._cola))
+                    self._cola.insert(i, disco_id)
             self._arrancar()
 
     def pedir_tiendas(self, tiendas):
         with self._lock:
             if None not in self._cola:
-                self._cola.append(list(tiendas))
+                # En tandas pequeñas: cada una se da por buscada al acabar (si se reinicia
+                # no se pierde todo) y un disco nuevo solo espera a que acabe la tanda en curso.
+                tiendas = list(tiendas)
+                self._cola += [tiendas[i:i + TIENDAS_POR_TANDA] for i in range(0, len(tiendas), TIENDAS_POR_TANDA)]
             self._arrancar()
 
     def _arrancar(self):
