@@ -155,6 +155,7 @@ class TiendaDiscogs:
             if e.code == 401:
                 raise RuntimeError("Discogs no acepta el token (¿está bien copiado en discogs_token.txt?)") from None
             if e.code == 429:  # límite superado: esperar un minuto y repetir una vez
+                e.close()   # sin esperar con la conexión abierta
                 time.sleep(60)
                 return self._get(ruta, params)
             raise

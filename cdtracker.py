@@ -26,6 +26,7 @@ _candados = {id(t): threading.Lock() for t in TIENDAS}
 REINTENTO_SEGUNDOS = 5
 
 
+MAX_HILOS = 32   # búsquedas a la vez: con una por tienda y disco (cientos), se agotaban los ficheros abiertos
 PORTADA_PRIMERO_HASTA = 5   # con tantos discos o menos, la portada se busca antes que los precios
 
 
@@ -99,7 +100,7 @@ def actualizar(con, solo_disco=None, log=print, progreso=None, tiendas=None, apa
             t.preparar(len(discos))
     # Todas las búsquedas (disco × tienda) se encolan de golpe: las tiendas trabajan
     # a la vez y, mientras aquí se guarda un disco, ya se está buscando el siguiente.
-    with ThreadPoolExecutor(max_workers=2 * len(tiendas)) as pool:
+    with ThreadPoolExecutor(max_workers=min(MAX_HILOS, 2 * len(tiendas))) as pool:
         pendientes = [[(t, pool.submit(_buscar_en, t, d, tiempos)) for t in tiendas] for d in discos]
         try:
             if len(discos) <= PORTADA_PRIMERO_HASTA:

@@ -6,6 +6,7 @@ desde los demás equipos de la red. No tiene contraseña: no la expongas a inter
 import json
 import os
 import re
+import sqlite3
 import threading
 import time
 import urllib.parse
@@ -16,6 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import db
 import musicbrainz
+import registro
 from cdtracker import actualizar, agrupar_errores, tiendas_sin_buscar
 from tiendas import CIUDADES, TIENDAS, WEBS, normalizar
 from tiendas import discogs as _discogs
@@ -23,6 +25,7 @@ from tiendas import discogs as _discogs
 HOST = os.environ.get("CDTRACKER_HOST", "127.0.0.1")
 PUERTO = int(os.environ.get("CDTRACKER_PUERTO", "8765"))
 URL_PROYECTO = "https://github.com/calltheranger/cd-tracker"
+RUTA_REGISTRO = db.DB_PATH.with_name("cdtracker.log")
 
 
 TIENDAS_POR_TANDA = 3   # tiendas nuevas que se buscan de una vez (ver Actualizador.pedir_tiendas)
@@ -95,8 +98,17 @@ class Actualizador:
             self._estado.update(hechos=hechos, total=total, actual=actual)
 
     def _resumen(self, texto):
+        registro.log.info(texto)
         with self._lock:
             self._estado["resumen"] = texto
+
+    @staticmethod
+    def _registrar_fin(errores):
+        for e in errores:
+            registro.log.warning("%s", e)
+        abiertos = registro.ficheros_abiertos()
+        registro.log.info("Búsqueda terminada: %d error(es)%s", len(errores),
+                          f". Ficheros abiertos: {abiertos[0]} de {abiertos[1]}" if abiertos else "")
 
     def _trabajar(self):
         while True:
@@ -114,20 +126,37 @@ class Actualizador:
             apartados = []
             try:
                 if solo:
-                    errores = actualizar(con, tiendas=solo, log=lambda *_: None, progreso=self._progreso)
+                    registro.log.info("Buscando en tiendas nuevas: %s", ", ".join(t.NOMBRE for t in solo))
+                    errores = actualizar(con, tiendas=solo, log=_registrar, progreso=self._progreso)
                 else:
-                    errores = actualizar(con, solo_disco=trabajo, log=lambda *_: None, progreso=self._progreso,
+                    registro.log.info("Búsqueda de %s", "todos los discos" if trabajo is None else f"disco(s) {trabajo}")
+                    errores = actualizar(con, solo_disco=trabajo, log=_registrar, progreso=self._progreso,
                                          apartados=apartados, resumen=self._resumen)
             except Exception as e:  # que un fallo inesperado no deje la cola colgada
+                registro.log.exception("Error inesperado en la búsqueda")
                 errores = [f"Error inesperado: {e}"]
             finally:
                 con.close()
+            self._registrar_fin(errores)
             with self._lock:
                 self._estado["errores"] += errores
                 self._estado["apartados"] += apartados
 
 
 actualizador = Actualizador()
+
+
+def _registrar(mensaje):
+    """Lo que cuenta la búsqueda, al registro: avisos y errores siempre; las tiendas sin nada, no."""
+    mensaje = str(mensaje).strip()
+    if mensaje.startswith("ERROR "):
+        registro.log.error(mensaje[6:])
+    elif mensaje.startswith("AVISO "):
+        registro.log.warning(mensaje[6:])
+    elif mensaje.endswith(" 0 resultado(s)") or mensaje.endswith(": 0 resultado(s)"):
+        registro.log.debug(mensaje)
+    else:
+        registro.log.info(mensaje)
 
 
 def tiempo_txt(segundos):
@@ -320,6 +349,7 @@ tr.agotado td{color:var(--off)}a{color:var(--accent);text-decoration:none}a:hove
 .copias{color:var(--muted);font-size:12px;margin-left:4px}
 .vacio{padding:10px 16px 14px;color:var(--muted);font-size:14px}
 .pie{color:var(--muted);font-size:13px;margin-top:24px}
+pre.registro{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;font-size:12px;line-height:1.5;white-space:pre-wrap;word-break:break-word;overflow-x:auto}
 .abajo{display:flex;align-items:flex-start;gap:12px;margin-top:24px}.abajo .sin-res{flex:1;margin-top:0}
 .abajo .subir{margin-left:auto;color:var(--muted);font-size:14px;white-space:nowrap;text-decoration:none}.abajo .subir:hover{color:var(--ink)}
 .sin-res{margin-top:24px;font-size:14px}.sin-res summary{cursor:pointer;color:var(--muted)}.sin-res summary:hover{color:var(--ink)}
@@ -826,7 +856,7 @@ def pagina(con, mensaje="", prefs=None, aviso=""):
                "onclick=\"window.scrollTo({top:0,behavior:'smooth'});return false\">↑ Subir</a></div>")
     ult = con.execute("SELECT max(ultima_busqueda) FROM discos").fetchone()[0]
     resumen = f" {escape(est['resumen'])}" if est.get("resumen") else ""
-    h.append(f"<p class='pie'>Última actualización: {escape(ult.replace('T', ' ')) if ult else 'nunca'}.{resumen}</p>")
+    h.append(f"<p class='pie'>Última actualización: {escape(ult.replace('T', ' ')) if ult else 'nunca'}.{resumen} <a href='/registro'>Registro</a></p>")
     if discos:
         h.append(f"<script>{JS_BUSCAR % len(discos)}</script>")
     h.append(f"<script>{JS_LIMPIAR}</script>")  # después del buscador: así ve el texto que este recupera
@@ -921,6 +951,23 @@ def pagina_artista(con, q="", mbid="", ver=frozenset(), elegir=False):
         return _pagina_simple("<p class='vacio'>MusicBrainz no responde, prueba en un momento.</p>")
 
 
+def pagina_registro(n=300):
+    lineas = registro.ultimas_lineas(RUTA_REGISTRO, n)
+    cuerpo = ("<h2>Registro</h2>"
+              f"<p class='vacio'>Últimas {len(lineas)} líneas de {escape(RUTA_REGISTRO.name)}, "
+              "las más recientes abajo.</p>"
+              f"<pre class='registro'>{escape(chr(10).join(lineas)) or 'Todavía no hay nada registrado.'}</pre>")
+    return _pagina_simple(cuerpo)
+
+
+class Servidor(ThreadingHTTPServer):
+    def handle_error(self, request, client_address):
+        """Un fallo al atender una página va al registro (con el número de ficheros abiertos), no solo a la consola."""
+        abiertos = registro.ficheros_abiertos()
+        registro.log.exception("Error atendiendo una petición de %s%s", client_address[0],
+                               f" (ficheros abiertos: {abiertos[0]} de {abiertos[1]})" if abiertos else "")
+
+
 class Handler(BaseHTTPRequestHandler):
     def handle(self):
         # Si el navegador corta la conexión antes de recibir la respuesta (se pulsa
@@ -930,6 +977,19 @@ class Handler(BaseHTTPRequestHandler):
             super().handle()
         except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
             pass
+        except (sqlite3.Error, OSError) as e:
+            # Base de datos que no se abre, disco lleno, demasiados ficheros abiertos...:
+            # al registro, y la página dice qué pasa en vez de quedarse en blanco.
+            abiertos = registro.ficheros_abiertos()
+            registro.log.exception("Error de datos o de ficheros en %s %s%s", getattr(self, "command", "?"),
+                                   getattr(self, "path", "?"),
+                                   f" (ficheros abiertos: {abiertos[0]} de {abiertos[1]})" if abiertos else "")
+            try:
+                self._html(_pagina_simple("<p class='vacio'>No he podido acceder a los datos "
+                                          f"({escape(str(e))}). El detalle está en el "
+                                          "<a href='/registro'>Registro</a>.</p>"), 500)
+            except Exception:
+                pass
 
     def _html(self, cuerpo, codigo=200):
         b = cuerpo.encode("utf-8")
@@ -1008,6 +1068,8 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(b)
             return
         q = urllib.parse.parse_qs(u.query)
+        if u.path == "/registro":
+            return self._html(pagina_registro())
         if u.path == "/artista":
             con = db.conectar()
             try:
@@ -1148,6 +1210,9 @@ def avisos_al_arrancar():
 
 
 def servir():
+    registro.iniciar(RUTA_REGISTRO)
+    limite = registro.subir_limite_ficheros()
+    registro.log.info("Arranque. Datos en %s. Límite de ficheros abiertos: %s", db.DB_PATH, limite or "desconocido")
     if HOST in ("0.0.0.0", "::"):
         print(f"Abre http://<dirección de este equipo>:{PUERTO} desde cualquier equipo de tu red  (Ctrl+C para parar)")
     else:
@@ -1167,7 +1232,7 @@ def servir():
             raise SystemExit(f"CDTRACKER_ACTUALIZAR_A debe ser una hora como 09:00 (es «{hora}»)")
         print(f"Actualización automática cada día a las {hora}")
         threading.Thread(target=actualizacion_diaria, args=(hora,), daemon=True).start()
-    servidor = ThreadingHTTPServer((HOST, PUERTO), Handler)
+    servidor = Servidor((HOST, PUERTO), Handler)
     try:
         servidor.serve_forever()
     except KeyboardInterrupt:
