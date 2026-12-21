@@ -768,7 +768,7 @@ def pagina(con, mensaje="", prefs=None, aviso=""):
         for nombre in {o["tienda"] for o in visibles}:
             por_tienda[nombre] = por_tienda.get(nombre, 0) + 1
     encontrados = encontrados_por_tienda(discos)
-    total = len(discos) + len(sin_resultado)   # todos los que se siguen, también los que no se han encontrado
+    total = len(discos)   # los mismos que en «N en seguimiento»: sin contar los de «Sin resultado»
     tienda_elegida = CLAVES_TIENDA.get(prefs["tienda"])
     if tienda_elegida:
         # Solo las ediciones de esa tienda, y solo los discos que tienen alguna

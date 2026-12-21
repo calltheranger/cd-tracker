@@ -223,7 +223,7 @@ class PruebasWeb(unittest.TestCase):
         a = db.anadir_disco(self.con, "Low", "Secret Name")
         b = db.anadir_disco(self.con, "Low", "Things We Lost in the Fire")
         c = db.anadir_disco(self.con, "Black Uhuru", "Sinsemilla")
-        db.apartar_sin_resultados(self.con, db.anadir_disco(self.con, "Nadie", "Nada"))   # sigue contando en el total
+        db.apartar_sin_resultados(self.con, db.anadir_disco(self.con, "Nadie", "Nada"))   # no cuenta en el total
         oferta(a, "Disco 100"); oferta(a, "Disco 100", producto="2")   # dos ediciones del mismo disco: cuenta 1
         oferta(b, "Disco 100"); oferta(c, "Disco 100", stock=False)    # agotado: no cuenta
         oferta(a, "Tremolo")
@@ -234,7 +234,7 @@ class PruebasWeb(unittest.TestCase):
         def cuenta(tienda):
             clave = web.CLAVE_DE[tienda]
             return re.search(rf"value='{clave}'.*?<span class='cuenta[^']*'[^>]*>(\d+/\d+)</span>", html, re.S).group(1)
-        self.assertEqual([cuenta("Disco 100"), cuenta("Tremolo"), cuenta("Rotor Discos")], ["2/4", "1/4", "0/4"])
+        self.assertEqual([cuenta("Disco 100"), cuenta("Tremolo"), cuenta("Rotor Discos")], ["2/3", "1/3", "0/3"])
 
     def test_enlace_a_busquedas_sin_resultado(self):
         db.anadir_disco(self.con, "Low", "Things We Lost in the Fire")
