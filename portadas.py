@@ -100,14 +100,18 @@ def toca_buscar(disco):
     return datetime.now() - datetime.fromisoformat(disco["portada_intento"]) > REINTENTAR_TRAS
 
 
-def actualizar_portada(con, disco, imagenes_tienda=(), forzar=False):
-    """Busca y guarda la portada si aún no la tiene. Devuelve un texto de error o None."""
+def actualizar_portada(con, disco, imagenes_tienda=(), forzar=False, previa=False):
+    """Busca y guarda la portada si aún no la tiene. Devuelve un texto de error o None.
+    previa=True: primer intento, antes de que las tiendas respondan; si no se encuentra
+    no se apunta como intento, para que luego se pruebe también con las imágenes de las tiendas."""
     if not db.existe_disco(con, disco["id"]) or (not forzar and not toca_buscar(disco)):
         return None
     try:
         datos, fuente = buscar(disco["artista"], disco["titulo"], imagenes_tienda, disco["mbid"])
     except Exception as e:  # sin portada no pasa nada; se reintenta más adelante
         return f"Portada de {disco['artista']} – {disco['titulo']}: {e}"
+    if previa and not datos:
+        return None
     if datos and db.existe_disco(con, disco["id"]):
         ruta = db.ruta_portada(disco["id"])
         ruta.parent.mkdir(exist_ok=True)

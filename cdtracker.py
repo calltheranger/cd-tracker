@@ -26,6 +26,9 @@ _candados = {id(t): threading.Lock() for t in TIENDAS}
 REINTENTO_SEGUNDOS = 5
 
 
+PORTADA_PRIMERO_HASTA = 5   # con tantos discos o menos, la portada se busca antes que los precios
+
+
 def _buscar_en(tienda, d, tiempos=None):
     # Si falla (la tienda tarda demasiado, devuelve una página de error...), se
     # reintenta una vez al cabo de unos segundos: suelen ser fallos puntuales.
@@ -99,6 +102,13 @@ def actualizar(con, solo_disco=None, log=print, progreso=None, tiendas=None, apa
     with ThreadPoolExecutor(max_workers=2 * len(tiendas)) as pool:
         pendientes = [[(t, pool.submit(_buscar_en, t, d, tiempos)) for t in tiendas] for d in discos]
         try:
+            if len(discos) <= PORTADA_PRIMERO_HASTA:
+                # Las tiendas ya están buscando: mientras tanto, la portada y el año (MusicBrainz),
+                # que llegan en pocos segundos; el disco nuevo se ve con su portada antes que con los precios.
+                for d in discos:
+                    for aviso in (portadas.actualizar_portada(con, d, previa=True), portadas.actualizar_anio(con, d)):
+                        if aviso:
+                            log(f"  AVISO {aviso}")
             for n, (d, busquedas) in enumerate(zip(discos, pendientes)):
                 if progreso:
                     progreso(n, len(discos), f"{d['artista']} – {d['titulo']}")

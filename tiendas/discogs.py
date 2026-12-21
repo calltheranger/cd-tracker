@@ -3,7 +3,7 @@ HDS Colls., Malpais Recs, Piula Discos, Escridiscos, La Conxita,
 Devil Recs, Fresno, 10000 Recs, El Ártico,
 Carlos Prince, Botxo Recs, Elefant,
 La Bomba, Musicom, Black Market,
-Sweet Grooves Records, RecycleRockShop, limboman).
+Sweet Grooves, Recycle Rock, limboman).
 
 Se usa la API oficial de Discogs (api.discogs.com), no la web: sus
 condiciones prohíben rastrear las páginas. La API pide un token personal:
@@ -253,14 +253,14 @@ elefant = TiendaDiscogs("Elefant", "ElefantRecords")
 labomba = TiendaDiscogs("La Bomba", "labombarecords1")
 musicom = TiendaDiscogs("Musicom", "musicom.es")
 blackmarket = TiendaDiscogs("Black Market", "Black.Market.Records")
-sweetgrooves = TiendaDiscogs("Sweet Grooves Records", "SweetGroovesrecords")
-recyclerock = TiendaDiscogs("RecycleRockShop", "RecycleRockShop")
+sweetgrooves = TiendaDiscogs("Sweet Grooves", "SweetGroovesrecords")
+recyclerock = TiendaDiscogs("Recycle Rock", "RecycleRockShop")
 limboman = TiendaDiscogs("limboman", "limboman")
 lostracks = TiendaDiscogs("Lostracks", "lostracks")
 flexidiscos = TiendaDiscogs("Flexidiscos", "flexidiscos")
 tapiman = TiendaDiscogs("Tapiman", "Tapiman")
 trivial = TiendaDiscogs("Trivial Recs", "TrivialRecords")
-bcncity = TiendaDiscogs("BCN City Recs", "Barcelonacitycds")
+bcncity = TiendaDiscogs("BCNCity Recs", "Barcelonacitycds")
 erlantzgur = TiendaDiscogs("Erlantzgur", "Erlantzgur")
 runaway = TiendaDiscogs("Runaway Recs", "runawaydiscos")
 cdloko = TiendaDiscogs("CDLOKO", "CDLOKO")

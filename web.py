@@ -777,7 +777,7 @@ def pagina(con, mensaje="", prefs=None, aviso=""):
     for d, visibles, m in filas:
         if db.ruta_portada(d["id"]).exists():
             fuente = f"Portada: {d['portada_fuente']}" if d["portada_fuente"] else ""
-            portada = (f"<img class='portada' src='/portadas/{d['id']}.jpg' alt='' loading='lazy' "
+            portada = (f"<img class='portada' src='/portadas/{d['id']}.jpg?v={int(db.ruta_portada(d['id']).stat().st_mtime)}' alt='' loading='lazy' "
                        f"title='{escape(fuente)}'>")
         else:
             portada = "<div class='portada vacia' title='Sin portada'>♪</div>"
@@ -994,7 +994,9 @@ class Handler(BaseHTTPRequestHandler):
             if estado["en_curso"]:  # qué hay guardado: si cambia, la página se refresca con los resultados nuevos
                 con = db.conectar()
                 try:
-                    estado["huella"] = list(con.execute("SELECT COUNT(*), MAX(visto) FROM ofertas").fetchone())
+                    estado["huella"] = list(con.execute(
+                        "SELECT (SELECT COUNT(*) FROM ofertas), (SELECT MAX(visto) FROM ofertas),"
+                        " (SELECT COUNT(portada_fuente) FROM discos)").fetchone())
                 finally:
                     con.close()
             b = json.dumps(estado).encode("utf-8")

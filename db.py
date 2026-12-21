@@ -19,7 +19,11 @@ TIENDAS_RENOMBRADAS = {
     "Black Market Records": "Black Market",
     "El Ártico Discos": "El Ártico",
     "CollectorsItems1982": "CI1982",
-    "Barcelona City Records": "BCN City Recs",
+    "Barcelona City Records": "BCNCity Recs",
+    "BCN City Recs": "BCNCity Recs",
+    "Nakasha Discos": "Nakasha",
+    "RecycleRockShop": "Recycle Rock",
+    "Sweet Grooves Records": "Sweet Grooves",
     "Lostracks Records": "Lostracks",
     "Better Times Records": "Better Times",
     "HDS Collectors": "HDS Colls.",
@@ -60,6 +64,9 @@ CREATE TABLE IF NOT EXISTS discos (
     ultima_busqueda TEXT,
     UNIQUE(artista, titulo)
 );
+-- Último id de disco concedido: sin esto, al borrar el último disco su id se reutiliza y
+-- una búsqueda o portada que aún estaba en marcha se le pegaba al disco nuevo.
+CREATE TABLE IF NOT EXISTS ids_usados (clave TEXT PRIMARY KEY, ultimo INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS ofertas (
     id          INTEGER PRIMARY KEY,
     disco_id    INTEGER NOT NULL REFERENCES discos(id) ON DELETE CASCADE,
@@ -178,10 +185,18 @@ def anadir_disco(con, artista, titulo, precio_objetivo=None, mbid=None, anio=Non
     """Añade el disco (si ya estaba, no lo duplica) y devuelve su id. Si ya estaba,
     rellena mbid y año solo cuando aún no los tenía."""
     artista, titulo = artista.strip(), titulo.strip()
-    con.execute(
-        "INSERT OR IGNORE INTO discos(artista, titulo, precio_objetivo, creado) VALUES (?,?,?,?)",
-        (artista, titulo, precio_objetivo, ahora()),
-    )
+    if not con.execute("SELECT 1 FROM discos WHERE artista=? AND titulo=?", (artista, titulo)).fetchone():
+        # id nuevo: mayor que cualquiera dado antes, aunque ese disco ya se haya borrado
+        con.execute("INSERT OR IGNORE INTO ids_usados(clave, ultimo) VALUES ('disco', 0)")
+        ultimo = con.execute("SELECT ultimo FROM ids_usados WHERE clave='disco'").fetchone()[0]
+        nuevo = max(ultimo, con.execute("SELECT COALESCE(MAX(id), 0) FROM discos").fetchone()[0]) + 1
+        try:
+            con.execute("INSERT INTO discos(id, artista, titulo, precio_objetivo, creado) VALUES (?,?,?,?,?)",
+                        (nuevo, artista, titulo, precio_objetivo, ahora()))
+            con.execute("UPDATE ids_usados SET ultimo=? WHERE clave='disco'", (nuevo,))
+            ruta_portada(nuevo).unlink(missing_ok=True)   # una portada suelta de otro disco no es de este
+        except sqlite3.IntegrityError:   # otro proceso lo añadió justo antes
+            con.rollback()
     con.execute(
         "UPDATE discos SET mbid=COALESCE(mbid, ?), anio=COALESCE(anio, ?) WHERE artista=? AND titulo=?",
         (mbid, anio, artista, titulo),

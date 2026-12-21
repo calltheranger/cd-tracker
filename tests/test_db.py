@@ -21,6 +21,21 @@ class PruebasDisco(unittest.TestCase):
     def fila(self, artista, titulo):
         return self.con.execute("SELECT * FROM discos WHERE artista=? AND titulo=?", (artista, titulo)).fetchone()
 
+    def test_el_id_de_un_disco_borrado_no_se_reutiliza(self):
+        db.anadir_disco(self.con, "Low", "Secret Name")
+        viejo = db.anadir_disco(self.con, "Black Uhuru", "Sinsemilla")
+        db.borrar_disco(self.con, viejo)   # era el último: antes su id se volvía a dar
+        nuevo = db.anadir_disco(self.con, "Low", "Things We Lost in the Fire")
+        self.assertGreater(nuevo, viejo)
+
+    def test_una_portada_suelta_no_se_pega_al_disco_nuevo(self):
+        db.anadir_disco(self.con, "Low", "Secret Name")
+        db.ruta_portada(2).parent.mkdir(exist_ok=True)
+        db.ruta_portada(2).write_bytes(b"portada de otro disco")
+        nuevo = db.anadir_disco(self.con, "Black Uhuru", "Sinsemilla")
+        self.assertEqual(nuevo, 2)
+        self.assertFalse(db.ruta_portada(nuevo).exists())
+
     def test_anadir_devuelve_id(self):
         a = db.anadir_disco(self.con, "Low", "Things We Lost in the Fire")
         b = db.anadir_disco(self.con, "Low", "Things We Lost in the Fire")

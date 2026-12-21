@@ -1,4 +1,4 @@
-"""Nakasha Discos (Madrid) — Shopify.
+"""Nakasha (Madrid) — Shopify.
 
 Su robots.txt permite el buscador. El listado completo (products.json)
 responde enseguida «demasiadas peticiones» (429), así que se usa el
@@ -47,7 +47,7 @@ def _texto_busqueda(artista, titulo):
 
 
 class Nakasha:
-    NOMBRE = "Nakasha Discos"
+    NOMBRE = "Nakasha"
 
     def __init__(self):
         self._ultima_peticion = 0.0
