@@ -1,3 +1,4 @@
+import re
 import tempfile
 import threading
 import unittest
@@ -214,6 +215,26 @@ class PruebasWeb(unittest.TestCase):
         self.assertIn("2 en seguimiento", html)
         self.assertNotIn("· 1 mostrado", html)
         self.assertRegex(html, r"id='contraer'[^>]*>Contraer<svg")  # el chevron va detrás de la palabra
+
+    def test_cada_tienda_enseña_cuantos_discos_tiene_de_los_que_sigues(self):
+        def oferta(disco, tienda, stock=True, producto="1"):
+            db.guardar_oferta(self.con, disco, {"tienda": tienda, "producto_id": producto, "nombre": "x", "url": "u",
+                                                "formato": "CD", "sello": None, "precio": 1000, "en_stock": stock})
+        a = db.anadir_disco(self.con, "Low", "Secret Name")
+        b = db.anadir_disco(self.con, "Low", "Things We Lost in the Fire")
+        c = db.anadir_disco(self.con, "Black Uhuru", "Sinsemilla")
+        db.apartar_sin_resultados(self.con, db.anadir_disco(self.con, "Nadie", "Nada"))   # sigue contando en el total
+        oferta(a, "Disco 100"); oferta(a, "Disco 100", producto="2")   # dos ediciones del mismo disco: cuenta 1
+        oferta(b, "Disco 100"); oferta(c, "Disco 100", stock=False)    # agotado: no cuenta
+        oferta(a, "Tremolo")
+        self.con.commit()
+        self.assertEqual(web.encontrados_por_tienda(web.datos(self.con)), {"Disco 100": 2, "Tremolo": 1})
+        html = web.pagina(self.con)
+
+        def cuenta(tienda):
+            clave = web.CLAVE_DE[tienda]
+            return re.search(rf"value='{clave}'.*?<span class='cuenta[^']*'[^>]*>(\d+/\d+)</span>", html, re.S).group(1)
+        self.assertEqual([cuenta("Disco 100"), cuenta("Tremolo"), cuenta("Rotor Discos")], ["2/4", "1/4", "0/4"])
 
     def test_enlace_a_busquedas_sin_resultado(self):
         db.anadir_disco(self.con, "Low", "Things We Lost in the Fire")

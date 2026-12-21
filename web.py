@@ -401,6 +401,7 @@ a.tienda:hover{color:var(--accent);text-decoration-color:currentColor}
 .todas-tiendas{display:flex;gap:14px;margin-bottom:10px;font-size:13px}
 .buscar-en label{display:flex;gap:6px;align-items:center;cursor:pointer;white-space:nowrap}
 .buscar-en .ciudad{color:var(--muted);margin-left:-2px}
+.buscar-en .cuenta{margin-left:auto;padding-left:8px;color:var(--off);font-variant-numeric:tabular-nums}.buscar-en .cuenta.hay{color:var(--ink)}
 .buscar-en .web{color:var(--muted);padding:0 4px;border-radius:4px}.buscar-en .web:hover{color:var(--accent);background:var(--line);text-decoration:none}
 .pie-tiendas{display:flex;flex-direction:column;gap:10px;margin-top:12px;font-size:12px;color:var(--muted)}
 .pie-tiendas button{align-self:flex-end}
@@ -609,9 +610,24 @@ def enlace_tienda(nombre):
             f"{escape(nombre)}</a>{marca}")
 
 
-def panel_tiendas(apagadas):
-    """Desplegable para elegir en qué tiendas buscar."""
+def encontrados_por_tienda(discos):
+    """Cuántos discos tiene cada tienda ahora mismo: con alguna edición en stock (sin contar las descartadas)."""
+    cuenta = {}
+    for d in discos:
+        for nombre in {o["tienda"] for o in d["ofertas"] if o["en_stock"]}:
+            cuenta[nombre] = cuenta.get(nombre, 0) + 1
+    return cuenta
+
+
+def panel_tiendas(apagadas, encontrados=None, total=0):
+    """Desplegable para elegir en qué tiendas buscar. Con encontrados (tienda -> discos que tiene en stock)
+    y total (discos que se siguen), cada tienda enseña «2/4»: 2 de los 4 discos están ahí."""
     n = len(TIENDAS) - len(apagadas)
+
+    def cuenta(nombre):
+        k = encontrados.get(nombre, 0)
+        return (f"<span class='cuenta{' hay' if k else ''}' title='{k} de los {total} discos que sigues están "
+                f"ahora en stock en esta tienda'>{k}/{total}</span>")
 
     def casilla(clave, nombre):
         return (f"<label><input type='checkbox' name='tienda' value='{clave}'"
@@ -619,6 +635,7 @@ def panel_tiendas(apagadas):
                 + (f" <span class='ciudad'>({escape(CIUDADES[nombre])})</span>" if nombre in CIUDADES else "")
                 + (f" <a class='web' href='{escape(WEBS[nombre])}' target='_blank' rel='noopener' "
                    f"title='Abrir la web de {escape(nombre)}'>↗</a>" if nombre in WEBS else "")
+                + (cuenta(nombre) if encontrados is not None and total and nombre not in apagadas else "")
                 + "</label>")
 
     def grupo(titulo, nombres):
@@ -736,6 +753,7 @@ def pagina(con, mensaje="", prefs=None, aviso=""):
     est = actualizador.estado()
     discos = datos(con)
     apagadas = db.tiendas_apagadas(con)
+    sin_resultado = db.discos_sin_resultados(con)
     # Discos con alguna edición agotada (uno por disco, aunque tenga varias)
     n_agotados = sum(any(not o["en_stock"] for o in d["ofertas"]) for d in discos)
     # Las agotadas se siguen guardando (para saber cuándo vuelven), solo se ocultan.
@@ -749,6 +767,8 @@ def pagina(con, mensaje="", prefs=None, aviso=""):
     for _, visibles in filas:
         for nombre in {o["tienda"] for o in visibles}:
             por_tienda[nombre] = por_tienda.get(nombre, 0) + 1
+    encontrados = encontrados_por_tienda(discos)
+    total = len(discos) + len(sin_resultado)   # todos los que se siguen, también los que no se han encontrado
     tienda_elegida = CLAVES_TIENDA.get(prefs["tienda"])
     if tienda_elegida:
         # Solo las ediciones de esa tienda, y solo los discos que tienen alguna
@@ -792,14 +812,14 @@ def pagina(con, mensaje="", prefs=None, aviso=""):
              "<button class='ir'>Ver discografía</button></form>")
     if not discos:
         # Sin discos no hace falta el buscador, pero sí poder elegir las tiendas antes de empezar
-        h.append(f"<div class='buscar'>{panel_tiendas(apagadas)}</div>")
+        h.append(f"<div class='buscar'>{panel_tiendas(apagadas, encontrados, total)}</div>")
         h.append("<p class='vacio'>Aún no sigues ningún disco. Añade el primero arriba.</p>")
     else:
         h.append("<div class='buscar'><div class='caja'><input type='search' id='buscar-artista' placeholder='Filtrar mi lista por artista…' "
                  "autocomplete='off' aria-label='Filtrar mi lista por artista'>"
                  "<button type='button' class='limpiar' title='Borrar' aria-label='Borrar' hidden>✕</button>"
-                 f"</div>{panel_tiendas(apagadas)}</div>")
-        h.append(barra_vista(prefs, n_agotados, mostrados, len(db.discos_sin_resultados(con))))
+                 f"</div>{panel_tiendas(apagadas, encontrados, total)}</div>")
+        h.append(barra_vista(prefs, n_agotados, mostrados, len(sin_resultado)))
         h.append(barra_tiendas(prefs, por_tienda, apagadas))
         if not filas:
             h.append("<p class='vacio'>Ningún disco tiene resultados con estos filtros.</p>")
