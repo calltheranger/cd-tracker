@@ -16,6 +16,16 @@ def fecha(vendedor):
     return fila["descargado"] if fila else None
 
 
+def tiene_copia(vendedor):
+    """True si hay una copia guardada del inventario (no solo la nota de que no se guarda)."""
+    con = db.conectar()
+    try:
+        fila = con.execute("SELECT datos IS NOT NULL AS hay FROM inventarios WHERE vendedor=?", (vendedor,)).fetchone()
+    finally:
+        con.close()
+    return bool(fila and fila["hay"])
+
+
 def leer(vendedor):
     """(descargado, n_items, artículos) o None. Artículos es None si el vendedor no se guarda."""
     con = db.conectar()

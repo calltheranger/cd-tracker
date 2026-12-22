@@ -223,11 +223,24 @@ class TiendaDiscogs:
         inventarios.guardar(self.vendedor, len(articulos), cds)
         return len(cds)
 
-    def refrescar_inventario(self):
-        """Descarga y guarda el inventario si el vendedor es pequeño (hasta INVENTARIO_PAGINAS páginas).
-        Los vacíos y los grandes no se guardan (se busca en ellos disco a disco, siempre en directo:
-        un vendedor sin CD puede volver a tenerlos). Devuelve los CD guardados o None si no se guarda."""
+    def clasificar_inventario(self):
+        """Mira cuántos CD tiene el vendedor (una petición). True si se guardará su inventario (pequeño);
+        False si no: los vacíos y los grandes se buscan disco a disco, siempre en directo (un vendedor
+        sin CD puede volver a tenerlos), y se apunta que se han mirado."""
         n = self._tamano(forzar=True)
+        if n == 0 or -(-n // 100) > INVENTARIO_PAGINAS:
+            inventarios.guardar(self.vendedor, n, None)
+            return False
+        return True
+
+    def tiene_inventario(self):
+        return inventarios.tiene_copia(self.vendedor)
+
+    def refrescar_inventario(self, forzar_tamano=True):
+        """Descarga y guarda el inventario si el vendedor es pequeño (hasta INVENTARIO_PAGINAS páginas).
+        Devuelve los CD guardados o None si no se guarda. forzar_tamano=False aprovecha el tamaño
+        que se acaba de mirar (clasificar_inventario)."""
+        n = self._tamano(forzar=forzar_tamano)
         if n == 0 or -(-n // 100) > INVENTARIO_PAGINAS:
             inventarios.guardar(self.vendedor, n, None)
             return None

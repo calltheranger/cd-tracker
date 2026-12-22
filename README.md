@@ -138,7 +138,7 @@ Una parte de las tiendas vende a través de **Discogs**. Para buscar en ellas, D
 
 **El token es personal: no lo compartas con nadie.** Quien lo tenga puede usar Discogs en tu nombre.
 
-**Por qué buscar en Discogs tarda.** Discogs deja hacer 60 peticiones por minuto, y cada vendedor cuesta una por disco. Por eso CD Tracker guarda en su base de datos el inventario de CD de los vendedores pequeños (hasta 5.000 CD) y busca en esa copia sin pedir nada a Discogs. La copia se renueva cada noche, 30 minutos antes de la actualización diaria, y también se descarga sola si falta (por ejemplo, la primera vez). Los vendedores grandes y los que ahora no tienen CD **no** se guardan: se les sigue preguntando en directo en cada búsqueda, por si han vuelto a tener alguno. Lo que aparece o desaparece en un vendedor guardado puede tardar hasta un día en verse.
+**Por qué buscar en Discogs tarda.** Discogs deja hacer 60 peticiones por minuto, y cada vendedor cuesta una por disco. Por eso CD Tracker guarda en su base de datos el inventario de CD de los vendedores pequeños (hasta 5.000 CD) y busca en esa copia sin pedir nada a Discogs. La copia se renueva cada noche, una hora antes de la actualización diaria, y también se descarga sola si falta (por ejemplo, la primera vez). Los vendedores grandes y los que ahora no tienen CD **no** se guardan: se les sigue preguntando en directo en cada búsqueda, por si han vuelto a tener alguno. Lo que aparece o desaparece en un vendedor guardado puede tardar hasta un día en verse.
 
 ---
 
@@ -255,7 +255,7 @@ Todas son opcionales; sin ellas, CD Tracker funciona como siempre en tu ordenado
 | `CDTRACKER_PUERTO` | Puerto de la web | `8765` |
 | `CDTRACKER_DATOS` | Carpeta de la base de datos, las portadas y `discogs_token.txt` | la carpeta del programa |
 | `CDTRACKER_ACTUALIZAR_A` | Hora de la actualización automática diaria (`09:00`) | sin actualización automática |
-| `CDTRACKER_INVENTARIOS_ANTES` | Minutos antes de la actualización diaria en que se renuevan los inventarios guardados de Discogs | `30` (sin hora de actualización: a las 23:30) |
+| `CDTRACKER_INVENTARIOS_ANTES` | Minutos antes de la actualización diaria en que se renuevan los inventarios guardados de Discogs | `60` (sin hora de actualización: a las 23:00) |
 | `DISCOGS_TOKEN` | Token de Discogs (en lugar del archivo) | — |
 
 El `Dockerfile` ya pone `CDTRACKER_HOST=0.0.0.0` y `CDTRACKER_DATOS=/datos`; el `compose.yaml` monta `./datos` en `/datos` y fija la hora de actualización y la zona horaria. Con Docker en cualquier equipo: `docker compose up -d --build`.

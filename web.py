@@ -28,23 +28,29 @@ URL_PROYECTO = "https://github.com/calltheranger/cd-tracker"
 RUTA_REGISTRO = db.DB_PATH.with_name("cdtracker.log")
 
 
+TIENDAS_POR_COMPROBACION = 5   # vendedores de Discogs cuyo tamaño se mira de una vez (unos 6 segundos)
 TIENDAS_POR_TANDA = 3   # tiendas nuevas que se buscan de una vez (ver Actualizador.pedir_tiendas)
 
 
 class Refresco:
-    """Trabajo en segundo plano: renovar el inventario guardado de un vendedor de Discogs
-    (numero de de: «3 de 54», para la barra de progreso)."""
+    """Trabajo en segundo plano con los inventarios de Discogs de una renovación (un LoteRefresco):
+    fase «comprobar» (mirar cuántos CD tienen unos vendedores y decidir si se guardan) o
+    «descargar» (bajar y guardar el inventario de uno). medido: su tamaño ya se acaba de mirar."""
 
-    def __init__(self, tiendas, numero, de, lote=None):
-        self.tiendas, self.numero, self.de, self.lote = tiendas, numero, de, lote
+    def __init__(self, tiendas, lote, fase="descargar", medido=False):
+        self.tiendas, self.lote, self.fase, self.medido = tiendas, lote, fase, medido
 
 
 class LoteRefresco:
-    """Cuenta lo que lleva una renovación entera de inventarios, para apuntar al acabar cuánto ha tardado."""
+    """Cuenta lo que lleva una renovación entera de inventarios: cuántos vendedores hay que comprobar y
+    cuántos se guardan (esto se va sabiendo según se comprueban), y al acabar apunta cuánto ha tardado."""
 
-    def __init__(self, n):
-        self.pendientes, self.inicio = n, None
-        self.guardados = self.sin_guardar = self.fallos = 0
+    def __init__(self, a_comprobar=0, a_descargar=0):
+        self.a_comprobar, self.a_descargar, self.inicio = a_comprobar, a_descargar, None
+        self.comprobadas = self.descargadas = self.guardados = self.sin_guardar = self.fallos = 0
+
+    def acabado(self):
+        return self.comprobadas >= self.a_comprobar and self.descargadas >= self.a_descargar
 
 
 def segundo_plano(trabajo):
@@ -94,9 +100,10 @@ class Actualizador:
             self._arrancar()
 
     def pedir_refresco(self, forzar=False):
-        """Renueva los inventarios guardados de los vendedores de Discogs (uno por trabajo, para que un
-        disco nuevo no espere más que a que acabe el vendedor en curso). Sin forzar, solo los caducados.
-        Devuelve cuántos vendedores se han puesto en cola."""
+        """Renueva los inventarios guardados de los vendedores de Discogs. Sin forzar, solo los caducados.
+        Primero se comprueba el tamaño de los que no se sabe si se guardan (en tandas pequeñas) y
+        luego se descarga uno a uno el de los que sí, así el «N de M» solo cuenta los que se guardan.
+        Un disco nuevo pasa por delante de todo esto. Devuelve cuántos vendedores se han puesto en cola."""
         con = db.conectar()
         try:
             apagadas = db.tiendas_apagadas(con)
@@ -107,8 +114,12 @@ class Actualizador:
         with self._lock:
             en_cola = {t.NOMBRE for j in self._cola if isinstance(j, Refresco) for t in j.tiendas}
             nuevas = [t for t in candidatas if t.NOMBRE not in en_cola]
-            lote = LoteRefresco(len(nuevas))
-            self._cola += [Refresco([t], i, len(nuevas), lote) for i, t in enumerate(nuevas, 1)]
+            conocidas = [t for t in nuevas if t.tiene_inventario()]
+            por_mirar = [t for t in nuevas if t not in conocidas]
+            lote = LoteRefresco(len(por_mirar), len(conocidas))
+            self._cola += [Refresco(por_mirar[i:i + TIENDAS_POR_COMPROBACION], lote, "comprobar")
+                           for i in range(0, len(por_mirar), TIENDAS_POR_COMPROBACION)]
+            self._cola += [Refresco([t], lote) for t in conocidas]
             if nuevas:
                 self._arrancar()
         return len(nuevas)
@@ -130,7 +141,9 @@ class Actualizador:
     def estado(self):
         with self._lock:
             e = self._estado
-            return {**e, "errores": agrupar_errores(e["errores"]), "pendientes": len(self._cola),
+            # Los inventarios van de uno en uno y no cuentan como «en cola»: ya tienen su «3 de 54»
+            return {**e, "errores": agrupar_errores(e["errores"]),
+                    "pendientes": sum(not isinstance(j, Refresco) for j in self._cola),
                     # segundos que lleva buscando (desde que se puso en marcha, aunque se hayan ido añadiendo más)
                     "transcurrido": time.time() - e["inicio"] if e["en_curso"] and e["inicio"] else None}
 
@@ -144,28 +157,39 @@ class Actualizador:
 
     def _renovar_inventarios(self, refresco):
         errores, lote = [], refresco.lote
-        if lote and lote.inicio is None:
+        if lote.inicio is None:
             lote.inicio = time.monotonic()
         for t in refresco.tiendas:
             try:
-                n = t.refrescar_inventario()
-                registro.log.info("Inventario de %s: %s", t.NOMBRE,
-                                  f"{n} CD guardados" if n is not None else "no se guarda (vacío o muy grande)")
-                if lote:
+                if refresco.fase == "comprobar":
+                    if t.clasificar_inventario():   # pequeño: su inventario se guardará (se cuenta en el «N de M»)
+                        with self._lock:
+                            lote.a_descargar += 1
+                            self._cola.append(Refresco([t], lote, medido=True))
+                    else:
+                        lote.sin_guardar += 1
+                        registro.log.info("Inventario de %s: no se guarda (vacío o muy grande)", t.NOMBRE)
+                else:
+                    empezo = time.monotonic()
+                    n = t.refrescar_inventario(forzar_tamano=not refresco.medido)
+                    registro.log.info("Inventario de %s: %s", t.NOMBRE,
+                                      f"{n} CD guardados en {duracion_txt(time.monotonic() - empezo)}" if n is not None
+                                      else "no se guarda (vacío o muy grande)")
                     lote.guardados += n is not None
                     lote.sin_guardar += n is None
             except Exception as e:
                 registro.log.exception("No se pudo renovar el inventario de %s", t.NOMBRE)
                 errores.append(f"Inventario de {t.NOMBRE}: {e}")
-                if lote:
-                    lote.fallos += 1
+                lote.fallos += 1
+        if refresco.fase == "comprobar":
+            lote.comprobadas += len(refresco.tiendas)
+        else:
+            lote.descargadas += len(refresco.tiendas)
         with self._lock:
-            self._estado["hechos"] = refresco.numero
-        if lote:
-            lote.pendientes -= len(refresco.tiendas)
-            if lote.pendientes <= 0:
-                registro.log.info("Inventarios de Discogs renovados en %s: %d guardados, %d sin guardar (vacíos o muy grandes), %d con error",
-                                  duracion_txt(time.monotonic() - lote.inicio), lote.guardados, lote.sin_guardar, lote.fallos)
+            self._estado["hechos"] = lote.comprobadas if refresco.fase == "comprobar" else lote.descargadas
+        if lote.acabado():
+            registro.log.info("Inventarios de Discogs renovados en %s: %d guardados, %d sin guardar (vacíos o muy grandes), %d con error",
+                              duracion_txt(time.monotonic() - lote.inicio), lote.guardados, lote.sin_guardar, lote.fallos)
         return errores
 
     @staticmethod
@@ -187,9 +211,12 @@ class Actualizador:
                 solo = trabajo if isinstance(trabajo, list) else (refresco.tiendas if refresco else None)
                 self._estado["solo_tiendas"] = ", ".join(t.NOMBRE for t in solo) if solo else None
                 self._estado["rastreando"] = self._es_nuevo(trabajo)
-                self._estado["inventarios"] = refresco is not None
+                self._estado["inventarios"] = refresco.fase if refresco else False
                 if refresco:
-                    self._estado.update(hechos=refresco.numero - 1, total=refresco.de, actual=None)
+                    lote = refresco.lote
+                    hechos, total = ((lote.comprobadas, lote.a_comprobar) if refresco.fase == "comprobar"
+                                     else (lote.descargadas, lote.a_descargar))
+                    self._estado.update(hechos=hechos, total=total, actual=None)
                 elif not solo:
                     self._nuevos.difference_update(trabajo if isinstance(trabajo, tuple) else (trabajo,))
             con = db.conectar()
@@ -623,6 +650,7 @@ JS_PROGRESO = """
         else if (h !== huella && puedeRecargar()) { location.reload(); return; }
       }
       var t = e.tienda_actual ? (e.rastreando ? 'Buscando' : 'Actualizando') + ' discos (' + e.tienda_actual + ')…'
+            : e.inventarios === 'comprobar' ? 'Comprobando el tamaño de los vendedores de Discogs (' + e.solo_tiendas + ')…'
             : e.inventarios ? 'Renovando los inventarios de Discogs (' + e.solo_tiendas + ')…'
             : e.solo_tiendas ? 'Buscando en tiendas nuevas (' + e.solo_tiendas + ')…'
             : e.rastreando ? 'Buscando…' : 'Actualizando…';
@@ -866,7 +894,7 @@ def pagina(con, mensaje="", prefs=None, aviso=""):
              f"<div class='acciones'>{BOTON_TEMA}<form method='post' action='/actualizar'>{boton}</form></div></header>")
     if est["en_curso"]:
         # El texto y la barra los va actualizando el script de abajo
-        h.append(f"<div class='progreso' id='progreso'><div class='fila'><span class='txt' id='progreso-txt'>{'Renovando los inventarios de Discogs…' if est['inventarios'] else texto_progreso}</span>"
+        h.append(f"<div class='progreso' id='progreso'><div class='fila'><span class='txt' id='progreso-txt'>{'Comprobando los vendedores de Discogs…' if est['inventarios'] == 'comprobar' else 'Renovando los inventarios de Discogs…' if est['inventarios'] else texto_progreso}</span>"
                  f"<span class='tiempo' id='progreso-tiempo' title='Tiempo buscando'>⏱ {tiempo_txt(est['transcurrido'] or 0)}</span></div>"
                  "<div class='barra'><div id='progreso-barra'></div></div></div>"
                  f"<script>{JS_PROGRESO}</script>")
@@ -1354,16 +1382,16 @@ def servir():
     # Los inventarios de los vendedores pequeños de Discogs se renuevan antes de la actualización diaria
     # (así esta no gasta peticiones en ellos y las búsquedas del día usan una copia reciente)
     try:
-        antes = int(os.environ.get("CDTRACKER_INVENTARIOS_ANTES", "30"))
+        antes = int(os.environ.get("CDTRACKER_INVENTARIOS_ANTES", "60"))
     except ValueError:
-        raise SystemExit("CDTRACKER_INVENTARIOS_ANTES debe ser un número de minutos (por defecto, 30)")
-    hora_inventarios = hora_antes(hora, antes) if hora else "23:30"
+        raise SystemExit("CDTRACKER_INVENTARIOS_ANTES debe ser un número de minutos (por defecto, 60)")
+    hora_inventarios = hora_antes(hora, antes) if hora else "23:00"
     print(f"Inventarios de Discogs: se renuevan cada día a las {hora_inventarios}")
     threading.Thread(target=actualizacion_diaria, args=(hora_inventarios, lambda: actualizador.pedir_refresco(forzar=True)),
                      daemon=True).start()
     pendientes = actualizador.pedir_refresco()   # los que no tienen copia (o es antigua), ya
     if pendientes:
-        print(f"Inventarios de Discogs: descargando {pendientes} vendedores")
+        print(f"Inventarios de Discogs: revisando {pendientes} vendedores")
     servidor = Servidor((HOST, PUERTO), Handler)
     try:
         servidor.serve_forever()
