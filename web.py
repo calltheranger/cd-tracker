@@ -31,6 +31,19 @@ RUTA_REGISTRO = db.DB_PATH.with_name("cdtracker.log")
 TIENDAS_POR_TANDA = 3   # tiendas nuevas que se buscan de una vez (ver Actualizador.pedir_tiendas)
 
 
+class Refresco:
+    """Trabajo en segundo plano: renovar el inventario guardado de un vendedor de Discogs
+    (numero de de: «3 de 54», para la barra de progreso)."""
+
+    def __init__(self, tiendas, numero, de):
+        self.tiendas, self.numero, self.de = tiendas, numero, de
+
+
+def segundo_plano(trabajo):
+    """Trabajos que se hacen detrás de los discos: tandas de tiendas nuevas e inventarios."""
+    return isinstance(trabajo, (list, Refresco))
+
+
 class Actualizador:
     """Hace las actualizaciones en segundo plano, una detrás de otra, para que
     la web responda al momento. Los trabajos son None (todos los discos), el
@@ -45,7 +58,7 @@ class Actualizador:
         self._nuevos = set()   # discos recién añadidos: se muestra «Buscando…»
         self._estado = {"en_curso": False, "hechos": 0, "total": 0, "actual": None,
                         "errores": [], "apartados": [], "terminado": None, "solo_tiendas": None,
-                        "rastreando": False, "inicio": None, "resumen": None}
+                        "rastreando": False, "inicio": None, "resumen": None, "inventarios": False}
 
     def pedir(self, disco_id=None, nuevo=False):
         """disco_id: un id, una tupla de ids o None (todos).
@@ -58,8 +71,8 @@ class Actualizador:
                 if disco_id is None:  # y la búsqueda en tiendas nuevas, también
                     self._cola = [t for t in self._cola if not isinstance(t, list)]
                     self._cola.append(disco_id)
-                else:  # un disco suelto pasa por delante de la búsqueda en tiendas nuevas
-                    i = next((k for k, t in enumerate(self._cola) if isinstance(t, list)), len(self._cola))
+                else:  # un disco suelto pasa por delante de lo que se hace en segundo plano
+                    i = next((k for k, t in enumerate(self._cola) if segundo_plano(t)), len(self._cola))
                     self._cola.insert(i, disco_id)
             self._arrancar()
 
@@ -71,6 +84,25 @@ class Actualizador:
                 tiendas = list(tiendas)
                 self._cola += [tiendas[i:i + TIENDAS_POR_TANDA] for i in range(0, len(tiendas), TIENDAS_POR_TANDA)]
             self._arrancar()
+
+    def pedir_refresco(self, forzar=False):
+        """Renueva los inventarios guardados de los vendedores de Discogs (uno por trabajo, para que un
+        disco nuevo no espere más que a que acabe el vendedor en curso). Sin forzar, solo los caducados.
+        Devuelve cuántos vendedores se han puesto en cola."""
+        con = db.conectar()
+        try:
+            apagadas = db.tiendas_apagadas(con)
+        finally:
+            con.close()
+        candidatas = [t for t in TIENDAS if hasattr(t, "refrescar_inventario") and t.NOMBRE not in apagadas
+                      and (forzar or t.inventario_vencido())]
+        with self._lock:
+            en_cola = {t.NOMBRE for j in self._cola if isinstance(j, Refresco) for t in j.tiendas}
+            nuevas = [t for t in candidatas if t.NOMBRE not in en_cola]
+            self._cola += [Refresco([t], i, len(nuevas)) for i, t in enumerate(nuevas, 1)]
+            if nuevas:
+                self._arrancar()
+        return len(nuevas)
 
     def _arrancar(self):
         """Pone en marcha el hilo si no está trabajando (con self._lock cogido)."""
@@ -84,7 +116,7 @@ class Actualizador:
         # Los trabajos de tiendas nuevas son listas (no se pueden buscar en un set)
         if isinstance(trabajo, tuple):
             return any(i in self._nuevos for i in trabajo)
-        return not isinstance(trabajo, list) and trabajo in self._nuevos
+        return not segundo_plano(trabajo) and trabajo in self._nuevos
 
     def estado(self):
         with self._lock:
@@ -102,6 +134,20 @@ class Actualizador:
         with self._lock:
             self._estado["resumen"] = texto
 
+    def _renovar_inventarios(self, refresco):
+        errores = []
+        for t in refresco.tiendas:
+            try:
+                n = t.refrescar_inventario()
+                registro.log.info("Inventario de %s: %s", t.NOMBRE,
+                                  f"{n} CD guardados" if n is not None else "no se guarda (vacío o muy grande)")
+            except Exception as e:
+                registro.log.exception("No se pudo renovar el inventario de %s", t.NOMBRE)
+                errores.append(f"Inventario de {t.NOMBRE}: {e}")
+        with self._lock:
+            self._estado["hechos"] = refresco.numero
+        return errores
+
     @staticmethod
     def _registrar_fin(errores):
         for e in errores:
@@ -117,15 +163,21 @@ class Actualizador:
                     self._estado.update(en_curso=False, actual=None, terminado=db.ahora())
                     return
                 trabajo = self._cola.pop(0)
-                solo = trabajo if isinstance(trabajo, list) else None
+                refresco = trabajo if isinstance(trabajo, Refresco) else None
+                solo = trabajo if isinstance(trabajo, list) else (refresco.tiendas if refresco else None)
                 self._estado["solo_tiendas"] = ", ".join(t.NOMBRE for t in solo) if solo else None
                 self._estado["rastreando"] = self._es_nuevo(trabajo)
-                if not solo:
+                self._estado["inventarios"] = refresco is not None
+                if refresco:
+                    self._estado.update(hechos=refresco.numero - 1, total=refresco.de, actual=None)
+                elif not solo:
                     self._nuevos.difference_update(trabajo if isinstance(trabajo, tuple) else (trabajo,))
             con = db.conectar()
             apartados = []
             try:
-                if solo:
+                if refresco:
+                    errores = self._renovar_inventarios(refresco)
+                elif solo:
                     registro.log.info("Buscando en tiendas nuevas: %s", ", ".join(t.NOMBRE for t in solo))
                     errores = actualizar(con, tiendas=solo, log=_registrar, progreso=self._progreso)
                 else:
@@ -549,7 +601,8 @@ JS_PROGRESO = """
         if (huella === null) huella = h;
         else if (h !== huella && puedeRecargar()) { location.reload(); return; }
       }
-      var t = e.solo_tiendas ? 'Buscando en tiendas nuevas (' + e.solo_tiendas + ')…'
+      var t = e.inventarios ? 'Renovando los inventarios de Discogs (' + e.solo_tiendas + ')…'
+            : e.solo_tiendas ? 'Buscando en tiendas nuevas (' + e.solo_tiendas + ')…'
             : e.rastreando ? 'Buscando…' : 'Actualizando…';
       if (e.total > 1) t += ' ' + e.hechos + ' de ' + e.total;
       if (e.actual) t += ' · ' + e.actual;
@@ -791,7 +844,7 @@ def pagina(con, mensaje="", prefs=None, aviso=""):
              f"<div class='acciones'>{BOTON_TEMA}<form method='post' action='/actualizar'>{boton}</form></div></header>")
     if est["en_curso"]:
         # El texto y la barra los va actualizando el script de abajo
-        h.append(f"<div class='progreso' id='progreso'><div class='fila'><span class='txt' id='progreso-txt'>{texto_progreso}</span>"
+        h.append(f"<div class='progreso' id='progreso'><div class='fila'><span class='txt' id='progreso-txt'>{'Renovando los inventarios de Discogs…' if est['inventarios'] else texto_progreso}</span>"
                  f"<span class='tiempo' id='progreso-tiempo' title='Tiempo buscando'>⏱ {tiempo_txt(est['transcurrido'] or 0)}</span></div>"
                  "<div class='barra'><div id='progreso-barra'></div></div></div>"
                  f"<script>{JS_PROGRESO}</script>")
@@ -1186,9 +1239,18 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
-def actualizacion_diaria(hora):
+def hora_antes(hora, minutos):
+    """'00:00', 30 -> '23:30'."""
+    h, m = (int(x) for x in hora.split(":"))
+    total = (h * 60 + m - minutos) % (24 * 60)
+    return f"{total // 60:02d}:{total % 60:02d}"
+
+
+def actualizacion_diaria(hora, accion=None):
     """Lanza cada día, a la hora indicada ('09:00'), una actualización de todos los
-    discos, como si se pulsara «Actualizar». Para equipos encendidos siempre (un NAS)."""
+    discos, como si se pulsara «Actualizar» (o, con accion, lo que se pida).
+    Para equipos encendidos siempre (un NAS)."""
+    accion = accion or actualizador.pedir
     from datetime import datetime
     h, m = (int(x) for x in hora.split(":"))
     hecha = None   # fecha de la última actualización lanzada
@@ -1200,7 +1262,7 @@ def actualizacion_diaria(hora):
                 con = db.conectar()
                 try:
                     if db.hay_discos(con):
-                        actualizador.pedir()
+                        accion()
                 finally:
                     con.close()
             hecha = ahora.date()
@@ -1252,6 +1314,19 @@ def servir():
             raise SystemExit(f"CDTRACKER_ACTUALIZAR_A debe ser una hora como 09:00 (es «{hora}»)")
         print(f"Actualización automática cada día a las {hora}")
         threading.Thread(target=actualizacion_diaria, args=(hora,), daemon=True).start()
+    # Los inventarios de los vendedores pequeños de Discogs se renuevan antes de la actualización diaria
+    # (así esta no gasta peticiones en ellos y las búsquedas del día usan una copia reciente)
+    try:
+        antes = int(os.environ.get("CDTRACKER_INVENTARIOS_ANTES", "30"))
+    except ValueError:
+        raise SystemExit("CDTRACKER_INVENTARIOS_ANTES debe ser un número de minutos (por defecto, 30)")
+    hora_inventarios = hora_antes(hora, antes) if hora else "23:30"
+    print(f"Inventarios de Discogs: se renuevan cada día a las {hora_inventarios}")
+    threading.Thread(target=actualizacion_diaria, args=(hora_inventarios, lambda: actualizador.pedir_refresco(forzar=True)),
+                     daemon=True).start()
+    pendientes = actualizador.pedir_refresco()   # los que no tienen copia (o es antigua), ya
+    if pendientes:
+        print(f"Inventarios de Discogs: descargando {pendientes} vendedores")
     servidor = Servidor((HOST, PUERTO), Handler)
     try:
         servidor.serve_forever()

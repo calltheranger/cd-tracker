@@ -67,6 +67,10 @@ CREATE TABLE IF NOT EXISTS discos (
 -- Último id de disco concedido: sin esto, al borrar el último disco su id se reutiliza y
 -- una búsqueda o portada que aún estaba en marcha se le pegaba al disco nuevo.
 CREATE TABLE IF NOT EXISTS ids_usados (clave TEXT PRIMARY KEY, ultimo INTEGER NOT NULL);
+-- Inventario de CD de los vendedores de Discogs pequeños: se busca aquí, sin pedir nada a Discogs.
+-- datos es NULL cuando el vendedor no se guarda (vacío o demasiado grande): se apunta cuándo se miró.
+CREATE TABLE IF NOT EXISTS inventarios (vendedor TEXT PRIMARY KEY, descargado REAL NOT NULL,
+                                        n_items INTEGER NOT NULL, datos TEXT);
 CREATE TABLE IF NOT EXISTS ofertas (
     id          INTEGER PRIMARY KEY,
     disco_id    INTEGER NOT NULL REFERENCES discos(id) ON DELETE CASCADE,

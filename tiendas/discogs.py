@@ -38,6 +38,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+import inventarios
 from . import USER_AGENT, coincide
 
 API = "https://api.discogs.com"
@@ -46,6 +47,9 @@ ARCHIVO_TOKEN = Path(os.environ.get("CDTRACKER_DATOS") or Path(__file__).resolve
 PAUSA = 1.1                 # 60 peticiones/minuto como máximo
 CACHE_SEGUNDOS = 20 * 60    # el inventario descargado vale para toda una actualización
 CACHE_TAMANO_SEGUNDOS = 12 * 3600   # cuántos CD tiene un vendedor: cambia poco, no hace falta preguntarlo en cada búsqueda
+INVENTARIO_PAGINAS = 50              # hasta 5.000 CD: el inventario se guarda en la base de datos
+INVENTARIO_VALIDEZ = 24 * 3600       # y se renueva cada noche, antes de la actualización diaria
+INVENTARIO_GRACIA = 2 * 3600         # margen: mientras se renueva, el anterior sigue valiendo
 MAX_PAGINAS = 100          # Discogs no sirve más páginas del inventario de otro vendedor
 SOLAPE = 5                 # páginas de más al leer en orden inverso (ver _inventario)
 # El límite es por token, no por vendedor: todas las tiendas de Discogs
@@ -53,6 +57,15 @@ SOLAPE = 5                 # páginas de más al leer en orden inverso (ver _inv
 _ritmo = threading.Lock()
 _ultima_peticion = 0.0
 _ES_CD = re.compile(r"(^|[\s,])(\d+\s*x\s*)?CD($|[\s,])", re.I)   # CD, 2xCD... pero no CDr
+
+
+def _recortar(a):
+    """Lo que hace falta de un artículo del inventario para buscar y enseñar la oferta (_ofertas)."""
+    rel = a.get("release") or {}
+    precio = a.get("price") or {}
+    return {"id": a["id"], "uri": a.get("uri"), "status": a.get("status", "For Sale"), "condition": a.get("condition"),
+            "price": {"value": precio.get("value", 0), "currency": precio.get("currency")},
+            "release": {k: rel.get(k) for k in ("format", "artist", "title", "label", "thumbnail")}}
 
 
 def _token():
@@ -108,10 +121,10 @@ class TiendaDiscogs:
     def _cache_valida(self):
         return self._cache is not None and time.monotonic() - self._cache_t < CACHE_SEGUNDOS
 
-    def _tamano(self):
+    def _tamano(self, forzar=False):
         """Artículos con CD del vendedor. Se recuerda unas horas: así cada búsqueda
         cuesta una petición por vendedor en vez de dos."""
-        if self._n_items is None or time.monotonic() - self._n_items_t > CACHE_TAMANO_SEGUNDOS:
+        if forzar or self._n_items is None or time.monotonic() - self._n_items_t > CACHE_TAMANO_SEGUNDOS:
             datos = self._get(self._ruta(), {"status": "For Sale", "q": "CD", "per_page": 1})
             self._n_items = (datos.get("pagination") or {}).get("items", 0)
             self._n_items_t = time.monotonic()
@@ -163,41 +176,78 @@ class TiendaDiscogs:
             time.sleep(60)  # cerca del límite: dejar que se recupere
         return datos
 
+    def _descargar(self):
+        """Todos los artículos en venta del vendedor. Devuelve (artículos, páginas que tiene)."""
+        # Discogs solo deja leer 100 páginas (10.000 artículos) del inventario de
+        # otro vendedor: la 101 da 403. Si hay más, se leen las 100 primeras por
+        # artista de la A a la Z y lo que falta de la Z a la A. Se ordena por
+        # artista y no por fecha de alta porque las tiendas suben lotes enteros
+        # a la vez: con tantos empates justo en el corte se perdían ~1.250 de
+        # 14.728 en HDS. Por artista solo empata el del corte, y para cubrirlo
+        # se leen unas páginas de más.
+        ruta = self._ruta()
+        articulos = {}
+
+        def leer(orden, hasta):
+            pagina, pags = 1, 1
+            while pagina <= min(hasta, MAX_PAGINAS):
+                datos = self._get(ruta, {"status": "For Sale", "q": "CD", "per_page": 100, "page": pagina,
+                                         "sort": "artist", "sort_order": orden})
+                for a in datos.get("listings", []):
+                    articulos[a["id"]] = a
+                pags = (datos.get("pagination") or {}).get("pages", 1)
+                if pagina >= pags:
+                    break
+                pagina += 1
+            return pags
+
+        pags = leer("asc", MAX_PAGINAS)
+        if pags > MAX_PAGINAS:
+            leer("desc", pags - MAX_PAGINAS + SOLAPE)
+        return list(articulos.values()), pags
+
     def _inventario(self):
         """Todos los artículos en venta del vendedor (con caché de unos minutos)."""
         with self._lock:
             if self._cache_valida():
                 return self._cache
-            # Discogs solo deja leer 100 páginas (10.000 artículos) del inventario de
-            # otro vendedor: la 101 da 403. Si hay más, se leen las 100 primeras por
-            # artista de la A a la Z y lo que falta de la Z a la A. Se ordena por
-            # artista y no por fecha de alta porque las tiendas suben lotes enteros
-            # a la vez: con tantos empates justo en el corte se perdían ~1.250 de
-            # 14.728 en HDS. Por artista solo empata el del corte, y para cubrirlo
-            # se leen unas páginas de más.
-            ruta = self._ruta()
-            articulos = {}
-
-            def leer(orden, hasta):
-                pagina, pags = 1, 1
-                while pagina <= min(hasta, MAX_PAGINAS):
-                    datos = self._get(ruta, {"status": "For Sale", "q": "CD", "per_page": 100, "page": pagina,
-                                             "sort": "artist", "sort_order": orden})
-                    for a in datos.get("listings", []):
-                        articulos[a["id"]] = a
-                    pags = (datos.get("pagination") or {}).get("pages", 1)
-                    if pagina >= pags:
-                        break
-                    pagina += 1
-                return pags
-
-            pags = leer("asc", MAX_PAGINAS)
-            if pags > MAX_PAGINAS:
-                leer("desc", pags - MAX_PAGINAS + SOLAPE)
-            self._cache, self._cache_t = list(articulos.values()), time.monotonic()
+            self._cache, pags = self._descargar()
+            self._cache_t = time.monotonic()
+            if self._cache and pags <= INVENTARIO_PAGINAS:   # ya descargado: se guarda para las próximas búsquedas
+                self._guardar_inventario(self._cache)
             return self._cache
 
+    def _guardar_inventario(self, articulos):
+        cds = [_recortar(a) for a in articulos if _ES_CD.search((a.get("release") or {}).get("format") or "")]
+        inventarios.guardar(self.vendedor, len(articulos), cds)
+        return len(cds)
+
+    def refrescar_inventario(self):
+        """Descarga y guarda el inventario si el vendedor es pequeño (hasta INVENTARIO_PAGINAS páginas).
+        Los vacíos y los grandes no se guardan (se busca en ellos disco a disco, siempre en directo:
+        un vendedor sin CD puede volver a tenerlos). Devuelve los CD guardados o None si no se guarda."""
+        n = self._tamano(forzar=True)
+        if n == 0 or -(-n // 100) > INVENTARIO_PAGINAS:
+            inventarios.guardar(self.vendedor, n, None)
+            return None
+        articulos, _ = self._descargar()
+        return self._guardar_inventario(articulos)
+
+    def inventario_vencido(self):
+        f = inventarios.fecha(self.vendedor)
+        return f is None or time.time() - f >= INVENTARIO_VALIDEZ
+
+    def _inventario_guardado(self):
+        """El inventario guardado, si es de hace menos de un día (y un margen); si no, None."""
+        fila = inventarios.leer(self.vendedor)
+        if fila and fila[2] is not None and time.time() - fila[0] < INVENTARIO_VALIDEZ + INVENTARIO_GRACIA:
+            return fila[2]
+        return None
+
     def buscar(self, artista, titulo):
+        guardado = self._inventario_guardado()
+        if guardado is not None:
+            return self._ofertas(guardado, artista, titulo)   # sin gastar peticiones
         if self._decidir():
             # Búsqueda de texto en el inventario del vendedor (la misma que su web)
             datos = self._get(self._ruta(), {"status": "For Sale", "q": _texto_busqueda(artista, titulo), "per_page": 100})
