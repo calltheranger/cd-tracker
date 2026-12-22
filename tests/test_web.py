@@ -236,6 +236,11 @@ class PruebasWeb(unittest.TestCase):
             return re.search(rf"value='{clave}'.*?<span class='cuenta[^']*'[^>]*>(\d+/\d+)</span>", html, re.S).group(1)
         self.assertEqual([cuenta("Disco 100"), cuenta("Tremolo"), cuenta("Rotor Discos")], ["2/3", "1/3", "0/3"])
 
+    def test_el_pie_ya_no_lleva_el_resumen_de_tiempos(self):
+        db.anadir_disco(self.con, "Low", "Secret Name")
+        pie = re.search(r"<p class='pie'>(.*?)</p>", web.pagina(self.con)).group(1)
+        self.assertEqual(pie, "Última actualización: nunca. <a href='/registro'>Registro</a>")
+
     def test_enlace_a_busquedas_sin_resultado(self):
         db.anadir_disco(self.con, "Low", "Things We Lost in the Fire")
         self.assertNotIn("href='#sin-resultados'", web.pagina(self.con))

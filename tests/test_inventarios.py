@@ -144,6 +144,19 @@ class PruebasRefrescoDeInventarios(Base):
         self.assertFalse(self.act.estado()["en_curso"])
 
 
+    def test_al_acabar_la_renovacion_se_apunta_cuanto_ha_tardado(self):
+        lote = web.LoteRefresco(2)
+        guardada, vacia = Falsa("Guardada"), Falsa("Vacía")
+        vacia.refrescar_inventario = lambda: None
+        self.act._cola = [web.Refresco([guardada], 1, 2, lote), web.Refresco([vacia], 2, 2, lote)]
+        with self.assertLogs("cdtracker", level="INFO") as registrado:
+            self.act._trabajar()
+        final = [l for l in registrado.output if "Inventarios de Discogs renovados" in l]
+        self.assertEqual(len(final), 1)
+        self.assertIn("1 guardados, 1 sin guardar", final[0])
+        self.assertRegex(final[0], r"renovados en \d")
+
+
 class PruebasHora(unittest.TestCase):
     def test_hora_antes(self):
         self.assertEqual([web.hora_antes(h, 30) for h in ("00:00", "09:00", "00:10", "23:45")],

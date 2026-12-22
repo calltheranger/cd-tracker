@@ -47,6 +47,24 @@ class PruebasRegistro(unittest.TestCase):
         self.assertIn("&lt;script&gt;alert(1)", html)
         self.assertEqual(html.count("<script>"), 1)   # solo el del tema
 
+    def test_avisos_y_errores_salen_en_rojo_con_su_detalle(self):
+        lineas = ["2026-12-22 10:00:00 INFO    todo bien",
+                  "2026-12-22 10:00:01 WARNING Portada <b>: falló",
+                  "2026-12-22 10:00:02 ERROR   Error atendiendo",
+                  "Traceback (most recent call last):",
+                  "2026-12-22 10:00:03 INFO    otra vez bien"]
+        html = web.registro_html(lineas).split("\n")
+        self.assertEqual([l.startswith("<span class='mal'>") for l in html], [False, True, True, True, False])
+        self.assertIn("&lt;b&gt;", html[1])   # y escapado
+
+    def test_la_consola_pinta_de_rojo_los_avisos_y_errores_y_no_el_resto(self):
+        formato = registro.FormatoColor("%(levelname)s %(message)s")
+        def linea(nivel):
+            return formato.format(logging.LogRecord("x", nivel, "f", 1, "m", None, None))
+        self.assertEqual(linea(logging.INFO), "INFO m")
+        self.assertEqual(linea(logging.WARNING), "\033[31mWARNING m\033[0m")
+        self.assertTrue(linea(logging.ERROR).startswith("\033[31m"))
+
     def test_el_registro_guarda_avisos_y_errores_pero_no_las_tiendas_sin_nada(self):
         with self.assertLogs("cdtracker", level="DEBUG") as capturado:
             web._registrar("  ERROR Tapiman: no responde")

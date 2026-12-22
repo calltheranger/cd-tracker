@@ -30,19 +30,23 @@ MAX_HILOS = 32   # búsquedas a la vez: con una por tienda y disco (cientos), se
 PORTADA_PRIMERO_HASTA = 5   # con tantos discos o menos, la portada se busca antes que los precios
 
 
-def _buscar_en(tienda, d, tiempos=None):
+def _buscar_en(tienda, d, tiempos=None, copias=None):
     # Si falla (la tienda tarda demasiado, devuelve una página de error...), se
     # reintenta una vez al cabo de unos segundos: suelen ser fallos puntuales.
     # Si vuelve a fallar, el error llega a la web.
     # tiempos: si se da, apunta cuándo empezó y acabó la tienda (ver resumen_tiempos).
+    # copias: si se da, apunta las tiendas que han buscado en una copia guardada (Discogs).
     with _candados[id(tienda)]:
         inicio = time.monotonic()
         try:
             try:
-                return tienda.buscar(d["artista"], d["titulo"])
+                resultado = tienda.buscar(d["artista"], d["titulo"])
             except Exception:
                 time.sleep(REINTENTO_SEGUNDOS)
-                return tienda.buscar(d["artista"], d["titulo"])
+                resultado = tienda.buscar(d["artista"], d["titulo"])
+            if copias is not None and getattr(tienda, "desde_copia", False):
+                copias.add(tienda.NOMBRE)
+            return resultado
         finally:
             if tiempos is not None:
                 tiempos.setdefault(tienda.NOMBRE, []).append((inicio, time.monotonic()))
@@ -56,7 +60,7 @@ def duracion_txt(segundos):
     return f"{s} s" if s < 60 else f"{s // 60} min {s % 60:02d} s"
 
 
-def resumen_tiempos(tiendas, tiempos, total, n_webs=5):
+def resumen_tiempos(tiendas, tiempos, total, n_webs=5, copias=()):
     """Cuánto ha tardado la búsqueda y qué tiendas han sido las más lentas.
     Los vendedores de Discogs comparten un límite de 60 peticiones por minuto, así
     que se cuentan juntos; las webs propias van a la vez y se ordenan por lo que tardan."""
@@ -66,7 +70,9 @@ def resumen_tiempos(tiendas, tiempos, total, n_webs=5):
     partes = [f"Búsqueda de {duracion_txt(total)}."]
     if discogs:
         intervalos = [i for n in discogs for i in tiempos[n]]
-        partes.append(f"Discogs ({len(discogs)} vendedores): {duracion_txt(max(f for _, f in intervalos) - min(i for i, _ in intervalos))}"
+        en_copia = sum(n in copias for n in discogs)
+        partes.append(f"Discogs ({len(discogs)} vendedores - {en_copia} cached): "
+                      f"{duracion_txt(max(f for _, f in intervalos) - min(i for i, _ in intervalos))}"
                       " (el límite es de 60 peticiones por minuto).")
     if webs:
         partes.append("Webs más lentas: " + ", ".join(f"{n} {duracion_txt(s)}" for s, n in webs[:n_webs]) + ".")
@@ -81,7 +87,8 @@ def actualizar(con, solo_disco=None, log=print, progreso=None, tiendas=None, apa
     Los discos apartados por no tener resultados no se buscan (salvo pidiendo
     ese disco). Un disco que, buscado en todas las tiendas sin ningún fallo, no
     tiene ningún resultado se aparta; su nombre se añade a la lista apartados.
-    progreso(hechos, total, disco_en_curso) se llama al empezar cada disco y al acabar.
+    progreso(hechos, total, actual, tienda=None) se llama al empezar cada disco y al acabar; con un solo
+    disco, además, antes de cada tienda (hechos y total cuentan tiendas, y tienda dice cuál se espera).
     resumen(texto) se llama al acabar con lo que ha tardado la búsqueda y las tiendas más lentas."""
     apagadas = db.tiendas_apagadas(con)
     completa = tiendas is None   # en todas las tiendas: solo así se puede decir que no hay nada
@@ -94,14 +101,14 @@ def actualizar(con, solo_disco=None, log=print, progreso=None, tiendas=None, apa
                                   else " WHERE sin_resultados IS NULL") + " ORDER BY artista, titulo"
     discos = con.execute(q, ids).fetchall()
     errores = []
-    tiempos, inicio = {}, time.monotonic()
+    tiempos, copias, inicio = {}, set(), time.monotonic()
     for t in tiendas:  # las de Discogs eligen cómo buscar según cuántos discos son
         if hasattr(t, "preparar"):
             t.preparar(len(discos))
     # Todas las búsquedas (disco × tienda) se encolan de golpe: las tiendas trabajan
     # a la vez y, mientras aquí se guarda un disco, ya se está buscando el siguiente.
     with ThreadPoolExecutor(max_workers=min(MAX_HILOS, 2 * len(tiendas))) as pool:
-        pendientes = [[(t, pool.submit(_buscar_en, t, d, tiempos)) for t in tiendas] for d in discos]
+        pendientes = [[(t, pool.submit(_buscar_en, t, d, tiempos, copias)) for t in tiendas] for d in discos]
         try:
             if len(discos) <= PORTADA_PRIMERO_HASTA:
                 # Las tiendas ya están buscando: mientras tanto, la portada y el año (MusicBrainz),
@@ -114,7 +121,10 @@ def actualizar(con, solo_disco=None, log=print, progreso=None, tiendas=None, apa
                 if progreso:
                     progreso(n, len(discos), f"{d['artista']} – {d['titulo']}")
                 fallos = len(errores)
-                _guardar_disco(con, d, busquedas, errores, log)
+                avance = None
+                if progreso and len(discos) == 1:   # un solo disco: la barra avanza tienda a tienda
+                    avance = lambda i, tienda, d=d: progreso(i, len(tiendas), f"{d['artista']} – {d['titulo']}", tienda)
+                _guardar_disco(con, d, busquedas, errores, log, avance)
                 if completa and len(errores) == fallos and db.existe_disco(con, d["id"]) \
                         and not db.n_resultados(con, d["id"]):
                     db.apartar_sin_resultados(con, d["id"])
@@ -128,7 +138,7 @@ def actualizar(con, solo_disco=None, log=print, progreso=None, tiendas=None, apa
     if progreso:
         progreso(len(discos), len(discos), None)
     if resumen and tiempos:
-        resumen(resumen_tiempos(tiendas, tiempos, time.monotonic() - inicio))
+        resumen(resumen_tiempos(tiendas, tiempos, time.monotonic() - inicio, copias=copias))
     if not solo_disco and discos:
         # Una tienda cuenta como buscada si ha respondido al menos para un disco
         # (si ha fallado en todos, se volverá a intentar al arrancar la web).
@@ -212,9 +222,11 @@ def agrupar_errores(errores):
     return lineas
 
 
-def _guardar_disco(con, d, busquedas, errores, log):
+def _guardar_disco(con, d, busquedas, errores, log, avance=None):
     imagenes_tienda = []  # plan B para la portada
-    for tienda, futuro in busquedas:
+    for i, (tienda, futuro) in enumerate(busquedas):
+        if avance:
+            avance(i, tienda.NOMBRE)   # en qué tienda se espera ahora y cuántas van
         try:
             ofertas = futuro.result()
         except Exception as e:  # una tienda caída no debe parar el resto

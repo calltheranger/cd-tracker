@@ -105,6 +105,7 @@ class TiendaDiscogs:
         self._cache_t = 0.0
         self._lock = threading.Lock()
         self._n_discos = None    # discos a buscar en esta actualización (ver preparar)
+        self.desde_copia = False  # si la última búsqueda se hizo en la copia guardada
         self._n_items = None     # artículos con CD del vendedor (se recuerda unas horas)
         self._n_items_t = 0.0
         self._por_disco = None   # None = aún sin decidir
@@ -246,6 +247,7 @@ class TiendaDiscogs:
 
     def buscar(self, artista, titulo):
         guardado = self._inventario_guardado()
+        self.desde_copia = guardado is not None   # lo lee cdtracker para el resumen de la búsqueda
         if guardado is not None:
             return self._ofertas(guardado, artista, titulo)   # sin gastar peticiones
         if self._decidir():

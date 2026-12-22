@@ -18,7 +18,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import db
 import musicbrainz
 import registro
-from cdtracker import actualizar, agrupar_errores, tiendas_sin_buscar
+from cdtracker import actualizar, agrupar_errores, duracion_txt, tiendas_sin_buscar
 from tiendas import CIUDADES, TIENDAS, WEBS, normalizar
 from tiendas import discogs as _discogs
 
@@ -35,8 +35,16 @@ class Refresco:
     """Trabajo en segundo plano: renovar el inventario guardado de un vendedor de Discogs
     (numero de de: «3 de 54», para la barra de progreso)."""
 
-    def __init__(self, tiendas, numero, de):
-        self.tiendas, self.numero, self.de = tiendas, numero, de
+    def __init__(self, tiendas, numero, de, lote=None):
+        self.tiendas, self.numero, self.de, self.lote = tiendas, numero, de, lote
+
+
+class LoteRefresco:
+    """Cuenta lo que lleva una renovación entera de inventarios, para apuntar al acabar cuánto ha tardado."""
+
+    def __init__(self, n):
+        self.pendientes, self.inicio = n, None
+        self.guardados = self.sin_guardar = self.fallos = 0
 
 
 def segundo_plano(trabajo):
@@ -58,7 +66,7 @@ class Actualizador:
         self._nuevos = set()   # discos recién añadidos: se muestra «Buscando…»
         self._estado = {"en_curso": False, "hechos": 0, "total": 0, "actual": None,
                         "errores": [], "apartados": [], "terminado": None, "solo_tiendas": None,
-                        "rastreando": False, "inicio": None, "resumen": None, "inventarios": False}
+                        "rastreando": False, "inicio": None, "inventarios": False, "tienda_actual": None}
 
     def pedir(self, disco_id=None, nuevo=False):
         """disco_id: un id, una tupla de ids o None (todos).
@@ -99,7 +107,8 @@ class Actualizador:
         with self._lock:
             en_cola = {t.NOMBRE for j in self._cola if isinstance(j, Refresco) for t in j.tiendas}
             nuevas = [t for t in candidatas if t.NOMBRE not in en_cola]
-            self._cola += [Refresco([t], i, len(nuevas)) for i, t in enumerate(nuevas, 1)]
+            lote = LoteRefresco(len(nuevas))
+            self._cola += [Refresco([t], i, len(nuevas), lote) for i, t in enumerate(nuevas, 1)]
             if nuevas:
                 self._arrancar()
         return len(nuevas)
@@ -125,27 +134,38 @@ class Actualizador:
                     # segundos que lleva buscando (desde que se puso en marcha, aunque se hayan ido añadiendo más)
                     "transcurrido": time.time() - e["inicio"] if e["en_curso"] and e["inicio"] else None}
 
-    def _progreso(self, hechos, total, actual):
+    def _progreso(self, hechos, total, actual, tienda=None):
         with self._lock:
-            self._estado.update(hechos=hechos, total=total, actual=actual)
+            self._estado.update(hechos=hechos, total=total, actual=actual, tienda_actual=tienda)
 
-    def _resumen(self, texto):
+    @staticmethod
+    def _resumen(texto):
         registro.log.info(texto)
-        with self._lock:
-            self._estado["resumen"] = texto
 
     def _renovar_inventarios(self, refresco):
-        errores = []
+        errores, lote = [], refresco.lote
+        if lote and lote.inicio is None:
+            lote.inicio = time.monotonic()
         for t in refresco.tiendas:
             try:
                 n = t.refrescar_inventario()
                 registro.log.info("Inventario de %s: %s", t.NOMBRE,
                                   f"{n} CD guardados" if n is not None else "no se guarda (vacío o muy grande)")
+                if lote:
+                    lote.guardados += n is not None
+                    lote.sin_guardar += n is None
             except Exception as e:
                 registro.log.exception("No se pudo renovar el inventario de %s", t.NOMBRE)
                 errores.append(f"Inventario de {t.NOMBRE}: {e}")
+                if lote:
+                    lote.fallos += 1
         with self._lock:
             self._estado["hechos"] = refresco.numero
+        if lote:
+            lote.pendientes -= len(refresco.tiendas)
+            if lote.pendientes <= 0:
+                registro.log.info("Inventarios de Discogs renovados en %s: %d guardados, %d sin guardar (vacíos o muy grandes), %d con error",
+                                  duracion_txt(time.monotonic() - lote.inicio), lote.guardados, lote.sin_guardar, lote.fallos)
         return errores
 
     @staticmethod
@@ -401,6 +421,7 @@ tr.agotado td{color:var(--off)}a{color:var(--accent);text-decoration:none}a:hove
 .copias{color:var(--muted);font-size:12px;margin-left:4px}
 .vacio{padding:10px 16px 14px;color:var(--muted);font-size:14px}
 .pie{color:var(--muted);font-size:13px;margin-top:24px}
+pre.registro .mal{color:var(--bad)}
 pre.registro{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;font-size:12px;line-height:1.5;white-space:pre-wrap;word-break:break-word;overflow-x:auto}
 .abajo{display:flex;align-items:flex-start;gap:12px;margin-top:24px}.abajo .sin-res{flex:1;margin-top:0}
 .abajo .subir{margin-left:auto;color:var(--muted);font-size:14px;white-space:nowrap;text-decoration:none}.abajo .subir:hover{color:var(--ink)}
@@ -601,7 +622,8 @@ JS_PROGRESO = """
         if (huella === null) huella = h;
         else if (h !== huella && puedeRecargar()) { location.reload(); return; }
       }
-      var t = e.inventarios ? 'Renovando los inventarios de Discogs (' + e.solo_tiendas + ')…'
+      var t = e.tienda_actual ? (e.rastreando ? 'Buscando' : 'Actualizando') + ' discos (' + e.tienda_actual + ')…'
+            : e.inventarios ? 'Renovando los inventarios de Discogs (' + e.solo_tiendas + ')…'
             : e.solo_tiendas ? 'Buscando en tiendas nuevas (' + e.solo_tiendas + ')…'
             : e.rastreando ? 'Buscando…' : 'Actualizando…';
       if (e.total > 1) t += ' ' + e.hechos + ' de ' + e.total;
@@ -928,8 +950,7 @@ def pagina(con, mensaje="", prefs=None, aviso=""):
              + "<a class='subir' href='#' title='Volver arriba' "
                "onclick=\"window.scrollTo({top:0,behavior:'smooth'});return false\">↑ Subir</a></div>")
     ult = con.execute("SELECT max(ultima_busqueda) FROM discos").fetchone()[0]
-    resumen = f" {escape(est['resumen'])}" if est.get("resumen") else ""
-    h.append(f"<p class='pie'>Última actualización: {escape(ult.replace('T', ' ')) if ult else 'nunca'}.{resumen} <a href='/registro'>Registro</a></p>")
+    h.append(f"<p class='pie'>Última actualización: {escape(ult.replace('T', ' ')) if ult else 'nunca'}. <a href='/registro'>Registro</a></p>")
     if discos:
         h.append(f"<script>{JS_BUSCAR % len(discos)}</script>")
     h.append(f"<script>{JS_LIMPIAR}</script>")  # después del buscador: así ve el texto que este recupera
@@ -1024,12 +1045,28 @@ def pagina_artista(con, q="", mbid="", ver=frozenset(), elegir=False):
         return _pagina_simple("<p class='vacio'>MusicBrainz no responde, prueba en un momento.</p>")
 
 
+LINEA_DE_REGISTRO = re.compile(r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d (\w+)")
+
+
+def registro_html(lineas):
+    """Las líneas del registro, escapadas; los avisos y errores (y lo que cuelga de ellos, como el
+    detalle de un fallo) en rojo."""
+    salida, rojo = [], False
+    for linea in lineas:
+        m = LINEA_DE_REGISTRO.match(linea)
+        if m:
+            rojo = m.group(1) in ("WARNING", "ERROR", "CRITICAL")
+        texto = escape(linea)
+        salida.append(f"<span class='mal'>{texto}</span>" if rojo else texto)
+    return "\n".join(salida)
+
+
 def pagina_registro(n=300):
     lineas = registro.ultimas_lineas(RUTA_REGISTRO, n)
     cuerpo = ("<h2>Registro</h2>"
               f"<p class='vacio'>Últimas {len(lineas)} líneas de {escape(RUTA_REGISTRO.name)}, "
               "las más recientes abajo.</p>"
-              f"<pre class='registro'>{escape(chr(10).join(lineas)) or 'Todavía no hay nada registrado.'}</pre>")
+              f"<pre class='registro'>{registro_html(lineas) or 'Todavía no hay nada registrado.'}</pre>")
     return _pagina_simple(cuerpo)
 
 

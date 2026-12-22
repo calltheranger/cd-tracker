@@ -47,6 +47,29 @@ class PruebasPortadaPrimero(unittest.TestCase):
         self.assertEqual(errores, [])
         self.assertTrue(ap.call_args_list[0].kwargs.get("previa"))
 
+    def test_con_un_disco_la_barra_avanza_tienda_a_tienda(self):
+        db.anadir_disco(self.con, "Black Uhuru", "Sinsemilla")
+
+        class Tienda:
+            def __init__(self, nombre):
+                self.NOMBRE = nombre
+
+            def buscar(self, artista, titulo):
+                return []
+
+        tiendas = [Tienda("A"), Tienda("B"), Tienda("C")]
+        for t in tiendas:
+            cdtracker._candados.setdefault(id(t), threading.Lock())
+        avances = []
+        with mock.patch.object(cdtracker, "TIENDAS", tiendas), \
+                mock.patch.object(portadas, "actualizar_portada", return_value=None), \
+                mock.patch.object(portadas, "actualizar_anio", return_value=None):
+            cdtracker.actualizar(self.con, log=lambda *_: None, progreso=lambda *a: avances.append(a))
+        por_tienda = [a for a in avances if len(a) == 4]
+        self.assertEqual([(a[0], a[1], a[3]) for a in por_tienda], [(0, 3, "A"), (1, 3, "B"), (2, 3, "C")])
+        self.assertEqual(por_tienda[0][2], "Black Uhuru – Sinsemilla")
+        self.assertEqual(avances[-1], (1, 1, None))   # y al acabar se limpia
+
     def test_primer_intento_sin_portada_no_cuenta_como_intento(self):
         i = db.anadir_disco(self.con, "Black Uhuru", "Sinsemilla")
         disco = self.con.execute("SELECT * FROM discos WHERE id=?", (i,)).fetchone()

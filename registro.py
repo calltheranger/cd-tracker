@@ -11,6 +11,20 @@ COPIAS = 3
 FICHEROS_OBJETIVO = 4096   # límite de ficheros abiertos que se pide al sistema (suele ser 1024)
 
 
+class FormatoColor(logging.Formatter):
+    """Avisos y errores (con su detalle) en rojo en la consola. El archivo va sin colores."""
+
+    def format(self, record):
+        texto = super().format(record)
+        return f"\033[31m{texto}\033[0m" if record.levelno >= logging.WARNING else texto
+
+
+def _con_color():
+    """CDTRACKER_COLOR=1 fuerza el color y =0 lo quita; si no, solo en una terminal."""
+    forzar = os.environ.get("CDTRACKER_COLOR")
+    return forzar == "1" if forzar in ("0", "1") else sys.stdout.isatty()
+
+
 def iniciar(ruta):
     """Empieza a registrar en el archivo y en la consola. Se puede llamar más de una vez."""
     if log.handlers:
@@ -19,7 +33,7 @@ def iniciar(ruta):
     log.propagate = False
     formato = logging.Formatter("%(asctime)s %(levelname)-7s %(message)s", "%Y-%m-%d %H:%M:%S")
     consola = logging.StreamHandler(sys.stdout)
-    consola.setFormatter(formato)
+    consola.setFormatter(FormatoColor(formato._fmt, formato.datefmt) if _con_color() else formato)
     log.addHandler(consola)
     try:
         archivo = logging.handlers.RotatingFileHandler(ruta, maxBytes=MAX_BYTES, backupCount=COPIAS, encoding="utf-8")
