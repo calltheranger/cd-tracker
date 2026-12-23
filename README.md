@@ -2,7 +2,7 @@
 
 CD Tracker te ayuda a encontrar CDs en **tiendas de discos independientes españolas**. Apuntas los discos que buscas y CD Tracker los busca por ti en unas 90 tiendas: tiendas con web propia (Revólver, Discmedi, Bloody Mary, Tremolo…) y tiendas que venden en Discogs (El Ártico, La Bomba, limboman…).
 
-Para cada disco te muestra en qué tiendas está, qué edición es, cuánto cuesta y si les queda alguno. Cada vez que le das a **Actualizar**, vuelve a mirar todas las tiendas y pone al día los precios y el stock.
+Para cada disco te muestra en qué tiendas está, qué edición es, cuánto cuesta y si les queda alguno. Cada vez que le das a **Actualizar**, vuelve a mirar todas las tiendas y pone al día los precios y el stock. Mientras busca, el botón pasa a decir **Parar**: si le das, corta la búsqueda y descarta lo que quede en cola; lo que ya se haya encontrado se queda guardado.
 
 ![CD Tracker: un disco con las tiendas que lo tienen, su edición, formato y precio, del más barato al más caro](docs/captura.png)
 

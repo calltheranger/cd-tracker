@@ -69,6 +69,7 @@ class Actualizador:
         self._lock = threading.Lock()
         self._cola = []
         self._hilo = None
+        self._parar = threading.Event()   # lo pide el botón «Parar» de la web
         self._nuevos = set()   # discos recién añadidos: se muestra «Buscando…»
         self._estado = {"en_curso": False, "hechos": 0, "total": 0, "actual": None,
                         "errores": [], "apartados": [], "terminado": None, "solo_tiendas": None,
@@ -99,6 +100,16 @@ class Actualizador:
                 self._cola += [tiendas[i:i + TIENDAS_POR_TANDA] for i in range(0, len(tiendas), TIENDAS_POR_TANDA)]
             self._arrancar()
 
+    def parar(self):
+        """Deja de buscar: lo que está en marcha se corta en la siguiente tienda o
+        disco y lo que quede en cola se descarta. Devuelve True si había algo en marcha."""
+        with self._lock:
+            if not self._estado["en_curso"]:
+                return False
+            self._parar.set()
+            self._cola = []
+            return True
+
     def pedir_refresco(self, forzar=False):
         """Renueva los inventarios guardados de los vendedores de Discogs. Sin forzar, solo los caducados.
         Primero se comprueba el tamaño de los que no se sabe si se guardan (en tandas pequeñas) y
@@ -125,7 +136,9 @@ class Actualizador:
         return len(nuevas)
 
     def _arrancar(self):
-        """Pone en marcha el hilo si no está trabajando (con self._lock cogido)."""
+        """Pone en marcha el hilo si no está trabajando (con self._lock cogido).
+        Lo pedido ahora anula cualquier «Parar» que se hubiera pedido."""
+        self._parar.clear()
         if not (self._hilo and self._hilo.is_alive()):
             self._estado.update(en_curso=True, hechos=0, total=0, actual=None, errores=[], apartados=[],
                                 inicio=time.time(), rastreando=self._es_nuevo(self._cola[0]) if self._cola else False)
@@ -144,6 +157,7 @@ class Actualizador:
             # Los inventarios van de uno en uno y no cuentan como «en cola»: ya tienen su «3 de 54»
             return {**e, "errores": agrupar_errores(e["errores"]),
                     "pendientes": sum(not isinstance(j, Refresco) for j in self._cola),
+                    "parando": self._parar.is_set(),
                     # segundos que lleva buscando (desde que se puso en marcha, aunque se hayan ido añadiendo más)
                     "transcurrido": time.time() - e["inicio"] if e["en_curso"] and e["inicio"] else None}
 
@@ -160,6 +174,8 @@ class Actualizador:
         if lote.inicio is None:
             lote.inicio = time.monotonic()
         for t in refresco.tiendas:
+            if self._parar.is_set():   # parado por la web: se deja el resto de la tanda sin hacer
+                break
             try:
                 if refresco.fase == "comprobar":
                     if t.clasificar_inventario():   # pequeño: su inventario se guardará (se cuenta en el «N de M»)
@@ -207,6 +223,8 @@ class Actualizador:
                     self._estado.update(en_curso=False, actual=None, terminado=db.ahora())
                     return
                 trabajo = self._cola.pop(0)
+                if self._parar.is_set():   # parado mientras esto estaba en cola: se descarta
+                    continue
                 refresco = trabajo if isinstance(trabajo, Refresco) else None
                 solo = trabajo if isinstance(trabajo, list) else (refresco.tiendas if refresco else None)
                 self._estado["solo_tiendas"] = ", ".join(t.NOMBRE for t in solo) if solo else None
@@ -226,11 +244,12 @@ class Actualizador:
                     errores = self._renovar_inventarios(refresco)
                 elif solo:
                     registro.log.info("Buscando en tiendas nuevas: %s", ", ".join(t.NOMBRE for t in solo))
-                    errores = actualizar(con, tiendas=solo, log=_registrar, progreso=self._progreso)
+                    errores = actualizar(con, tiendas=solo, log=_registrar, progreso=self._progreso,
+                                         parar=self._parar.is_set)
                 else:
                     registro.log.info("Búsqueda de %s", "todos los discos" if trabajo is None else f"disco(s) {trabajo}")
                     errores = actualizar(con, solo_disco=trabajo, log=_registrar, progreso=self._progreso,
-                                         apartados=apartados, resumen=self._resumen)
+                                         apartados=apartados, resumen=self._resumen, parar=self._parar.is_set)
             except Exception as e:  # que un fallo inesperado no deje la cola colgada
                 registro.log.exception("Error inesperado en la búsqueda")
                 errores = [f"Error inesperado: {e}"]
@@ -408,6 +427,7 @@ h1{font-size:22px;margin:0;letter-spacing:-.01em;display:flex;align-items:center
 form{margin:0}button,input{font:inherit}
 button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
 button:hover{border-color:var(--accent)}button.primario{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+button.parar{background:var(--bad);border-color:var(--bad);color:var(--bg)}button.parar:disabled{cursor:default;opacity:.7}
 button.link{border:none;background:none;color:var(--muted);padding:2px 6px;font-size:13px}button.link:hover{color:var(--ink)}
 .anadir{display:flex;gap:8px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:22px}
 .anadir input{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:6px 10px;flex:1 1 160px;min-width:0}
@@ -674,6 +694,8 @@ JS_PROGRESO = """
       }
       if (e.pendientes) t += ' (y ' + e.pendientes + ' más en cola)';
       txt.textContent = t;
+      var b = document.querySelector('.acciones .parar');   // botón Parar (solo en la página principal)
+      if (b) { b.disabled = e.parando; b.textContent = e.parando ? 'Parando…' : 'Parar'; }
       if (e.transcurrido !== null) { t0 = Date.now() - e.transcurrido * 1000; reloj.textContent = '⏱ ' + formato(e.transcurrido); }
       barra.style.width = (e.total ? Math.round(100 * e.hechos / e.total) : 0) + '%';
       setTimeout(mirar, 1500);
@@ -901,13 +923,15 @@ def pagina(con, mensaje="", prefs=None, aviso=""):
          f"<meta name='viewport' content='width=device-width,initial-scale=1'>"
          f"<title>CD Tracker</title>{LINKS_ICONOS}{ESTILO}</head><body><main>"]
     texto_progreso = "Buscando…" if est["rastreando"] else "Actualizando…"
-    boton = (f"<button class='primario' disabled>{texto_progreso}</button>" if est["en_curso"]
-             else "<button class='primario'>Actualizar</button>")
+    boton = ("<form method='post' action='/parar'>"
+             "<button class='primario parar' title='Dejar de buscar; lo que quede en cola se descarta'>Parar</button></form>"
+             if est["en_curso"]
+             else "<form method='post' action='/actualizar'><button class='primario'>Actualizar</button></form>")
     mostrados = f"{len(discos)} en seguimiento"
     h.append(f"<header><h1>{LOGO}<a href='{URL_PROYECTO}' target='_blank' rel='noopener' "
              "title='CD Tracker en GitHub' style='color:inherit;text-decoration:none'>CD Tracker</a>"
              "</h1>"
-             f"<div class='acciones'>{BOTON_TEMA}<form method='post' action='/actualizar'>{boton}</form></div></header>")
+             f"<div class='acciones'>{BOTON_TEMA}{boton}</div></header>")
     if est["en_curso"]:
         # El texto y la barra los va actualizando el script de abajo
         h.append(f"<div class='progreso' id='progreso'><div class='fila'><span class='txt' id='progreso-txt'>{'Comprobando los vendedores de Discogs…' if est['inventarios'] == 'comprobar' else 'Renovando los inventarios de Discogs…' if est['inventarios'] else texto_progreso}</span>"
@@ -1312,6 +1336,8 @@ class Handler(BaseHTTPRequestHandler):
                         actualizador.pedir(ids, nuevo=True)
             elif self.path == "/actualizar":
                 actualizador.pedir(int(f["id"]) if f.get("id") else None)
+            elif self.path == "/parar":
+                actualizador.parar()
             self._volver()
         finally:
             con.close()

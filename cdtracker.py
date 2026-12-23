@@ -79,7 +79,7 @@ def resumen_tiempos(tiendas, tiempos, total, n_webs=5, copias=()):
     return " ".join(partes)
 
 
-def actualizar(con, solo_disco=None, log=print, progreso=None, tiendas=None, apartados=None, resumen=None):
+def actualizar(con, solo_disco=None, log=print, progreso=None, tiendas=None, apartados=None, resumen=None, parar=None):
     """Busca precios (y portada si falta) de todos los discos o de uno, en todas
     las tiendas o solo en las indicadas (p. ej. las recién añadidas). Las tiendas
     apagadas en la web se saltan siempre.
@@ -89,7 +89,9 @@ def actualizar(con, solo_disco=None, log=print, progreso=None, tiendas=None, apa
     tiene ningún resultado se aparta; su nombre se añade a la lista apartados.
     progreso(hechos, total, actual, tienda=None) se llama al empezar cada disco y al acabar; con un solo
     disco, además, antes de cada tienda (hechos y total cuentan tiendas, y tienda dice cuál se espera).
-    resumen(texto) se llama al acabar con lo que ha tardado la búsqueda y las tiendas más lentas."""
+    resumen(texto) se llama al acabar con lo que ha tardado la búsqueda y las tiendas más lentas.
+    parar: función sin argumentos; mientras devuelva True se deja de buscar (se cancela
+    lo que quede pendiente) y no se apartan discos ni se marcan tiendas como buscadas."""
     apagadas = db.tiendas_apagadas(con)
     completa = tiendas is None   # en todas las tiendas: solo así se puede decir que no hay nada
     tiendas = [t for t in (tiendas or TIENDAS) if t.NOMBRE not in apagadas]
@@ -101,6 +103,7 @@ def actualizar(con, solo_disco=None, log=print, progreso=None, tiendas=None, apa
                                   else " WHERE sin_resultados IS NULL") + " ORDER BY artista, titulo"
     discos = con.execute(q, ids).fetchall()
     errores = []
+    parada = False
     tiempos, copias, inicio = {}, set(), time.monotonic()
     for t in tiendas:  # las de Discogs eligen cómo buscar según cuántos discos son
         if hasattr(t, "preparar"):
@@ -118,14 +121,17 @@ def actualizar(con, solo_disco=None, log=print, progreso=None, tiendas=None, apa
                         if aviso:
                             log(f"  AVISO {aviso}")
             for n, (d, busquedas) in enumerate(zip(discos, pendientes)):
+                if parar and parar():   # parado: lo que queda de este y de los demás se cancela abajo
+                    parada = True
+                    break
                 if progreso:
                     progreso(n, len(discos), f"{d['artista']} – {d['titulo']}")
                 fallos = len(errores)
                 avance = None
                 if progreso and len(discos) == 1:   # un solo disco: la barra avanza tienda a tienda
                     avance = lambda i, tienda, d=d: progreso(i, len(tiendas), f"{d['artista']} – {d['titulo']}", tienda)
-                _guardar_disco(con, d, busquedas, errores, log, avance)
-                if completa and len(errores) == fallos and db.existe_disco(con, d["id"]) \
+                parada_disco = _guardar_disco(con, d, busquedas, errores, log, avance, parar)
+                if completa and not parada_disco and len(errores) == fallos and db.existe_disco(con, d["id"]) \
                         and not db.n_resultados(con, d["id"]):
                     db.apartar_sin_resultados(con, d["id"])
                     log(f"  Sin resultados: {d['artista']} – {d['titulo']} (apartado)")
@@ -139,9 +145,10 @@ def actualizar(con, solo_disco=None, log=print, progreso=None, tiendas=None, apa
         progreso(len(discos), len(discos), None)
     if resumen and tiempos:
         resumen(resumen_tiempos(tiendas, tiempos, time.monotonic() - inicio, copias=copias))
-    if not solo_disco and discos:
+    if not solo_disco and discos and not parada:
         # Una tienda cuenta como buscada si ha respondido al menos para un disco
         # (si ha fallado en todos, se volverá a intentar al arrancar la web).
+        # Si se paró a mitad, no: al arrancar la web se terminarán de buscar las que falten.
         fallos = {t.NOMBRE: sum(e.startswith(f"{t.NOMBRE} / ") for e in errores) for t in tiendas}
         db.marcar_tiendas_buscadas(con, [n for n, f in fallos.items() if f < len(discos)])
     return errores
@@ -222,9 +229,14 @@ def agrupar_errores(errores):
     return lineas
 
 
-def _guardar_disco(con, d, busquedas, errores, log, avance=None):
+def _guardar_disco(con, d, busquedas, errores, log, avance=None, parar=None):
+    """Guarda los resultados de un disco. Devuelve True si se paró a mitad
+    (los resultados guardados hasta entonces se quedan, pero no se cuentan
+    como búsqueda completa ni se aparta el disco)."""
     imagenes_tienda = []  # plan B para la portada
     for i, (tienda, futuro) in enumerate(busquedas):
+        if parar and parar():   # lo que quede de este disco lo cancela el finally de actualizar
+            return True
         if avance:
             avance(i, tienda.NOMBRE)   # en qué tienda se espera ahora y cuántas van
         try:
