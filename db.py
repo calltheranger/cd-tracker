@@ -56,7 +56,9 @@ TIENDAS_RENOMBRADAS = {
 # Tiendas que ya no están en el programa: al conectar se borra lo que quede guardado
 # de ellas (ofertas, con su historial de precios, y las marcas de buscada y apagada),
 # para que no sigan saliendo en la web con precios viejos que ya no se actualizan.
-TIENDAS_ELIMINADAS = {"Liquidator", "Liquidator Music"}
+# «Liquidator» ya no va en la lista: la tienda volvió como vendedor de Discogs con el
+# mismo nombre, y borrarla al conectar tiraría también sus ofertas nuevas.
+TIENDAS_ELIMINADAS = {"Liquidator Music"}
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS discos (
