@@ -403,7 +403,7 @@ CSS = """
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);
 font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:980px;margin:0 auto;padding:28px 20px 60px}
-header{display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:20px}
 h1{font-size:22px;margin:0;letter-spacing:-.01em;display:flex;align-items:center;gap:8px;flex-wrap:wrap}h1 .logo{width:28px;height:28px;flex:none}h1 small{font-weight:400;color:var(--muted);font-size:14px}
 form{margin:0}button,input{font:inherit}
 button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
@@ -649,13 +649,29 @@ JS_PROGRESO = """
         if (huella === null) huella = h;
         else if (h !== huella && puedeRecargar()) { location.reload(); return; }
       }
-      var t = e.tienda_actual ? (e.rastreando ? 'Buscando' : 'Actualizando') + ' discos (' + e.tienda_actual + ')…'
-            : e.inventarios === 'comprobar' ? 'Comprobando el tamaño de los vendedores de Discogs (' + e.solo_tiendas + ')…'
-            : e.inventarios ? 'Renovando los inventarios de Discogs (' + e.solo_tiendas + ')…'
-            : e.solo_tiendas ? 'Buscando en tiendas nuevas (' + e.solo_tiendas + ')…'
-            : e.rastreando ? 'Buscando…' : 'Actualizando…';
-      if (e.total > 1) t += ' ' + e.hechos + ' de ' + e.total;
-      if (e.actual) t += ' · ' + e.actual;
+      var accion = e.rastreando ? 'Buscando' : 'Actualizando';
+      var cuenta = e.total > 1 ? e.hechos + ' de ' + e.total : '';
+      var t;
+      if (e.tienda_actual) {   // un disco, tienda a tienda
+        t = accion + (e.actual ? ' ' + e.actual : '') + ' en (' + e.tienda_actual + ')…';
+        if (cuenta) t += ' ' + cuenta;
+      } else if (e.inventarios === 'comprobar') {
+        t = 'Comprobando el tamaño de los vendedores de Discogs (' + e.solo_tiendas + ')…';
+        if (cuenta) t += ' ' + cuenta;
+      } else if (e.inventarios) {
+        t = 'Renovando los inventarios de Discogs (' + e.solo_tiendas + ')…';
+        if (cuenta) t += ' ' + cuenta;
+      } else if (e.solo_tiendas) {
+        t = 'Buscando en tiendas nuevas (' + e.solo_tiendas + ')…';
+        if (cuenta) t += ' ' + cuenta;
+        if (e.actual) t += ' · ' + e.actual;
+      } else if (e.actual) {   // todos los discos, uno a uno
+        t = accion + ' ' + e.actual;
+        if (cuenta) t += ' · ' + cuenta;
+      } else {
+        t = accion + '…';
+        if (cuenta) t += ' ' + cuenta;
+      }
       if (e.pendientes) t += ' (y ' + e.pendientes + ' más en cola)';
       txt.textContent = t;
       if (e.transcurrido !== null) { t0 = Date.now() - e.transcurrido * 1000; reloj.textContent = '⏱ ' + formato(e.transcurrido); }

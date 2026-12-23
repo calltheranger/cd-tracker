@@ -37,7 +37,6 @@ TIENDAS_RENOMBRADAS = {
     "El Genio Equivocado": "EGE Botiga",
     "Jazz Messengers": "Jazz Msgrs.",
     "Discmedi Blau": "Discmedi",
-    "Liquidator Music": "Liquidator",
     "ROTOR discos": "Rotor Discos",
     "Supersonic Discos": "Supersonic",
     "Ultra-Local Records": "Ultra-Local",
@@ -53,6 +52,11 @@ TIENDAS_RENOMBRADAS = {
     "Crazy Great Records": "Crazy Great",
     "Delta Records": "Delta Recs",
 }
+
+# Tiendas que ya no están en el programa: al conectar se borra lo que quede guardado
+# de ellas (ofertas, con su historial de precios, y las marcas de buscada y apagada),
+# para que no sigan saliendo en la web con precios viejos que ya no se actualizan.
+TIENDAS_ELIMINADAS = {"Liquidator", "Liquidator Music"}
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS discos (
@@ -152,6 +156,13 @@ def conectar():
         for viejo in viejos:
             con.execute(f"UPDATE OR IGNORE {tabla} SET tienda=? WHERE tienda=?", (TIENDAS_RENOMBRADAS[viejo], viejo))
             con.execute(f"DELETE FROM {tabla} WHERE tienda=?", (viejo,))
+            con.commit()
+    # Tiendas eliminadas del programa: se borra todo lo guardado de ellas (los precios
+    # se van con las ofertas, por el borrado en cascada de la clave ajena).
+    for tabla in ("ofertas", "tiendas_buscadas", "tiendas_apagadas"):
+        viejas = tuple(TIENDAS_ELIMINADAS & {r[0] for r in con.execute(f"SELECT DISTINCT tienda FROM {tabla}")})
+        if viejas:
+            con.execute(f"DELETE FROM {tabla} WHERE tienda IN ({','.join('?' * len(viejas))})", viejas)
             con.commit()
     return con
 

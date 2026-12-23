@@ -114,7 +114,7 @@ Si una tienda tiene varios ejemplares del mismo disco, sale solo el más barato,
 
 ### Elegir en qué tiendas buscar
 
-Pulsa **«Buscar en 94 de 94 tiendas»** para ver la lista de tiendas, con su ciudad y un enlace **↗** a su web. Desmarca las que no te interesen y pulsa **Guardar**: dejarán de buscarse y de mostrarse. Si vuelves a marcar una, se busca en ella enseguida.
+Pulsa **«Buscar en 93 de 93 tiendas»** para ver la lista de tiendas, con su ciudad y un enlace **↗** a su web. Desmarca las que no te interesen y pulsa **Guardar**: dejarán de buscarse y de mostrarse. Si vuelves a marcar una, se busca en ella enseguida.
 
 ### Búsquedas sin resultado
 
@@ -159,7 +159,7 @@ Si tienes una lista larga, en vez de añadirlos uno a uno puedes importarlos des
 En el archivo `cdtracker.db`, dentro de la carpeta de CD Tracker. Para hacer una copia de seguridad, copia ese archivo. Si un día descargas una versión nueva de CD Tracker, copia `cdtracker.db` (y `discogs_token.txt`, si lo tienes) a la carpeta nueva para conservar tus discos.
 
 **La primera búsqueda tarda mucho. ¿Es normal?**
-Sí. Hay unas 90 tiendas y CD Tracker las visita con calma para no molestarlas; algunas, como Vinylora o Liquidator, son especialmente lentas. Con unos pocos discos tarda unos minutos.
+Sí. Hay unas 90 tiendas y CD Tracker las visita con calma para no molestarlas; algunas, como Vinylora o Tremolo, son especialmente lentas. Con unos pocos discos tarda unos minutos.
 
 **Arriba sale un aviso con el nombre de una tienda y un error.**
 Esa tienda no respondió (puede estar caída o en mantenimiento). CD Tracker lo reintenta una vez y, si sigue fallando, lo avisa. Los demás resultados se guardan igual; prueba a actualizar más tarde. Puedes cerrar el mensaje con su ✕.
@@ -226,7 +226,7 @@ Si pone «sin discos» (y ya tenías una lista) o «Token de Discogs: NO encontr
 
 ## 8. Tiendas incluidas
 
-**Con web propia (19):** Revólver, EGE Botiga, Disco 100, BCore Disc, Jazz Msgrs. y Discmedi (Barcelona), Alta Fidelidad (Oviedo), La Metralleta, Nakasha, Liquidator, Four Skulls y Rotor Discos (Madrid), Discos Comix (Murcia), Marcapasos (Granada), Don Disco (Lugo), Tremolo (A Coruña), Vinylora (Vitoria), Supersonic (Santander) y Bloody Mary (Irún).
+**Con web propia (18):** Revólver, EGE Botiga, Disco 100, BCore Disc, Jazz Msgrs. y Discmedi (Barcelona), Alta Fidelidad (Oviedo), La Metralleta, Nakasha, Four Skulls y Rotor Discos (Madrid), Discos Comix (Murcia), Marcapasos (Granada), Don Disco (Lugo), Tremolo (A Coruña), Vinylora (Vitoria), Supersonic (Santander) y Bloody Mary (Irún).
 
 **En Discogs (75, necesitan el token):** Ultra-Local, Wah Wah, La Conxita, Black Market, Lostracks, BCNCity Recs, Crazy Great, 8mm Recs, BCstore, Better Times, Firadisc, elgatoandaluz, Unclugarrot, sanchonomicon, Bebsi y Vinil Vintage (Barcelona), Espai Recs (Sabadell), HDS Colls. (Terrassa), Malpais Recs (Lanzarote), Piula Discos y Cristina Recs (Almería), Rosebud Recs y Tandori55 (Granada), Discos Babel (Pontevedra), Artabro y La Galleta (A Coruña), dentaku y La Gramola (Zaragoza), TotemTanz (Sevilla), Escridiscos, Elefant, Tapiman, Trivial Recs, David Balasch, Giradiscos, Hamelyn, Picolisto, Nano Cañas, RLazaro Discos, haole_redux, Ziggy Discos, mudo y jcprichart (Madrid), Devil Recs, Flexidiscos y Delta Recs (Valencia), Fresno y Runaway Recs (Mallorca), CDLOKO y Munsterama (Vizcaya), hcpunk.com (Donostia), 10000 Recs (Castelldefels), El Ártico (A Coruña), Carlos Prince, Recycle Rock, limboman, Erlantzgur, CI1982, shangrilaa, Asfalto, Estrobista, ngc891, RAB-751, arquimax, Planetes, davebuzzo y elmerkogan (España), Botxo Recs (Cerdanyola), La Bomba (Oviedo), Musicom (Girona), Sweet Grooves (Cáceres), Debonair79 (Burgos), Vinilmaniak (Vic), _rookie_ (Bilbao) y X4D Recs (Alicante).
 
@@ -279,7 +279,7 @@ Cada tienda es un archivo en `tiendas/`:
 - **WooCommerce** (API pública `/wp-json/wc/store/v1/products`, filtrando por la categoría de CD; ver `tiendas/woocommerce.py`): Revólver, EGE Botiga, Alta Fidelidad (CDs repartidos en subcategorías, también de segunda mano), Discos Comix (filtra por su atributo de formato; muestra el estado del disco y la funda), Tremolo (se descarga su categoría de CD entera, unos 550, porque su buscador solo encuentra la frase exacta), Vinylora (10 s entre peticiones; marca la segunda mano) y Four Skulls (toma el precio y el stock de la variante CD de los discos que se venden en CD y vinilo).
 - **BCore:** WooCommerce, pero con el artista en las etiquetas, el formato en una clasificación propia y los CDs de discos con varios formatos como variantes.
 - **Shopify** (buscador `/search/suggest.json`, una petición por disco): Nakasha y Supersonic.
-- **PrestaShop:** Discmedi (su robots.txt prohíbe el buscador: se usa el filtro de artista de su catálogo), Liquidator (prohíbe el buscador: se descargan sus 5 secciones de CD, unos 800, ~1,5 minutos por actualización) y Don Disco (artista y formato se sacan del nombre del producto).
+- **PrestaShop:** Discmedi (su robots.txt prohíbe el buscador: se usa el filtro de artista de su catálogo) y Don Disco (artista y formato se sacan del nombre del producto).
 - **Odoo:** La Metralleta (se abre la ficha de cada CD que coincide para saber el estado del ejemplar).
 - **Webs propias:** Disco 100 (datos de cada página), Jazz Msgrs. (su robots.txt prohíbe el buscador: se lee su mapa del sitio y solo se abren las fichas de tus artistas), Marcapasos (tabla de resultados de su buscador), Bloody Mary (su buscador, por título y si no por artista; solo lista lo que está a la venta y no tiene página por disco) y ROTOR (búsqueda avanzada; cada disco lista sus formatos con precio y stock).
 - **Discogs:** `tiendas/discogs.py`, una línea por vendedor. Los pequeños se buscan en una copia de su inventario guardada en la base de datos (`inventarios.py`); los grandes, disco a disco en directo.
@@ -390,7 +390,7 @@ Cada una ha necesitado código hecho a medida, según lo que deja hacer su web. 
 | La web es... | Cómo reconocerla | Archivo de ejemplo |
 |---|---|---|
 | Shopify | `https://LA-TIENDA/search/suggest.json?q=cure` devuelve datos | `tiendas/nakasha.py` |
-| PrestaShop 1.7 | direcciones tipo `/es/123-cd`, botón «Añadir al carrito» | `tiendas/liquidator.py`, `tiendas/discmedi.py` |
+| PrestaShop 1.7 | direcciones tipo `/es/123-cd`, botón «Añadir al carrito» | `tiendas/discmedi.py` |
 | PrestaShop 1.6 | buscador en `/buscar?controller=search` | `tiendas/dondisco.py` |
 | Odoo | direcciones tipo `/shop/category/...` | `tiendas/lametralleta.py` |
 | Web propia | ninguna de las anteriores | `tiendas/marcapasos.py` |
