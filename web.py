@@ -995,6 +995,10 @@ def pagina(con, mensaje="", prefs=None, aviso=""):
                 txt = "Buscando discos…" if est["en_curso"] else "Todavía no se ha buscado. Pulsa ↻."
             elif d["ofertas"]:
                 txt = "Agotado en todas las tiendas. Aparecerá aquí cuando vuelva a haber stock."
+            elif d["busqueda_incompleta"]:
+                # La última búsqueda no llegó a terminarse (fallaron tiendas): el disco
+                # podría estar en una de ellas, así que no se puede decir «ninguna tienda».
+                txt = f"La búsqueda no se ha completado ({escape(d['busqueda_incompleta'])}): se volverá a buscar."
             else:
                 txt = "No se ha encontrado en CD en ninguna tienda."
             h.append(f"<div class='vacio'>{txt}</div>{recuperar(d)}</section>")

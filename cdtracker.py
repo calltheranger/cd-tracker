@@ -87,6 +87,9 @@ def actualizar(con, solo_disco=None, log=print, progreso=None, tiendas=None, apa
     Los discos apartados por no tener resultados no se buscan (salvo pidiendo
     ese disco). Un disco que, buscado en todas las tiendas sin ningún fallo, no
     tiene ningún resultado se aparta; su nombre se añade a la lista apartados.
+    Si con un disco falla alguna tienda, su búsqueda no se puede dar por terminada:
+    no se aparta (podría estar en la que falló) y se le guarda una nota con las
+    tiendas fallidas, para que la web no lo presente como «no encontrado».
     progreso(hechos, total, actual, tienda=None) se llama al empezar cada disco y al acabar; con un solo
     disco, además, antes de cada tienda (hechos y total cuentan tiendas, y tienda dice cuál se espera).
     resumen(texto) se llama al acabar con lo que ha tardado la búsqueda y las tiendas más lentas.
@@ -131,12 +134,22 @@ def actualizar(con, solo_disco=None, log=print, progreso=None, tiendas=None, apa
                 if progreso and len(discos) == 1:   # un solo disco: la barra avanza tienda a tienda
                     avance = lambda i, tienda, d=d: progreso(i, len(tiendas), f"{d['artista']} – {d['titulo']}", tienda)
                 parada_disco = _guardar_disco(con, d, busquedas, errores, log, avance, parar)
-                if completa and not parada_disco and len(errores) == fallos and db.existe_disco(con, d["id"]) \
-                        and not db.n_resultados(con, d["id"]):
-                    db.apartar_sin_resultados(con, d["id"])
-                    log(f"  Sin resultados: {d['artista']} – {d['titulo']} (apartado)")
-                    if apartados is not None:
-                        apartados.append(f"{d['artista']} – {d['titulo']}")
+                if not parada_disco:
+                    if errores[fallos:]:
+                        # Han fallado tiendas con este disco: la búsqueda no se pudo
+                        # terminar, así que no se puede dar por no encontrado (podría
+                        # estar en la que falló). Se deja la nota para la web y no se
+                        # aparta: se volverá a buscar en la siguiente actualización.
+                        db.marcar_busqueda_incompleta(con, d["id"], [e.tienda for e in errores[fallos:]])
+                    elif completa:
+                        # Búsqueda entera sin fallos: quita la nota de una búsqueda
+                        # anterior (si la hay) y, si no hay nada, aparta el disco.
+                        db.limpiar_busqueda_incompleta(con, d["id"])
+                        if db.existe_disco(con, d["id"]) and not db.n_resultados(con, d["id"]):
+                            db.apartar_sin_resultados(con, d["id"])
+                            log(f"  Sin resultados: {d['artista']} – {d['titulo']} (apartado)")
+                            if apartados is not None:
+                                apartados.append(f"{d['artista']} – {d['titulo']}")
         finally:
             for busquedas in pendientes:  # si algo falla, no seguir buscando
                 for _, f in busquedas:

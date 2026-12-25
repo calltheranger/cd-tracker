@@ -139,6 +139,12 @@ def conectar():
         # se vuelven a buscar; se ven aparte y se pueden volver a añadir.
         con.execute("ALTER TABLE discos ADD COLUMN sin_resultados TEXT")   # fecha en que se apartó
         con.commit()
+    if "busqueda_incompleta" not in columnas:
+        # Nota con las tiendas que fallaron en la última búsqueda del disco: si la
+        # búsqueda no llegó a terminarse, el disco no se puede dar por no encontrado
+        # (podría estar en la tienda que falló) y la web lo explica así.
+        con.execute("ALTER TABLE discos ADD COLUMN busqueda_incompleta TEXT")
+        con.commit()
     if "descartada" not in {r["name"] for r in con.execute("PRAGMA table_info(ofertas)")}:
         # Ediciones que no interesan (p. ej. otro disco que coincide por el título):
         # se siguen actualizando, pero no se muestran ni cuentan para el mejor precio.
@@ -224,6 +230,30 @@ def anadir_disco(con, artista, titulo, precio_objetivo=None, mbid=None, anio=Non
 
 def apartar_sin_resultados(con, disco_id):
     con.execute("UPDATE discos SET sin_resultados=? WHERE id=?", (ahora(), disco_id))
+    con.commit()
+
+
+def marcar_busqueda_incompleta(con, disco_id, tiendas_fallidas):
+    """Deja en el disco un aviso con las tiendas que han fallado en su última
+    búsqueda (p. ej. «falló BCore Disc»), para que la web no lo presente como
+    «no encontrado en ninguna tienda»: no se llegó a buscar en todas."""
+    nombres = list(tiendas_fallidas)
+    if not nombres:
+        return
+    if len(nombres) > 3:
+        nombres = nombres[:3] + [f"otros {len(nombres) - 3}"]
+    if len(nombres) == 1:
+        texto = f"falló {nombres[0]}"
+    else:
+        texto = "fallaron " + ", ".join(nombres[:-1]) + f" y {nombres[-1]}"
+    con.execute("UPDATE discos SET busqueda_incompleta=? WHERE id=?", (texto, disco_id))
+    con.commit()
+
+
+def limpiar_busqueda_incompleta(con, disco_id):
+    """Borra el aviso del disco: su búsqueda se ha terminado sin fallos."""
+    con.execute("UPDATE discos SET busqueda_incompleta=NULL WHERE id=? AND busqueda_incompleta IS NOT NULL",
+                (disco_id,))
     con.commit()
 
 

@@ -122,6 +122,8 @@ Si un disco no aparece en **ninguna** tienda, sale de la lista para no buscarlo 
 - **Volver a añadir** un disco (o todos) para buscarlo otra vez más adelante.
 - **Borrarlo** (✕) o **Borrar todos**.
 
+Para apartar un disco, la búsqueda tiene que terminar bien en todas las tiendas. Si alguna falla con él (su web no responde, devuelve un error…), el disco se queda en la lista con el aviso **«La búsqueda no se ha completado (falló …)»** y se volverá a buscar en la siguiente actualización: como no se llegó a mirar en todas, aún podría estar en la que falló.
+
 ---
 
 ## 4. Tiendas de Discogs: el token (opcional)
@@ -267,6 +269,7 @@ El `Dockerfile` ya pone `CDTRACKER_HOST=0.0.0.0` y `CDTRACKER_DATOS=/datos`; el 
 - Los iconos de la pestaña y los marcadores están en `iconos/`.
 - Las tiendas desmarcadas en la web no se buscan (tampoco con `actualizar` desde la terminal) y sus resultados no se muestran.
 - Un disco que, buscado en todas las tiendas sin que ninguna falle, no da ningún resultado pasa a «Búsquedas sin resultado» y deja de buscarse. Los discos que tuvieron resultados y ahora están agotados siguen en la lista.
+- Si una tienda falla con un disco, la búsqueda de ese disco no se da por terminada: no se aparta (podría estar en la tienda que falló) y en la web sale «La búsqueda no se ha completado (falló …): se volverá a buscar».
 - Al arrancar la web, si hay tiendas nuevas (en las que aún no se han buscado tus discos), se buscan solas en segundo plano, solo en esas tiendas.
 - Si una tienda falla, se reintenta una vez a los 5 s.
 - Cada tienda se visita como mínimo con 2 s entre peticiones (Vinylora, 10 s, como pide su robots.txt). Se respeta el robots.txt de cada una.
