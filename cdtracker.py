@@ -7,6 +7,7 @@ Uso:
     python3 cdtracker.py anadir "Artista" "Título" [precio_objetivo]
     python3 cdtracker.py importar discos.txt      # una línea por disco: Artista - Título [; precio]
 """
+import json
 import sqlite3
 import sys
 import threading
@@ -184,9 +185,23 @@ class ErrorTienda(str):
 
 
 def causa_legible(e):
-    """Explica en palabras sencillas los fallos más habituales de conexión."""
+    """Explica en palabras sencillas los fallos más habituales de conexión y las
+    respuestas que llegan sin los datos que se esperaban."""
     texto = str(e)
     codigo = getattr(e, "code", None)
+    if isinstance(e, json.JSONDecodeError):
+        # La tienda ha respondido, pero sin el JSON que se esperaba: una página
+        # HTML de error, una respuesta vacía... (BCore Disc lo hace de vez en
+        # cuando). El mensaje crudo («Expecting value: line 1 column 1») no dice
+        # nada de qué pasa; el detalle queda en el registro, entre corchetes.
+        cuerpo = (getattr(e, "doc", "") or "").lstrip()
+        if not cuerpo:
+            causa = "su web no ha devuelto nada"
+        elif cuerpo.startswith("<"):
+            causa = "su web ha devuelto una página de error en lugar de los datos"
+        else:
+            causa = "su web ha devuelto datos que no se pueden leer"
+        return causa + " (suele ser un fallo temporal; se volverá a buscar)"
     if "CERTIFICATE_VERIFY_FAILED" in texto:
         if "expired" in texto:
             return ("su web tiene el certificado de seguridad caducado "
