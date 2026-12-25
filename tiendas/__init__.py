@@ -18,7 +18,7 @@ CIUDADES = {
     "BCore Disc": "Barcelona", "Jazz Msgrs.": "Barcelona", "Discmedi": "Barcelona",
     "Alta Fidelidad": "Oviedo", "La Metralleta": "Madrid", "Nakasha": "Madrid",
     "Discos Comix": "Murcia", "Marcapasos": "Granada", "Don Disco": "Lugo", "Tremolo": "A Coruña",
-    "Vinylora": "Vitoria", "Four Skulls": "Madrid", "Supersonic": "Santander", "Bloody Mary": "Irún", "Rotor Discos": "Madrid", "8mm Records": "Barcelona", "Ultra-Local": "Barcelona", "Espai Recs": "Sabadell",
+    "Vinylora": "Vitoria", "Four Skulls": "Madrid", "Supersonic": "Santander", "Bloody Mary": "Irún", "Rotor Discos": "Madrid", "8mm Records": "Barcelona", "Música Autónoma": "Donostia", "Ultra-Local": "Barcelona", "Espai Recs": "Sabadell",
     "Wah Wah": "Barcelona", "HDS Colls.": "Terrassa", "Malpais Recs": "Lanzarote",
     "Piula Discos": "Almería", "Escridiscos": "Madrid", "La Conxita": "Barcelona", "Devil Recs": "Valencia", "Fresno": "Mallorca", "10000 Recs": "Castelldefels", "El Ártico": "A Coruña", "Carlos Prince": "España", "Botxo Recs": "Cerdanyola", "Elefant": "Madrid", "La Bomba": "Oviedo", "Musicom": "Girona", "Black Market": "Barcelona", "Sweet Grooves": "Cáceres", "Recycle Rock": "España", "limboman": "España",
     "Lostracks": "Barcelona",
@@ -96,6 +96,7 @@ WEBS = {
     "Supersonic": "https://discossupersonicsantander.com/collections/cd-1",
     "Bloody Mary": "https://www.bloodymary.biz/tienda/", "Rotor Discos": "https://www.rotordiscos.com/catalogo/",
     "8mm Records": "https://www.8mm-records.com/catalogue?filters=open",
+    "Música Autónoma": "https://hcpunk.com/collections/cds",
     "Ultra-Local": _DISCOGS.format("ultralocal"), "Espai Recs": _DISCOGS.format("ESPAIRECORDS"),
     "Wah Wah": _DISCOGS.format("WahWahRecords"), "HDS Colls.": _DISCOGS.format("HDS-COLLECTORS"),
     "Malpais Recs": _DISCOGS.format("Malpais"), "Piula Discos": _DISCOGS.format("Piula"),
@@ -236,14 +237,14 @@ def coincide(artista_buscado, titulo_buscado, artista_prod, titulo_prod):
     return True
 
 
-from . import altafidelidad, bcore, bloodymary, discmedi, discogs, discoscomix, disco100, dondisco, egebotiga, fourskulls, jazzmessengers, lametralleta, marcapasos, nakasha, ocho_mm, revolver, rotor, supersonic, tremolo, vinylora  # noqa: E402
+from . import altafidelidad, bcore, bloodymary, discmedi, discogs, discoscomix, disco100, dondisco, egebotiga, fourskulls, jazzmessengers, lametralleta, marcapasos, musica_autonoma, nakasha, ocho_mm, revolver, rotor, supersonic, tremolo, vinylora  # noqa: E402
 
 TIENDAS = [revolver.tienda, egebotiga.tienda, disco100.tienda, bcore.tienda, jazzmessengers.tienda, discmedi.tienda,
            altafidelidad.tienda, lametralleta.tienda,
            nakasha.tienda, discoscomix.tienda, marcapasos.tienda,
            dondisco.tienda, tremolo.tienda, vinylora.tienda,
            fourskulls.tienda, supersonic.tienda, bloodymary.tienda,
-           rotor.tienda, ocho_mm.tienda]
+           rotor.tienda, ocho_mm.tienda, musica_autonoma.tienda]
 # Los vendedores de Discogs necesitan un token personal (ver tiendas/discogs.py);
 # sin él no se usan, para no llenar cada actualización de errores.
 if discogs.hay_token():
