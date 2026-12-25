@@ -25,7 +25,7 @@ CIUDADES = {
     "Flexidiscos": "Valencia",
     "Tapiman": "Madrid",
     "Trivial Recs": "Madrid",
-    "BCNCity Recs": "Barcelona",
+    "BCN City Recs": "Barcelona",
     "Erlantzgur": "España",
     "Runaway Recs": "Mallorca",
     "CDLOKO": "Vizcaya",
@@ -78,6 +78,7 @@ CIUDADES = {
     "El Acumulador": "Barcelona", "I Loviu Recs": "León", "Poly Rock": "A Coruña",
     "Rantamplin": "Valencia", "Liquidator": "Madrid",
     "Dubby_R": "España", "Jordi Maniac": "España", "Andergraun": "España", "Discobel": "España", "davizzz": "España",
+    "plactron": "España", "floodzoog": "España",
 }
 # Web de cada tienda (sección de CD cuando la hay), enlazada en el mismo desplegable
 _DISCOGS = "https://www.discogs.com/seller/{}/profile?format=CD"
@@ -109,7 +110,7 @@ WEBS = {
     "Flexidiscos": _DISCOGS.format("flexidiscos"),
     "Tapiman": _DISCOGS.format("Tapiman"),
     "Trivial Recs": _DISCOGS.format("TrivialRecords"),
-    "BCNCity Recs": _DISCOGS.format("Barcelonacitycds"),
+    "BCN City Recs": _DISCOGS.format("Barcelonacitycds"),
     "Erlantzgur": _DISCOGS.format("Erlantzgur"),
     "Runaway Recs": _DISCOGS.format("runawaydiscos"),
     "CDLOKO": _DISCOGS.format("CDLOKO"),
@@ -165,6 +166,7 @@ WEBS = {
     "Dubby_R": _DISCOGS.format("Dubby_R"), "Jordi Maniac": _DISCOGS.format("Jordimaniac"),
     "Andergraun": _DISCOGS.format("Andergraun"), "Discobel": _DISCOGS.format("discobel"),
     "davizzz": _DISCOGS.format("davizzz"),
+    "plactron": _DISCOGS.format("plactron"), "floodzoog": _DISCOGS.format("floodzoog"),
 }
 USER_AGENT = "cdtracker/0.1 (seguimiento personal de precios; uso privado)"
 PAUSA_SEGUNDOS = 2.0  # entre peticiones a la misma tienda
@@ -267,4 +269,5 @@ if discogs.hay_token():
             discogs.jcprichart, discogs.davebuzzo, discogs.elmerkogan,
             discogs.acumulador, discogs.iloviu, discogs.polyrock, discogs.rantamplin,
             discogs.liquidator, discogs.dubbyr, discogs.jordimaniac, discogs.andergraun,
-            discogs.discobel, discogs.davizzz]
+            discogs.discobel, discogs.davizzz,
+            discogs.plactron, discogs.floodzoog]

@@ -114,7 +114,7 @@ Si una tienda tiene varios ejemplares del mismo disco, sale solo el más barato,
 
 ### Elegir en qué tiendas buscar
 
-Pulsa **«Buscar en 103 de 103 tiendas»** para ver la lista de tiendas, con su ciudad y un enlace **↗** a su web. Desmarca las que no te interesen y pulsa **Guardar**: dejarán de buscarse y de mostrarse. Si vuelves a marcar una, se busca en ella enseguida.
+Pulsa **«Buscar en 105 de 105 tiendas»** para ver la lista de tiendas, con su ciudad y un enlace **↗** a su web. Desmarca las que no te interesen y pulsa **Guardar**: dejarán de buscarse y de mostrarse. Si vuelves a marcar una, se busca en ella enseguida.
 
 ### Búsquedas sin resultado
 
@@ -210,7 +210,7 @@ Los pasos son para un **UGREEN NAS (UGOS Pro)**; en otras marcas son muy parecid
 **Para comprobar que ha encontrado tus datos**, mira el **Registro** del contenedor (Docker → Contenedor → `cdtracker` → Registro). Al arrancar, CD Tracker escribe dónde están tus datos, cuántos discos tiene y si ha encontrado el token de Discogs:
 ```
 Datos: /datos/cdtracker.db (32 discos)
-Token de Discogs: encontrado en /datos/discogs_token.txt. Se usan las 85 tiendas de Discogs.
+Token de Discogs: encontrado en /datos/discogs_token.txt. Se usan las 87 tiendas de Discogs.
 ```
 Si pone «sin discos» (y ya tenías una lista) o «Token de Discogs: NO encontrado», detén el proyecto, mueve esos archivos a la carpeta `datos` y vuelve a iniciarlo.
 
@@ -228,7 +228,7 @@ Si pone «sin discos» (y ya tenías una lista) o «Token de Discogs: NO encontr
 
 **Con web propia (18):** Revólver, EGE Botiga, Disco 100, BCore Disc, Jazz Msgrs. y Discmedi (Barcelona), Alta Fidelidad (Oviedo), La Metralleta, Nakasha, Four Skulls y Rotor Discos (Madrid), Discos Comix (Murcia), Marcapasos (Granada), Don Disco (Lugo), Tremolo (A Coruña), Vinylora (Vitoria), Supersonic (Santander) y Bloody Mary (Irún).
 
-**En Discogs (85, necesitan el token):** Ultra-Local, Wah Wah, La Conxita, Black Market, Lostracks, BCNCity Recs, Crazy Great, 8mm Recs, BCstore, Better Times, Firadisc, elgatoandaluz, Unclugarrot, sanchonomicon, Bebsi, Vinil Vintage y El Acumulador (Barcelona), I Loviu Recs (León), Espai Recs (Sabadell), HDS Colls. (Terrassa), Malpais Recs (Lanzarote), Piula Discos y Cristina Recs (Almería), Rosebud Recs y Tandori55 (Granada), Discos Babel (Pontevedra), Artabro, La Galleta y Poly Rock (A Coruña), dentaku y La Gramola (Zaragoza), TotemTanz (Sevilla), Escridiscos, Elefant, Tapiman, Trivial Recs, David Balasch, Giradiscos, Hamelyn, Picolisto, Nano Cañas, RLazaro Discos, haole_redux, Ziggy Discos, mudo, jcprichart y Liquidator (Madrid), Devil Recs, Flexidiscos, Delta Recs y Rantamplin (Valencia), Fresno y Runaway Recs (Mallorca), CDLOKO y Munsterama (Vizcaya), hcpunk.com (Donostia), 10000 Recs (Castelldefels), El Ártico (A Coruña), Carlos Prince, Recycle Rock, limboman, Erlantzgur, CI1982, shangrilaa, Asfalto, Estrobista, ngc891, RAB-751, arquimax, Planetes, davebuzzo, elmerkogan, Dubby_R, Jordi Maniac, Andergraun, Discobel y davizzz (España), Botxo Recs (Cerdanyola), La Bomba (Oviedo), Musicom (Girona), Sweet Grooves (Cáceres), Debonair79 (Burgos), Vinilmaniak (Vic), _rookie_ (Bilbao) y X4D Recs (Alicante).
+**En Discogs (87, necesitan el token):** Ultra-Local, Wah Wah, La Conxita, Black Market, Lostracks, BCN City Recs, Crazy Great, 8mm Recs, BCstore, Better Times, Firadisc, elgatoandaluz, Unclugarrot, sanchonomicon, Bebsi, Vinil Vintage y El Acumulador (Barcelona), I Loviu Recs (León), Espai Recs (Sabadell), HDS Colls. (Terrassa), Malpais Recs (Lanzarote), Piula Discos y Cristina Recs (Almería), Rosebud Recs y Tandori55 (Granada), Discos Babel (Pontevedra), Artabro, La Galleta y Poly Rock (A Coruña), dentaku y La Gramola (Zaragoza), TotemTanz (Sevilla), Escridiscos, Elefant, Tapiman, Trivial Recs, David Balasch, Giradiscos, Hamelyn, Picolisto, Nano Cañas, RLazaro Discos, haole_redux, Ziggy Discos, mudo, jcprichart y Liquidator (Madrid), Devil Recs, Flexidiscos, Delta Recs y Rantamplin (Valencia), Fresno y Runaway Recs (Mallorca), CDLOKO y Munsterama (Vizcaya), hcpunk.com (Donostia), 10000 Recs (Castelldefels), El Ártico (A Coruña), Carlos Prince, Recycle Rock, limboman, Erlantzgur, CI1982, shangrilaa, Asfalto, Estrobista, ngc891, RAB-751, arquimax, Planetes, davebuzzo, elmerkogan, Dubby_R, Jordi Maniac, Andergraun, Discobel, davizzz, plactron y floodzoog (España), Botxo Recs (Cerdanyola), La Bomba (Oviedo), Musicom (Girona), Sweet Grooves (Cáceres), Debonair79 (Burgos), Vinilmaniak (Vic), _rookie_ (Bilbao) y X4D Recs (Alicante).
 
 ---
 
