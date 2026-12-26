@@ -79,6 +79,7 @@ CIUDADES = {
     "Dubby_R": "España", "Jordi Maniac": "España", "Andergraun": "España", "Discobel": "España", "davizzz": "España",
     "plactron": "España", "floodzoog": "España",
     "Underground": "Cáceres",
+    "Jesús Catalán": "Oviedo",
 }
 # Web de cada tienda (sección de CD cuando la hay), enlazada en el mismo desplegable
 _DISCOGS = "https://www.discogs.com/seller/{}/profile?format=CD"
@@ -169,6 +170,7 @@ WEBS = {
     "davizzz": _DISCOGS.format("davizzz"),
     "plactron": _DISCOGS.format("plactron"), "floodzoog": _DISCOGS.format("floodzoog"),
     "Underground": "https://undergroundrecordshop.es/comprar-discos-vinilo/?filter_formato=cd",
+    "Jesús Catalán": _DISCOGS.format("jesuscatalan"),
 }
 USER_AGENT = "cdtracker/0.1 (seguimiento personal de precios; uso privado)"
 PAUSA_SEGUNDOS = 2.0  # entre peticiones a la misma tienda
@@ -272,4 +274,4 @@ if discogs.hay_token():
             discogs.acumulador, discogs.iloviu, discogs.polyrock, discogs.rantamplin,
             discogs.liquidator, discogs.dubbyr, discogs.jordimaniac, discogs.andergraun,
             discogs.discobel, discogs.davizzz,
-            discogs.plactron, discogs.floodzoog]
+            discogs.plactron, discogs.floodzoog, discogs.jesuscatalan]
