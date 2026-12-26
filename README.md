@@ -97,6 +97,8 @@ Debajo de cada disco aparece una tabla con una línea por cada tienda que lo tie
 
 Haz clic en el nombre de la edición para abrir la página del disco en la tienda y comprarlo allí. CD Tracker no vende nada: solo te dice dónde está.
 
+Si la pantalla es estrecha (por ejemplo en el móvil) y la edición es muy larga, puede que la columna del precio quede fuera de la tarjeta: la tabla se desplaza en horizontal, arrastrándola con el dedo se ve el precio.
+
 Si una tienda tiene varios ejemplares del mismo disco, sale solo el más barato, con «×2», «×3»…
 
 ### Botones de cada disco

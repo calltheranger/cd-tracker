@@ -468,6 +468,7 @@ display:flex;align-items:flex-start;gap:10px}.msg span{flex:1}
 .chip{display:inline-block;font-size:12px;border-radius:99px;padding:1px 8px;margin-left:6px;vertical-align:2px}
 .chip.obj{border:1px solid var(--line);color:var(--muted)}
 table{width:100%;border-collapse:collapse;font-size:14px}
+.tabla{overflow-x:auto;-webkit-overflow-scrolling:touch}  /* en un móvil las columnas anchas (la edición) pueden empujar el precio fuera de la tarjeta: se desplaza la tabla en horizontal */
 td,th{padding:8px 16px;border-top:1px solid var(--line);text-align:left;vertical-align:middle}
 th{font-weight:500;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
 td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -1176,7 +1177,7 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
                 txt = "No se ha encontrado en CD en ninguna tienda."
             h.append(f"<div class='vacio'>{txt}</div>{recuperar(d)}</section>")
             continue
-        h.append("<table><tr><th>Tienda</th><th>Edición</th><th>Formato</th>"
+        h.append("<div class='tabla'><table><tr><th>Tienda</th><th>Edición</th><th>Formato</th>"
                  "<th class='num'>Precio</th><th></th></tr>")
         for o in visibles:
             stock = "" if o["en_stock"] else " <span class='chip obj'>agotado</span>"
@@ -1190,7 +1191,7 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
                      f"<td class='quitar'><form method='post' action='/descartar'>"
                      f"<input type='hidden' name='id' value='{o['id']}'>"
                      f"<button class='link' title='Descartar esta edición: no es la que buscas'>✕</button></form></td></tr>")
-        h.append(f"</table>{recuperar(d)}</section>")
+        h.append(f"</table></div>{recuperar(d)}</section>")
     h.append("<div class='abajo'>" + lista_sin_resultados(con)
              + "<a class='subir' href='#' title='Volver arriba' "
                "onclick=\"window.scrollTo({top:0,behavior:'smooth'});return false\">↑ Subir</a></div>")

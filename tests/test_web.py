@@ -203,6 +203,19 @@ class PruebasWeb(unittest.TestCase):
         self.assertEqual(html.count("class='link exp'"), 1)
         self.assertIn("html.contraido .disco:not(.abierto) table", html)
 
+    def test_la_tabla_de_tiendas_se_desplaza_en_horizontal(self):
+        # En un móvil la edición larga empuja la columna del precio fuera de la
+        # tarjeta (la .disco recorta con overflow:hidden): la tabla va dentro de
+        # un contenedor que se desplaza en horizontal
+        con_ofertas = db.anadir_disco(self.con, "Low", "Secret Name")
+        db.guardar_oferta(self.con, con_ofertas, {"tienda": "Tapiman", "producto_id": "1", "nombre": "x", "url": "u",
+                                                  "formato": "CD", "sello": None, "precio": 1000, "en_stock": True})
+        self.con.commit()
+        html = web.pagina(self.con)
+        self.assertIn("<div class='tabla'><table><tr><th>Tienda</th><th>Edición</th><th>Formato</th>", html)
+        self.assertIn("</table></div>", html)
+        self.assertIn(".tabla{overflow-x:auto", html)
+
     def test_no_se_muestra_el_numero_de_mostrados(self):
         con_ofertas = db.anadir_disco(self.con, "Low", "Secret Name")
         db.guardar_oferta(self.con, con_ofertas, {"tienda": "Tapiman", "producto_id": "1", "nombre": "x", "url": "u",
