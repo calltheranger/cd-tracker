@@ -112,6 +112,12 @@ Si una tienda tiene varios ejemplares del mismo disco, sale solo el más barato,
 - **Mostrar / Ocultar agotados:** enseña u oculta las ediciones que ya no tienen stock.
 - Haz clic en el **nombre de una tienda** (en la columna «Tienda») para ver solo los discos que tiene.
 
+### Qué ha cambiado desde tu última visita
+
+Encima de la lista sale una línea con lo que ha cambiado desde la última vez que abriste CD Tracker (o, la primera vez, desde el principio del día): **discos más baratos**, discos que **vuelven a tener stock**, discos que **se han agotado**, discos **más caros** y **ediciones nuevas** que han aparecido en las tiendas. Solo se ve cuando hay algo que contar. Al pulsar **«Ver la lista de cambios»** se despliega uno a uno, con enlaces que llevan a cada disco.
+
+Si tienes CD Tracker siempre encendido (p. ej. en un NAS, con la actualización automática de la noche), al abrirlo por la mañana la línea te resume lo que ha cambiado mientras no mirabas.
+
 ### Elegir en qué tiendas buscar
 
 Pulsa **«Buscar en 106 de 106 tiendas»** para ver la lista de tiendas, con su ciudad y un enlace **↗** a su web. Desmarca las que no te interesen y pulsa **Guardar**: dejarán de buscarse y de mostrarse. Si vuelves a marcar una, se busca en ella enseguida.
@@ -270,6 +276,7 @@ El `Dockerfile` ya pone `CDTRACKER_HOST=0.0.0.0` y `CDTRACKER_DATOS=/datos`; el 
 
 - Solo Python 3, sin dependencias. Por defecto la web escucha solo en `127.0.0.1` (no es accesible desde otros ordenadores; ver `CDTRACKER_HOST`).
 - Los datos se guardan en `cdtracker.db` (SQLite) y las portadas en `portadas/`, en la carpeta del programa o en `CDTRACKER_DATOS`. La base de datos guarda un punto cada vez que cambia el precio o el stock de una edición (la web solo muestra el último).
+- La línea «Cambios desde tu última visita» de la página principal no guarda nada en la base: compara el historial de precios con la fecha que cada navegador recuerda en una cookie (`visita`, que se pone al abrir la página). Si el navegador no la trae, se compara con el principio del día, y nunca más atrás de tres meses.
 - Los iconos de la pestaña y los marcadores están en `iconos/`.
 - Las tiendas desmarcadas en la web no se buscan (tampoco con `actualizar` desde la terminal) y sus resultados no se muestran.
 - Un disco que, buscado en todas las tiendas sin que ninguna falle, no da ningún resultado pasa a «Búsquedas sin resultado» y deja de buscarse. Los discos que tuvieron resultados y ahora están agotados siguen en la lista.

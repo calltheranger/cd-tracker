@@ -12,6 +12,7 @@ import sqlite3
 import threading
 import time
 import urllib.parse
+from datetime import datetime, timedelta
 from html import escape
 from http.cookies import SimpleCookie
 from pathlib import Path
@@ -479,6 +480,13 @@ tr.agotado td{color:var(--off)}a{color:var(--accent);text-decoration:none}a:hove
 .descargas{display:flex;gap:12px;flex-wrap:wrap;margin:16px 0}
 .descargas a{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;text-decoration:none;cursor:pointer}
 .descargas a:hover{border-color:var(--accent)}
+.cambios{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 16px;margin-bottom:14px;font-size:14px}
+.cambios p{margin:0}
+.cambios summary{cursor:pointer;color:var(--muted);display:inline-block;margin-top:6px;font-size:13px}
+.cambios summary:hover{color:var(--ink)}
+.cambios ul{list-style:none;margin:6px 0 2px;padding:0;font-size:13px}
+.cambios li{padding:5px 0;border-top:1px solid var(--line)}
+.cambios li:first-child{border-top:0}
 pre.registro .mal{color:var(--bad)}
 pre.registro{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;font-size:12px;line-height:1.5;white-space:pre-wrap;word-break:break-word;overflow-x:auto}
 .abajo{display:flex;align-items:flex-start;gap:12px;margin-top:24px}.abajo .sin-res{flex:1;margin-top:0}
@@ -899,7 +907,156 @@ def caja_mensaje(texto, param, segundos=0):
     return h
 
 
-def pagina(con, mensaje="", prefs=None, aviso=""):
+MAX_CAMBIOS_LISTA = 12   # cambios que se enseñan en la lista; el resto se cuenta al final
+
+DIAS_SEMANA = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
+
+
+def cuando_txt(fecha):
+    """'2026-12-24T21:14:00' -> 'ayer a las 21:14' (o 'hoy', el día de la semana,
+    o la fecha, según lo lejos que quede)."""
+    d = datetime.fromisoformat(fecha)
+    hora = d.strftime("%H:%M")
+    dias = (datetime.now().date() - d.date()).days
+    if dias <= 0:
+        return f"hoy a las {hora}"
+    if dias == 1:
+        return f"ayer a las {hora}"
+    if dias <= 6:
+        return f"el {DIAS_SEMANA[d.weekday()]} a las {hora}"
+    fecha_corta = f"{d.day}/{d.month}" + (f"/{d.year}" if d.year != datetime.now().year else "")
+    return f"el {fecha_corta} a las {hora}"
+
+
+def cambios_desde(con, corte):
+    """Lo que ha cambiado desde la fecha indicada (p. ej. la última visita), comparando
+    lo que se ve de cada disco (su mejor precio con stock ahora mismo, o que está
+    agotado) con lo que había entonces. Para ello usa el historial de precios, que
+    guarda un punto cada vez que cambia el precio o el stock de una edición.
+
+    Devuelve un dict con:
+      cambios: lista de (disco, clase, mejor_antes, mejor_ahora); la clase es «barato»,
+        «vuelve», «agotado» o «caro»; mejor_antes es el mejor precio con stock que
+        había, y mejor_ahora una tupla (precio, tienda).
+      nuevas: lista de (disco, tienda, precio) de las ediciones que han aparecido
+        desde entonces (con stock).
+
+    No cuentan las ediciones descartadas ni las tiendas apagadas, ni los discos
+    añadidos dentro del periodo (los resultados de su primera búsqueda no son
+    «cambios»), ni una edición nueva que ya salga agotada."""
+    apagadas = db.tiendas_apagadas(con)
+    discos = {d["id"]: d for d in con.execute(
+        "SELECT id, artista, titulo, creado FROM discos WHERE sin_resultados IS NULL")}
+    # De cada oferta: su primera fila de precios (para saber si es nueva), la última
+    # anterior al corte (lo que se sabía entonces) y la última (lo que hay ahora).
+    ofertas = {}
+    for r in con.execute(
+            "SELECT o.id AS oid, o.disco_id, o.tienda, o.descartada, p.fecha, p.precio, p.en_stock "
+            "FROM ofertas o JOIN precios p ON p.oferta_id = o.id ORDER BY o.id, p.fecha, p.rowid"):
+        e = ofertas.get(r["oid"])
+        if e is None:
+            ofertas[r["oid"]] = e = {"disco_id": r["disco_id"], "tienda": r["tienda"],
+                                     "descartada": r["descartada"], "primera": r["fecha"],
+                                     "antes": None, "ahora": None}
+        if r["fecha"] < corte:
+            e["antes"] = (r["precio"], r["en_stock"])
+        e["ahora"] = (r["precio"], r["en_stock"])
+    por_disco = {}
+    for e in ofertas.values():
+        if not e["descartada"] and e["tienda"] not in apagadas and e["disco_id"] in discos:
+            por_disco.setdefault(e["disco_id"], []).append(e)
+
+    cambios, nuevas = [], []
+    for disco_id, lote in por_disco.items():
+        disco = discos[disco_id]
+        if disco["creado"] >= corte:
+            continue
+        en_stock_antes = [e["antes"][0] for e in lote if e["antes"] and e["antes"][1]]
+        agotadas_conocidas = any(e["antes"] and not e["antes"][1] for e in lote)
+        en_stock_ahora = [(e["ahora"][0], e["tienda"]) for e in lote if e["ahora"][1]]
+        mejor_antes = min(en_stock_antes) if en_stock_antes else None
+        mejor_ahora = min(en_stock_ahora) if en_stock_ahora else None
+        if mejor_ahora is not None and mejor_antes is None and agotadas_conocidas:
+            # Vuelve a tener stock solo si antes se sabía que estaba agotado: si las
+            # ediciones son nuevas (primera búsqueda), aparecer no es «volver».
+            cambios.append((disco, "vuelve", None, mejor_ahora))
+        elif mejor_ahora is None and mejor_antes is not None:
+            cambios.append((disco, "agotado", mejor_antes, None))
+        elif mejor_antes is not None and mejor_ahora[0] != mejor_antes:
+            cambios.append((disco, "barato" if mejor_ahora[0] < mejor_antes else "caro",
+                            mejor_antes, mejor_ahora))
+        for e in lote:
+            if e["primera"] >= corte and e["ahora"][1]:
+                nuevas.append((disco, e["tienda"], e["ahora"][0]))
+    orden = {"barato": 0, "vuelve": 1, "agotado": 2, "caro": 3}
+    cambios.sort(key=lambda c: (orden[c[1]], c[0]["artista"].casefold(), c[0]["titulo"].casefold()))
+    nuevas.sort(key=lambda n: (n[0]["artista"].casefold(), n[0]["titulo"].casefold(), n[1]))
+    return {"cambios": cambios, "nuevas": nuevas}
+
+
+def _cuenta(n, uno, varios):
+    """1 -> '1 disco más barato'; 3 -> '3 discos más baratos'."""
+    return f"{n} {uno}" if n == 1 else f"{n} {varios}"
+
+
+def caja_cambios(con, visita=None):
+    """La línea de «qué ha cambiado» encima de la lista: lo ocurrido desde la última
+    vez que se abrió la página (que se recuerda en la cookie «visita»; sin ella, p. ej.
+    la primera vez, se compara con el principio del día). El detalle va en un
+    desplegable, con un enlace a cada disco. Sin cambios, no se pinta nada."""
+    corte, primera = None, True
+    if visita:
+        try:
+            d = datetime.fromisoformat(visita)
+        except ValueError:
+            d = None
+        if d is not None:
+            # Una visita muy antigua (unas vacaciones largas) no puede comparar contra
+            # más atrás de tres meses, para que la línea y su lista no se hagan eternas.
+            corte = max(d, datetime.now() - timedelta(days=90)).isoformat(timespec="seconds")
+            primera = False
+    if primera:
+        corte = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).isoformat(timespec="seconds")
+    c = cambios_desde(con, corte)
+    if not c["cambios"] and not c["nuevas"]:
+        return ""
+    n = {clase: sum(1 for x in c["cambios"] if x[1] == clase)
+         for clase in ("barato", "vuelve", "agotado", "caro")}
+    partes = []
+    if n["barato"]:
+        partes.append(_cuenta(n["barato"], "disco más barato", "discos más baratos"))
+    if n["vuelve"]:
+        partes.append(_cuenta(n["vuelve"], "disco vuelve a tener stock", "discos vuelven a tener stock"))
+    if n["agotado"]:
+        partes.append(_cuenta(n["agotado"], "disco se ha agotado", "discos se han agotado"))
+    if n["caro"]:
+        partes.append(_cuenta(n["caro"], "disco más caro", "discos más caros"))
+    if c["nuevas"]:
+        partes.append(_cuenta(len(c["nuevas"]), "edición nueva", "ediciones nuevas"))
+    inicio = "Cambios de hoy: " if primera else f"Cambios desde tu última visita ({cuando_txt(corte)}): "
+    items = []
+    for disco, clase, antes, ahora in c["cambios"]:
+        nombre = f"{disco['artista']} – {disco['titulo']}"
+        enlace = f"<a href='#d{disco['id']}'>{escape(nombre)}</a>"
+        if clase in ("barato", "caro"):
+            items.append(f"{enlace}: de {euros(antes)} a {euros(ahora[0])} en {enlace_tienda(ahora[1])}")
+        elif clase == "vuelve":
+            items.append(f"{enlace}: vuelve a tener stock desde {euros(ahora[0])} en {enlace_tienda(ahora[1])}")
+        else:
+            items.append(f"{enlace}: se ha agotado")
+    for disco, tienda, precio in c["nuevas"]:
+        nombre = f"{disco['artista']} – {disco['titulo']}"
+        items.append(f"<a href='#d{disco['id']}'>{escape(nombre)}</a>: edición nueva en "
+                     f"{enlace_tienda(tienda)} ({euros(precio)})")
+    if len(items) > MAX_CAMBIOS_LISTA:
+        sobran = len(items) - MAX_CAMBIOS_LISTA
+        items = items[:MAX_CAMBIOS_LISTA] + [f"… y {sobran} cambio{'s' if sobran != 1 else ''} más."]
+    lista = "".join(f"<li>{i}</li>" for i in items)
+    return (f"<div class='cambios'><p>{escape(inicio)}{escape(', '.join(partes))}.</p>"
+            f"<details><summary>Ver la lista de cambios</summary><ul>{lista}</ul></details></div>")
+
+
+def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
     prefs = prefs or leer_preferencias("")
     ver_agotados = prefs["agotados"] == "1"
     est = actualizador.estado()
@@ -977,6 +1134,9 @@ def pagina(con, mensaje="", prefs=None, aviso=""):
                  f"</div>{panel_tiendas(apagadas, encontrados, total)}</div>")
         h.append(barra_vista(prefs, n_agotados, mostrados, len(sin_resultado)))
         h.append(barra_tiendas(prefs, por_tienda, apagadas))
+        caja = caja_cambios(con, visita)   # qué ha cambiado desde la última visita
+        if caja:
+            h.append(caja)
         if not filas:
             h.append("<p class='vacio'>Ningún disco tiene resultados con estos filtros.</p>")
         h.append("<p class='vacio' id='buscar-nada' hidden>Ningún disco de ese artista con estos filtros.</p>")
@@ -1253,10 +1413,12 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 pass
 
-    def _html(self, cuerpo, codigo=200):
+    def _html(self, cuerpo, codigo=200, cookie=None):
         b = cuerpo.encode("utf-8")
         self.send_response(codigo)
         self.send_header("Content-Type", "text/html; charset=utf-8")
+        if cookie:
+            self.send_header("Set-Cookie", cookie)
         self.send_header("Content-Length", str(len(b)))
         self.end_headers()
         self.wfile.write(b)
@@ -1375,9 +1537,18 @@ class Handler(BaseHTTPRequestHandler):
             return
         prefs = leer_preferencias(self.headers.get("Cookie"))
         msg = q.get("msg", [""])[0]
+        # Cuándo se abrió por última vez la página (cookie «visita», la pone cada
+        # respuesta de abajo): la línea de cambios compara con esa fecha.
+        galleta = SimpleCookie()
+        try:
+            galleta.load(self.headers.get("Cookie") or "")
+        except Exception:
+            pass
+        visita = galleta["visita"].value if "visita" in galleta else None
         con = db.conectar()
         try:
-            self._html(pagina(con, msg, prefs, aviso=q.get("aviso", [""])[0]))
+            self._html(pagina(con, msg, prefs, aviso=q.get("aviso", [""])[0], visita=visita),
+                       cookie=f"visita={db.ahora()}; Path=/; Max-Age=31536000; SameSite=Lax")
         finally:
             con.close()
 
