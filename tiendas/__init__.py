@@ -78,6 +78,7 @@ CIUDADES = {
     "Rantamplin": "Valencia", "Liquidator": "Madrid",
     "Dubby_R": "España", "Jordi Maniac": "España", "Andergraun": "España", "Discobel": "España", "davizzz": "España",
     "plactron": "España", "floodzoog": "España",
+    "Underground": "Cáceres",
 }
 # Web de cada tienda (sección de CD cuando la hay), enlazada en el mismo desplegable
 _DISCOGS = "https://www.discogs.com/seller/{}/profile?format=CD"
@@ -167,6 +168,7 @@ WEBS = {
     "Andergraun": _DISCOGS.format("Andergraun"), "Discobel": _DISCOGS.format("discobel"),
     "davizzz": _DISCOGS.format("davizzz"),
     "plactron": _DISCOGS.format("plactron"), "floodzoog": _DISCOGS.format("floodzoog"),
+    "Underground": "https://undergroundrecordshop.es/comprar-discos-vinilo/?filter_formato=cd",
 }
 USER_AGENT = "cdtracker/0.1 (seguimiento personal de precios; uso privado)"
 PAUSA_SEGUNDOS = 2.0  # entre peticiones a la misma tienda
@@ -235,14 +237,14 @@ def coincide(artista_buscado, titulo_buscado, artista_prod, titulo_prod):
     return True
 
 
-from . import altafidelidad, bcore, bloodymary, discmedi, discogs, discoscomix, disco100, dondisco, egebotiga, fourskulls, jazzmessengers, lametralleta, marcapasos, musica_autonoma, nakasha, ocho_mm, revolver, rotor, supersonic, tremolo, vinylora  # noqa: E402
+from . import altafidelidad, bcore, bloodymary, discmedi, discogs, discoscomix, disco100, dondisco, egebotiga, fourskulls, jazzmessengers, lametralleta, marcapasos, musica_autonoma, nakasha, ocho_mm, revolver, rotor, supersonic, tremolo, underground, vinylora  # noqa: E402
 
 TIENDAS = [revolver.tienda, egebotiga.tienda, disco100.tienda, bcore.tienda, jazzmessengers.tienda, discmedi.tienda,
            altafidelidad.tienda, lametralleta.tienda,
            nakasha.tienda, discoscomix.tienda, marcapasos.tienda,
            dondisco.tienda, tremolo.tienda, vinylora.tienda,
            fourskulls.tienda, supersonic.tienda, bloodymary.tienda,
-           rotor.tienda, ocho_mm.tienda, musica_autonoma.tienda]
+           rotor.tienda, ocho_mm.tienda, musica_autonoma.tienda, underground.tienda]
 # Los vendedores de Discogs necesitan un token personal (ver tiendas/discogs.py);
 # sin él no se usan, para no llenar cada actualización de errores.
 if discogs.hay_token():
