@@ -59,6 +59,42 @@ class PruebasDisco(unittest.TestCase):
         self.assertEqual((d["mbid"], d["anio"]), ("xyz", 1999))
 
 
+class PruebasTiendasEliminadas(unittest.TestCase):
+    def setUp(self):
+        carpeta = tempfile.TemporaryDirectory()
+        self.addCleanup(carpeta.cleanup)
+        original = db.DB_PATH
+        db.DB_PATH = Path(carpeta.name) / "prueba.db"
+        self.addCleanup(setattr, db, "DB_PATH", original)
+        self.con = db.conectar()
+        self.addCleanup(self.con.close)
+
+    def test_lo_guardado_de_hcpunk_com_se_borra_al_conectar(self):
+        # El vendedor de Discogs «hcpunk.com» salió del programa: la misma tienda se
+        # busca ahora como Música Autónoma, con su web propia. Lo que quede guardado
+        # con su nombre, o con su nombre antiguo «ABODS HCPUNK.COM», se borra al
+        # volver a conectar; lo de las demás tiendas se queda.
+        self.con.execute(
+            "INSERT INTO discos(id, artista, titulo, creado) VALUES (1, 'Low', 'Secret Name', '2026-01-01')")
+        self.con.executemany(
+            "INSERT INTO ofertas(disco_id, tienda, producto_id, nombre, url, visto) VALUES (?,?,?,?,?,?)",
+            [(1, "hcpunk.com", "p1", "Low - Secret Name", "https://www.discogs.com/sell/1", "2026-01-02"),
+             (1, "ABODS HCPUNK.COM", "p2", "Low - Secret Name", "https://www.discogs.com/sell/2", "2026-01-02"),
+             (1, "Música Autónoma", "p3", "Low - Secret Name", "https://hcpunk.com/products/low-secret-name", "2026-01-02")])
+        self.con.executemany("INSERT INTO tiendas_buscadas VALUES (?,?)",
+                             [("hcpunk.com", "2026-01-02"), ("Música Autónoma", "2026-01-02")])
+        self.con.execute("INSERT INTO tiendas_apagadas VALUES ('hcpunk.com')")
+        self.con.commit()
+        self.con.close()
+        con = db.conectar()
+        self.addCleanup(con.close)
+        quedan = {r["tienda"] for r in con.execute("SELECT DISTINCT tienda FROM ofertas")}
+        self.assertEqual(quedan, {"Música Autónoma"})
+        buscadas = {r[0] for r in con.execute("SELECT tienda FROM tiendas_buscadas")}
+        self.assertEqual(buscadas, {"Música Autónoma"})
+        self.assertEqual(con.execute("SELECT count(*) FROM tiendas_apagadas").fetchone()[0], 0)
+
+
 class PruebasPortada(unittest.TestCase):
     def test_portada_usa_mbid(self):
         pedidas = []

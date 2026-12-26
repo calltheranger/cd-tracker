@@ -61,7 +61,10 @@ TIENDAS_RENOMBRADAS = {
 # para que no sigan saliendo en la web con precios viejos que ya no se actualizan.
 # «Liquidator» ya no va en la lista: la tienda volvió como vendedor de Discogs con el
 # mismo nombre, y borrarla al conectar tiraría también sus ofertas nuevas.
-TIENDAS_ELIMINADAS = {"Liquidator Music"}
+# «hcpunk.com» era el vendedor de Discogs ABODS: la misma tienda se busca ahora como
+# Música Autónoma, con su web propia (hcpunk.com). En bases muy viejas su nombre era
+# «ABODS HCPUNK.COM»: el renombrado de arriba lo deja en «hcpunk.com» y aquí se borra.
+TIENDAS_ELIMINADAS = {"Liquidator Music", "hcpunk.com"}
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS discos (

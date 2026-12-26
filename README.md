@@ -114,7 +114,7 @@ Si una tienda tiene varios ejemplares del mismo disco, sale solo el más barato,
 
 ### Elegir en qué tiendas buscar
 
-Pulsa **«Buscar en 107 de 107 tiendas»** para ver la lista de tiendas, con su ciudad y un enlace **↗** a su web. Desmarca las que no te interesen y pulsa **Guardar**: dejarán de buscarse y de mostrarse. Si vuelves a marcar una, se busca en ella enseguida.
+Pulsa **«Buscar en 106 de 106 tiendas»** para ver la lista de tiendas, con su ciudad y un enlace **↗** a su web. Desmarca las que no te interesen y pulsa **Guardar**: dejarán de buscarse y de mostrarse. Si vuelves a marcar una, se busca en ella enseguida.
 
 ### Búsquedas sin resultado
 
@@ -123,6 +123,10 @@ Si un disco no aparece en **ninguna** tienda, sale de la lista para no buscarlo 
 - **Borrarlo** (✕) o **Borrar todos**.
 
 Para apartar un disco, la búsqueda tiene que terminar bien en todas las tiendas. Si alguna falla con él (su web no responde, devuelve un error…), el disco se queda en la lista con el aviso **«La búsqueda no se ha completado (falló …)»** y se volverá a buscar en la siguiente actualización: como no se llegó a mirar en todas, aún podría estar en la que falló.
+
+### Exportar la lista (CSV)
+
+El botón **«Exportar»** de la cabecera abre una página con dos archivos que se abren con Excel, LibreOffice o cualquier hoja de cálculo: **la lista de discos** (con su mejor precio ahora mismo y la tienda donde está) y **el historial de precios** guardado, con cada cambio de precio o de stock de cada oferta. Sirven para mirar o analizar los datos cómodamente fuera de CD Tracker; no sustituyen a la copia de seguridad de la carpeta `datos` (ver más abajo).
 
 ---
 
@@ -220,7 +224,7 @@ Si pone «sin discos» (y ya tenías una lista) o «Token de Discogs: NO encontr
 - `CDTRACKER_ACTUALIZAR_A: "00:00"`: la hora de la actualización diaria (por defecto, a medianoche; en formato de 24 horas, p. ej. `"09:00"` para las 9 de la mañana). Déjalo vacío (`""`) para que no se actualice solo.
 - `"8765:8765"`: si el puerto 8765 ya lo usa otra cosa del NAS, cambia el **primer** número (por ejemplo `"8790:8765"`) y entra por ese puerto.
 
-**Para actualizar CD Tracker** a una versión nueva, sustituye los archivos de la carpeta `cdtracker` por los nuevos, **sin tocar la carpeta `datos`**, y vuelve a desplegar el proyecto. Tus discos están en `datos`, así que no se pierden. Conviene incluir esa carpeta en las copias de seguridad del NAS.
+**Para actualizar CD Tracker** a una versión nueva, sustituye los archivos de la carpeta `cdtracker` por los nuevos, **sin tocar la carpeta `datos`**, y vuelve a desplegar el proyecto. Tus discos están en `datos`, así que no se pierden. Conviene incluir esa carpeta en las copias de seguridad del NAS. Para mirar o analizar los datos fuera del programa, también puedes descargarlos en CSV con el botón **«Exportar»** de la web, pero esa copia no sirve para restaurar el programa: la copia de seguridad completa es la carpeta `datos`.
 
 > ⚠️ **No lo abras a internet.** CD Tracker no tiene contraseña: cualquiera que llegue a la dirección puede ver y cambiar tu lista. Dentro de tu casa no hay problema, pero no redirijas el puerto en el router ni lo publiques con el acceso remoto del NAS. Si quieres consultarlo fuera de casa, usa una VPN (por ejemplo, Tailscale, que tiene aplicación para NAS).
 
@@ -230,7 +234,7 @@ Si pone «sin discos» (y ya tenías una lista) o «Token de Discogs: NO encontr
 
 **Con web propia (20):** Revólver, EGE Botiga, Disco 100, BCore Disc, Jazz Msgrs., Discmedi y 8mm Records (Barcelona), Alta Fidelidad (Oviedo), La Metralleta, Nakasha, Four Skulls y Rotor Discos (Madrid), Discos Comix (Murcia), Marcapasos (Granada), Don Disco (Lugo), Tremolo (A Coruña), Vinylora (Vitoria), Supersonic (Santander), Bloody Mary (Irún) y Música Autónoma (Donostia).
 
-**En Discogs (87, necesitan el token):** Ultra-Local, Wah Wah, La Conxita, Black Market, Lostracks, BCN City Recs, Crazy Great, 8mm Recs, BCstore, Better Times, Firadisc, elgatoandaluz, Unclugarrot, sanchonomicon, Bebsi, Vinil Vintage y El Acumulador (Barcelona), I Loviu Recs (León), Espai Recs (Sabadell), HDS Colls. (Terrassa), Malpais Recs (Lanzarote), Piula Discos y Cristina Recs (Almería), Rosebud Recs y Tandori55 (Granada), Discos Babel (Pontevedra), Artabro, La Galleta y Poly Rock (A Coruña), dentaku y La Gramola (Zaragoza), TotemTanz (Sevilla), Escridiscos, Elefant, Tapiman, Trivial Recs, David Balasch, Giradiscos, Hamelyn, Picolisto, Nano Cañas, RLazaro Discos, haole_redux, Ziggy Discos, mudo, jcprichart y Liquidator (Madrid), Devil Recs, Flexidiscos, Delta Recs y Rantamplin (Valencia), Fresno y Runaway Recs (Mallorca), CDLOKO y Munsterama (Vizcaya), hcpunk.com (Donostia), 10000 Recs (Castelldefels), El Ártico (A Coruña), Carlos Prince, Recycle Rock, limboman, Erlantzgur, CI1982, shangrilaa, Asfalto, Estrobista, ngc891, RAB-751, arquimax, Planetes, davebuzzo, elmerkogan, Dubby_R, Jordi Maniac, Andergraun, Discobel, davizzz, plactron y floodzoog (España), Botxo Recs (Cerdanyola), La Bomba (Oviedo), Musicom (Girona), Sweet Grooves (Cáceres), Debonair79 (Burgos), Vinilmaniak (Vic), _rookie_ (Bilbao) y X4D Recs (Alicante).
+**En Discogs (86, necesitan el token):** Ultra-Local, Wah Wah, La Conxita, Black Market, Lostracks, BCN City Recs, Crazy Great, 8mm Recs, BCstore, Better Times, Firadisc, elgatoandaluz, Unclugarrot, sanchonomicon, Bebsi, Vinil Vintage y El Acumulador (Barcelona), I Loviu Recs (León), Espai Recs (Sabadell), HDS Colls. (Terrassa), Malpais Recs (Lanzarote), Piula Discos y Cristina Recs (Almería), Rosebud Recs y Tandori55 (Granada), Discos Babel (Pontevedra), Artabro, La Galleta y Poly Rock (A Coruña), dentaku y La Gramola (Zaragoza), TotemTanz (Sevilla), Escridiscos, Elefant, Tapiman, Trivial Recs, David Balasch, Giradiscos, Hamelyn, Picolisto, Nano Cañas, RLazaro Discos, haole_redux, Ziggy Discos, mudo, jcprichart y Liquidator (Madrid), Devil Recs, Flexidiscos, Delta Recs y Rantamplin (Valencia), Fresno y Runaway Recs (Mallorca), CDLOKO y Munsterama (Vizcaya), 10000 Recs (Castelldefels), El Ártico (A Coruña), Carlos Prince, Recycle Rock, limboman, Erlantzgur, CI1982, shangrilaa, Asfalto, Estrobista, ngc891, RAB-751, arquimax, Planetes, davebuzzo, elmerkogan, Dubby_R, Jordi Maniac, Andergraun, Discobel, davizzz, plactron y floodzoog (España), Botxo Recs (Cerdanyola), La Bomba (Oviedo), Musicom (Girona), Sweet Grooves (Cáceres), Debonair79 (Burgos), Vinilmaniak (Vic), _rookie_ (Bilbao) y X4D Recs (Alicante).
 
 ---
 

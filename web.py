@@ -3,6 +3,8 @@
 Por defecto solo se puede abrir desde el propio ordenador (127.0.0.1). Con la
 variable CDTRACKER_HOST=0.0.0.0 (p. ej. en un NAS, con Docker) se puede abrir
 desde los demás equipos de la red. No tiene contraseña: no la expongas a internet."""
+import csv
+import io
 import json
 import os
 import re
@@ -287,6 +289,12 @@ def euros(c):
     return "—" if c is None else f"{c / 100:.2f} €".replace(".", ",")
 
 
+def euros_csv(c):
+    """Precio en céntimos como euros para el CSV: 1234 -> '12,34'. Sin el símbolo y
+    con coma decimal, para que la hoja de cálculo lo entienda como número."""
+    return "" if c is None else f"{c / 100:.2f}".replace(".", ",")
+
+
 def _clave_copia(o):
     """Dos ofertas son copias del mismo disco si coinciden tienda, nombre (sin el
     formato entre paréntesis del final: 'Murmur' = 'Murmur (CD)') y formato sin el
@@ -468,6 +476,9 @@ tr.agotado td{color:var(--off)}a{color:var(--accent);text-decoration:none}a:hove
 .copias{color:var(--muted);font-size:12px;margin-left:4px}
 .vacio{padding:10px 16px 14px;color:var(--muted);font-size:14px}
 .pie{color:var(--muted);font-size:13px;margin-top:24px}
+.descargas{display:flex;gap:12px;flex-wrap:wrap;margin:16px 0}
+.descargas a{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;text-decoration:none;cursor:pointer}
+.descargas a:hover{border-color:var(--accent)}
 pre.registro .mal{color:var(--bad)}
 pre.registro{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;font-size:12px;line-height:1.5;white-space:pre-wrap;word-break:break-word;overflow-x:auto}
 .abajo{display:flex;align-items:flex-start;gap:12px;margin-top:24px}.abajo .sin-res{flex:1;margin-top:0}
@@ -931,7 +942,9 @@ def pagina(con, mensaje="", prefs=None, aviso=""):
     h.append(f"<header><h1>{LOGO}<a href='{URL_PROYECTO}' target='_blank' rel='noopener' "
              "title='CD Tracker en GitHub' style='color:inherit;text-decoration:none'>CD Tracker</a>"
              "</h1>"
-             f"<div class='acciones'>{BOTON_TEMA}{boton}</div></header>")
+             f"<div class='acciones'>{BOTON_TEMA}"
+             "<form method='get' action='/exportar'><button title='Descargar la lista de discos y el historial de precios en CSV'>Exportar</button></form>"
+             f"{boton}</div></header>")
     if est["en_curso"]:
         # El texto y la barra los va actualizando el script de abajo
         h.append(f"<div class='progreso' id='progreso'><div class='fila'><span class='txt' id='progreso-txt'>{'Comprobando los vendedores de Discogs…' if est['inventarios'] == 'comprobar' else 'Renovando los inventarios de Discogs…' if est['inventarios'] else texto_progreso}</span>"
@@ -1033,10 +1046,10 @@ def pagina(con, mensaje="", prefs=None, aviso=""):
 CLASES_EXTRA = (("ep", "EPs"), ("directo", "Directos"), ("recopilatorio", "Recopilatorios"))
 
 
-def _pagina_simple(cuerpo):
+def _pagina_simple(cuerpo, titulo="CD Tracker · Buscar por artista"):
     return ("<!doctype html><html lang='es'><head><meta charset='utf-8'>"
             "<meta name='viewport' content='width=device-width,initial-scale=1'>"
-            f"<title>CD Tracker · Buscar por artista</title>{LINKS_ICONOS}{ESTILO}</head><body><main>"
+            f"<title>{escape(titulo)}</title>{LINKS_ICONOS}{ESTILO}</head><body><main>"
             f"<header><h1>{LOGO}<a href='/' style='color:inherit;text-decoration:none'>CD Tracker</a></h1><div class='acciones'>{BOTON_TEMA}</div></header>"
             f"<p class='volver'><a href='/'>← Volver a mi lista</a></p>"
             f"{cuerpo}</main></body></html>")
@@ -1142,6 +1155,73 @@ def pagina_registro(n=300):
     return _pagina_simple(cuerpo)
 
 
+def csv_discos(con):
+    """La lista de discos seguidos (la misma que muestra la web, con su mejor precio
+    ahora mismo) como CSV. Va con ';' como separador y con BOM para que Excel y
+    LibreOffice lo abran bien: los acentos se ven y las comas de los títulos no estorban."""
+    salida = io.StringIO()
+    w = csv.writer(salida, delimiter=";", lineterminator="\r\n")
+    w.writerow(["id", "artista", "título", "año", "añadido", "objetivo (€)", "mejor precio (€)",
+                "tienda del mejor precio", "ofertas", "última búsqueda", "estado"])
+    for d in datos(con):
+        if d["mejor"]:
+            estado = ""   # hay mejor precio con stock: es lo que enseña la web, sin estado que contar
+        elif not d["ultima_busqueda"]:
+            estado = "todavía sin buscar"
+        elif d["ofertas"]:
+            estado = "agotado"
+        elif d["busqueda_incompleta"]:
+            estado = "búsqueda incompleta"
+        else:
+            estado = "sin resultados"
+        w.writerow([d["id"], d["artista"], d["titulo"],
+                    d["anio"] or "",
+                    d["creado"].replace("T", " "),
+                    euros_csv(d["precio_objetivo"]),
+                    euros_csv(d["mejor"]["precio"]) if d["mejor"] else "",
+                    d["mejor"]["tienda"] if d["mejor"] else "",
+                    len(d["ofertas"]),
+                    d["ultima_busqueda"].replace("T", " ") if d["ultima_busqueda"] else "",
+                    estado])
+    return ("\ufeff" + salida.getvalue()).encode("utf-8")
+
+
+def csv_historial(con):
+    """Todo el historial de precios guardado (de todas las ofertas, también las
+    descartadas o de tiendas apagadas) como CSV, en el mismo formato que csv_discos."""
+    salida = io.StringIO()
+    w = csv.writer(salida, delimiter=";", lineterminator="\r\n")
+    w.writerow(["disco", "artista", "título", "tienda", "edición", "fecha", "precio (€)", "en stock"])
+    for r in con.execute(
+            "SELECT d.id AS id, d.artista, d.titulo, o.tienda, o.nombre, p.fecha, p.precio, p.en_stock "
+            "FROM precios p JOIN ofertas o ON o.id = p.oferta_id JOIN discos d ON d.id = o.disco_id "
+            "ORDER BY d.artista COLLATE NOCASE, d.titulo COLLATE NOCASE, d.id, p.fecha"):
+        w.writerow([r["id"], r["artista"], r["titulo"], r["tienda"], r["nombre"],
+                    r["fecha"].replace("T", " "), euros_csv(r["precio"]),
+                    "sí" if r["en_stock"] else "no"])
+    return ("\ufeff" + salida.getvalue()).encode("utf-8")
+
+
+def pagina_exportar(con):
+    n_discos = con.execute("SELECT count(*) FROM discos WHERE sin_resultados IS NULL").fetchone()[0]
+    n_ofertas = con.execute("SELECT count(*) FROM ofertas").fetchone()[0]
+    n_precios = con.execute("SELECT count(*) FROM precios").fetchone()[0]
+    cuerpo = ("<h2>Exportar</h2>"
+              "<p class='vacio'>Dos archivos CSV que se abren con Excel, LibreOffice o cualquier hoja de "
+              "cálculo: la lista de discos con su mejor precio ahora mismo, y todo el historial de precios "
+              "guardado (cada cambio de precio o de stock, de cada oferta).</p>"
+              "<div class='descargas'>"
+              "<a href='/exportar/discos.csv'>Lista de discos (CSV)</a>"
+              "<a href='/exportar/historial.csv'>Historial de precios (CSV)</a></div>"
+              f"<p class='vacio'>Ahora mismo: {n_discos} discos en seguimiento, {n_ofertas} ofertas conocidas "
+              f"y {n_precios} precios en el historial.</p>"
+              "<p class='vacio'>Esta copia es cómoda para mirar o analizar los datos, pero no es la copia de "
+              "seguridad completa: para restaurar CD Tracker tal cual está hace falta la carpeta "
+              "<code>datos</code> (la base de datos, con las portadas), que es la que hay que incluir en las "
+              "copias de seguridad del NAS.</p>")
+    return _pagina_simple(cuerpo, titulo="CD Tracker · Exportar")
+
+
 class Servidor(ThreadingHTTPServer):
     def handle_error(self, request, client_address):
         """Un fallo al atender una página va al registro (con el número de ficheros abiertos), no solo a la consola."""
@@ -1180,6 +1260,15 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(b)))
         self.end_headers()
         self.wfile.write(b)
+
+    def _csv(self, archivo, cuerpo):
+        self.send_response(200)
+        self.send_header("Content-Type", "text/csv; charset=utf-8")
+        self.send_header("Content-Disposition", f"attachment; filename=\"{archivo}\"")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(cuerpo)))
+        self.end_headers()
+        self.wfile.write(cuerpo)
 
     def _portada(self, disco_id):
         ruta = db.ruta_portada(disco_id)
@@ -1252,6 +1341,20 @@ class Handler(BaseHTTPRequestHandler):
         q = urllib.parse.parse_qs(u.query)
         if u.path == "/registro":
             return self._html(pagina_registro())
+        if u.path == "/exportar":
+            con = db.conectar()
+            try:
+                return self._html(pagina_exportar(con))
+            finally:
+                con.close()
+        m = re.fullmatch(r"/exportar/(discos|historial)\.csv", u.path)
+        if m:
+            con = db.conectar()
+            try:
+                cuerpo = csv_discos(con) if m[1] == "discos" else csv_historial(con)
+            finally:
+                con.close()
+            return self._csv(f"cdtracker-{m[1]}-{db.ahora()[:10]}.csv", cuerpo)
         if u.path == "/artista":
             con = db.conectar()
             try:
