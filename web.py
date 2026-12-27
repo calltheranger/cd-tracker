@@ -513,7 +513,6 @@ td.quitar{width:1%;padding-left:4px}td.quitar button{color:var(--off);font-size:
 tr.agotado td{color:var(--off)}a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
 .copias{color:var(--muted);font-size:12px;margin-left:4px}
 .vacio{padding:10px 16px 14px;color:var(--muted);font-size:14px}
-.pie{color:var(--muted);font-size:13px;margin-top:24px}
 .descargas{display:flex;gap:12px;flex-wrap:wrap;margin:16px 0}
 .descargas a{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;text-decoration:none;cursor:pointer}
 .descargas a:hover{border-color:var(--accent)}
@@ -526,9 +525,11 @@ tr.agotado td{color:var(--off)}a{color:var(--accent);text-decoration:none}a:hove
 .cambios li:first-child{border-top:0}
 pre.registro .mal{color:var(--bad)}
 pre.registro{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;font-size:12px;line-height:1.5;white-space:pre-wrap;word-break:break-word;overflow-x:auto}
-.abajo{display:flex;align-items:flex-start;gap:12px;margin-top:24px}.abajo .sin-res{flex:1;margin-top:0}
-.abajo .subir{margin-left:auto;color:var(--muted);font-size:14px;white-space:nowrap;text-decoration:none}.abajo .subir:hover{color:var(--ink)}
-.sin-res{margin-top:24px;font-size:14px}.sin-res summary{cursor:pointer;color:var(--muted)}.sin-res summary:hover{color:var(--ink)}
+.abajo{display:flex;align-items:flex-start;gap:12px;margin-top:24px;flex-wrap:wrap;justify-content:flex-end}
+.abajo .actualizacion{color:var(--muted);font-size:14px;white-space:nowrap}
+.abajo .registro{font-size:14px;white-space:nowrap}
+.abajo .subir{color:var(--muted);font-size:14px;white-space:nowrap;text-decoration:none}.abajo .subir:hover{color:var(--ink)}
+.sin-res{margin-top:12px;font-size:14px}.sin-res summary{cursor:pointer;color:var(--muted)}.sin-res summary:hover{color:var(--ink)}
 .sin-res .nota{color:var(--muted);font-size:13px;margin:8px 0}.sin-res ul{list-style:none;margin:0;padding:0;
 background:var(--card);border:1px solid var(--line);border-radius:12px}
 .sin-res li{display:flex;align-items:center;gap:6px;padding:8px 10px 8px 16px;border-top:1px solid var(--line)}
@@ -1247,10 +1248,17 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
                      f"<input type='hidden' name='id' value='{o['id']}'>"
                      f"<button class='link' title='Descartar esta edición: no es la que buscas'>✕</button></form></td></tr>")
         h.append(f"</table></div>{recuperar(d)}</section>")
-    h.append("<div class='abajo'>" + lista_sin_resultados(con)
+    # La hora exacta vuelve al pie (la etiqueta de la cabecera es relativa, con la
+    # hora exacta solo en el tooltip). Registro como enlace normal, en azul. Las
+    # búsquedas sin resultado van debajo de la fila, a lo ancho de la página otra vez.
+    h.append("<div class='abajo'>"
+             + f"<span class='actualizacion'>Última actualización: {escape(ult.replace('T', ' ')) if ult else 'nunca'}.</span>"
+             + "<a class='registro' href='/registro' title='Últimas líneas del registro de búsquedas'>Registro</a>"
              + "<a class='subir' href='#' title='Volver arriba' "
                "onclick=\"window.scrollTo({top:0,behavior:'smooth'});return false\">↑ Subir</a></div>")
-    h.append(f"<p class='pie'>Última actualización: {escape(ult.replace('T', ' ')) if ult else 'nunca'}. <a href='/registro'>Registro</a></p>")
+    sin_res = lista_sin_resultados(con)
+    if sin_res:
+        h.append(sin_res)
     if discos:
         h.append(f"<script>{JS_BUSCAR % len(discos)}</script>")
     h.append(f"<script>{JS_LIMPIAR}</script>")  # después del buscador: así ve el texto que este recupera

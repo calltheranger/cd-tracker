@@ -260,12 +260,26 @@ class PruebasWeb(unittest.TestCase):
             return re.search(rf"value='{clave}'.*?<span class='cuenta[^']*'[^>]*>(\d+/\d+)</span>", html, re.S).group(1)
         self.assertEqual([cuenta("Disco 100"), cuenta("Tremolo"), cuenta("Rotor Discos")], ["2/3", "1/3", "0/3"])
 
-    def test_el_pie_ya_no_lleva_el_resumen_de_tiempos(self):
+    def test_el_registro_y_la_ultima_actualizacion_en_la_fila_de_utilidades(self):
         db.anadir_disco(self.con, "Low", "Secret Name")
-        pie = re.search(r"<p class='pie'>(.*?)</p>", web.pagina(self.con)).group(1)
-        self.assertEqual(pie, "Última actualización: nunca. <a href='/registro'>Registro</a>")
+        html = web.pagina(self.con)
+        self.assertNotIn("class='pie'", html)   # el pie como párrafo propio ya no existe
+        fila = html.index("class='abajo'")
+        self.assertLess(fila, html.index("class='actualizacion'"))
+        self.assertIn("Última actualización: nunca.", html)
+        self.assertLess(html.index("class='actualizacion'"), html.index("class='registro' href='/registro'"))
+        self.assertLess(html.index("class='registro'"), html.index("class='subir'"))
 
-    def test_la_frescura_sale_junto_al_tema_y_no_en_el_pie(self):
+    def test_las_busquedas_sin_resultado_debajo_de_la_fila_de_utilidades(self):
+        i = db.anadir_disco(self.con, "Low", "Secret Name")
+        db.apartar_sin_resultados(self.con, i)
+        html = web.pagina(self.con)
+        fila = html.index("class='abajo'")
+        detalle = html.index("<details class='sin-res' id='sin-resultados'>")
+        # la fila se cierra antes del bloque: ya no va apretado dentro de ella, ocupa todo el ancho
+        self.assertLess(html.index("</div>", fila), detalle)
+
+    def test_la_frescura_sale_junto_al_tema_y_solo_una_vez(self):
         i = db.anadir_disco(self.con, "Low", "Secret Name")
         self.con.execute("UPDATE discos SET ultima_busqueda=? WHERE id=?",
                          ((datetime.now() - timedelta(hours=3)).isoformat(timespec="seconds"), i))
@@ -274,15 +288,14 @@ class PruebasWeb(unittest.TestCase):
         self.assertRegex(html, r"<span class='actualizado' title='Última actualización: "
                                r"[^']*'>Actualizado hace 3 h</span>")
         self.assertLess(html.index("class='actualizado'"), html.index("id='tema'"))
-        pie = re.search(r"<p class='pie'>(.*?)</p>", html).group(1)
-        self.assertNotIn("hace 3 h", pie)   # el pie sigue llevando la fecha exacta
+        self.assertEqual(html.count("Actualizado hace 3 h"), 1)   # solo en la cabecera
 
     def test_sin_busquedas_no_hay_etiqueta_de_frescura(self):
         db.anadir_disco(self.con, "Low", "Secret Name")
         html = web.pagina(self.con)
         self.assertNotIn("class='actualizado'", html)
-        pie = re.search(r"<p class='pie'>(.*?)</p>", html).group(1)
-        self.assertEqual(pie, "Última actualización: nunca. <a href='/registro'>Registro</a>")
+        self.assertIn("Última actualización: nunca.", html)   # el pie sí dice la verdad
+        self.assertNotIn("Actualizado", html)
 
     def test_exportar_es_un_icono_con_etiqueta_para_lectores(self):
         db.anadir_disco(self.con, "Low", "Secret Name")
