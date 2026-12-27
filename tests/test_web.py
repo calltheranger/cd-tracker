@@ -99,9 +99,19 @@ class PruebasWeb(unittest.TestCase):
     def test_buscadores_con_nombres_distintos(self):
         db.anadir_disco(self.con, "Low", "Secret Name")
         h = web.pagina(self.con)
-        self.assertIn("Busca un artista y elige sus discos", h)
+        self.assertIn("Buscar la discografía de un artista en MusicBrainz", h)
         self.assertIn("Filtrar mi lista por artista", h)
         self.assertNotIn("placeholder='Buscar artista…'", h)
+
+    def test_discografia_plegada_detras_del_formulario_de_anadir(self):
+        h = web.pagina(self.con)
+        # Una sola tarjeta: «Añadir» a mano primero; la búsqueda de discografías
+        # queda plegada en un desplegable debajo, con su nota de para qué sirve.
+        detalles = h[h.index("<details class='discografia'>"):]
+        self.assertLess(h.index("action='/anadir'"), h.index("<details class='discografia'>"))
+        self.assertIn("<summary>Buscar la discografía de un artista en MusicBrainz</summary>", detalles)
+        self.assertIn("placeholder='Nombre del artista…'", detalles)
+        self.assertIn("Ver discografía", detalles)
 
     def test_varios_candidatos_muestra_lista(self):
         self.buscar.return_value = [LOW, OTRO]

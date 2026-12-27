@@ -438,7 +438,8 @@ button{border:1px solid var(--line);background:var(--card);color:var(--ink);bord
 button:hover{border-color:var(--accent)}button.primario{background:var(--accent);border-color:var(--accent);color:var(--bg)}
 button.parar{background:var(--bad);border-color:var(--bad);color:var(--bg)}button.parar:disabled{cursor:default;opacity:.7}
 button.link{border:none;background:none;color:var(--muted);padding:2px 6px;font-size:13px}button.link:hover{color:var(--ink)}
-.anadir{display:flex;gap:8px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:22px}
+.anadir{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:22px}
+.anadir form{display:flex;gap:8px;flex-wrap:wrap}
 .anadir input{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:6px 10px;flex:1 1 160px;min-width:0}
 .artista-fila{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
 .artista-fila img,.artista-fila .sin-portada{width:56px;height:56px;flex:none;border-radius:6px;object-fit:cover;background:var(--line)}
@@ -450,6 +451,14 @@ button.link{border:none;background:none;color:var(--muted);padding:2px 6px;font-
 .artista-lista .a{color:var(--muted);font-size:13px}
 @media(max-width:600px){.artista-fila{flex-wrap:wrap}.artista-fila .t{flex-basis:calc(100% - 70px)}}
 .anadir .caja{flex:1 1 160px}.anadir .caja input{flex:1;padding-right:30px}
+/* La búsqueda de discografías (MusicBrainz), plegada dentro de la tarjeta de añadir */
+.discografia{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}
+.discografia summary{cursor:pointer;color:var(--muted);font-size:13px;list-style:none;padding:2px 0}
+.discografia summary::-webkit-details-marker{display:none}
+.discografia summary::after{content:" ▾"}.discografia[open] summary::after{content:" ▴"}
+.discografia summary:hover{color:var(--ink)}
+.discografia form{margin-top:10px}
+.discografia .nota{flex-basis:100%;color:var(--muted);font-size:12px;margin:8px 0 0}
 .caja{position:relative;display:flex;min-width:0}
 .caja input::-webkit-search-cancel-button{display:none}
 .limpiar{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:22px;height:22px;padding:0;border:0;border-radius:50%;background:none;color:var(--muted);font-size:15px;line-height:22px;cursor:pointer}
@@ -1113,17 +1122,24 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
         h.append(caja_mensaje(mensaje, "msg"))
     if aviso:
         h.append(caja_mensaje(aviso, "aviso", segundos=3))
-    h.append("<form class='anadir' method='post' action='/anadir'>"
+    # Una sola tarjeta: «Añadir» a mano primero; la búsqueda de discografías
+    # (MusicBrainz, con portadas y años) queda plegada debajo, a un clic.
+    h.append("<div class='anadir'>"
+             "<form method='post' action='/anadir'>"
              "<div class='caja'><input name='artista' placeholder='Artista' aria-label='Artista' required><button type='button' class='limpiar' title='Borrar' aria-label='Borrar' hidden>✕</button></div>"
              "<div class='caja'><input name='titulo' placeholder='Título del disco' aria-label='Título del disco' required><button type='button' class='limpiar' title='Borrar' aria-label='Borrar' hidden>✕</button></div>"
-             "<button>Añadir</button></form>")
-    # Al enviar, el botón dice «Buscando…»: MusicBrainz tarda unos segundos y así no
-    # se pulsa otra vez (lo que además cortaría la respuesta en curso).
-    h.append("<form class='anadir' method='get' action='/artista' "
+             "<button>Añadir</button></form>"
+             "<details class='discografia'>"
+             "<summary>Buscar la discografía de un artista en MusicBrainz</summary>"
+             # Al enviar, el botón dice «Buscando…»: MusicBrainz tarda unos segundos y así no
+             # se pulsa otra vez (lo que además cortaría la respuesta en curso).
+             "<form method='get' action='/artista' "
              "onsubmit=\"var b=this.querySelector('.ir');b.disabled=true;b.textContent='Buscando…'\">"
-             "<div class='caja'><input name='q' placeholder='Busca un artista y elige sus discos para seguirlos…' "
+             "<div class='caja'><input name='q' placeholder='Nombre del artista…' "
              "aria-label='Buscar un artista y ver su discografía' required><button type='button' class='limpiar' title='Borrar' aria-label='Borrar' hidden>✕</button></div>"
-             "<button class='ir'>Ver discografía</button></form>")
+             "<button class='ir'>Ver discografía</button>"
+             "<p class='nota'>Con portadas, año y selección por lote: útil para seguir varios discos de golpe.</p>"
+             "</form></details></div>")
     if not discos:
         # Sin discos no hace falta el buscador, pero sí poder elegir las tiendas antes de empezar
         h.append(f"<div class='buscar'>{panel_tiendas(apagadas, encontrados, total)}</div>")
