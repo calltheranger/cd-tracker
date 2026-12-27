@@ -5,6 +5,7 @@ import unittest
 import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import datetime, timedelta
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
@@ -264,6 +265,33 @@ class PruebasWeb(unittest.TestCase):
         pie = re.search(r"<p class='pie'>(.*?)</p>", web.pagina(self.con)).group(1)
         self.assertEqual(pie, "Última actualización: nunca. <a href='/registro'>Registro</a>")
 
+    def test_la_frescura_sale_junto_al_tema_y_no_en_el_pie(self):
+        i = db.anadir_disco(self.con, "Low", "Secret Name")
+        self.con.execute("UPDATE discos SET ultima_busqueda=? WHERE id=?",
+                         ((datetime.now() - timedelta(hours=3)).isoformat(timespec="seconds"), i))
+        self.con.commit()
+        html = web.pagina(self.con)
+        self.assertRegex(html, r"<span class='actualizado' title='Última actualización: "
+                               r"[^']*'>Actualizado hace 3 h</span>")
+        self.assertLess(html.index("class='actualizado'"), html.index("id='tema'"))
+        pie = re.search(r"<p class='pie'>(.*?)</p>", html).group(1)
+        self.assertNotIn("hace 3 h", pie)   # el pie sigue llevando la fecha exacta
+
+    def test_sin_busquedas_no_hay_etiqueta_de_frescura(self):
+        db.anadir_disco(self.con, "Low", "Secret Name")
+        html = web.pagina(self.con)
+        self.assertNotIn("class='actualizado'", html)
+        pie = re.search(r"<p class='pie'>(.*?)</p>", html).group(1)
+        self.assertEqual(pie, "Última actualización: nunca. <a href='/registro'>Registro</a>")
+
+    def test_exportar_es_un_icono_con_etiqueta_para_lectores(self):
+        db.anadir_disco(self.con, "Low", "Secret Name")
+        html = web.pagina(self.con)
+        self.assertIn("aria-label='Exportar en CSV'", html)
+        self.assertNotIn(">Exportar</button>", html)
+        self.assertIn("<svg viewBox='0 0 24 24'", html)
+        self.assertLess(html.index("action='/exportar'"), html.index("action='/actualizar'"))
+
     def test_enlace_a_busquedas_sin_resultado(self):
         db.anadir_disco(self.con, "Low", "Things We Lost in the Fire")
         self.assertNotIn("href='#sin-resultados'", web.pagina(self.con))
@@ -415,6 +443,25 @@ class PruebasTemporizador(unittest.TestCase):
         self.assertIsNone(act.estado()["transcurrido"])
         act._estado.update(en_curso=True, inicio=web.time.time() - 125)
         self.assertGreaterEqual(act.estado()["transcurrido"], 125)
+
+
+class PruebasHaceTxt(unittest.TestCase):
+    AHORA = datetime(2026, 12, 27, 12, 0, 0)
+
+    def test_granularidad_de_la_frescura(self):
+        casos = [(None, ""), ("", ""),
+                 ("2026-12-27T12:00:30", "ahora mismo"),
+                 ("2026-12-27T11:40:00", "hace 20 min"),
+                 ("2026-12-27T09:00:00", "hace 3 h"),
+                 ("2026-12-26T12:00:00", "hace 1 día"),
+                 ("2026-12-25T12:00:00", "hace 2 días"),
+                 ("2026-11-20T12:00:00", "hace más de un mes")]
+        for ult, esperado in casos:
+            self.assertEqual(web.hace_txt(ult, ahora=self.AHORA), esperado, msg=repr(ult))
+
+    def test_un_reloj_atrasado_da_ahora_mismo_y_no_un_error(self):
+        futuro = (self.AHORA + timedelta(minutes=5)).isoformat(timespec="seconds")
+        self.assertEqual(web.hace_txt(futuro, ahora=self.AHORA), "ahora mismo")
 
 
 if __name__ == "__main__":

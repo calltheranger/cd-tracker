@@ -280,6 +280,27 @@ def _registrar(mensaje):
         registro.log.info(mensaje)
 
 
+def hace_txt(ult, ahora=None):
+    """Frescura de los datos, para la etiqueta «Actualizado…» de la cabecera:
+    '2026-12-27T09:14:32' -> 'hace 5 min' / 'hace 3 h' / 'hace 2 días'. None -> ''.
+    Reloj del móvil por detrás o por delante (o un segundo recién buscado):
+    todo lo que no llegue al minuto es 'ahora mismo'."""
+    if not ult:
+        return ""
+    m = int(((ahora or datetime.now()) - datetime.fromisoformat(ult)).total_seconds() // 60)
+    if m < 1:
+        return "ahora mismo"
+    if m < 60:
+        return f"hace {m} min"
+    h = m // 60
+    if h < 24:
+        return f"hace {h} h"
+    d = h // 24
+    if d < 30:
+        return f"hace {d} día" + ("s" if d > 1 else "")
+    return "hace más de un mes"
+
+
 def tiempo_txt(segundos):
     """12 -> '0:12', 135 -> '2:15', 3725 -> '1:02:05' (igual que en JS_PROGRESO)."""
     s = int(max(segundos, 0))
@@ -413,6 +434,12 @@ JS_TEMA = """
 })();
 """
 BOTON_TEMA = "<button type='button' id='tema' class='tema' onclick='cambiarTema()' title='Cambiar a tema oscuro'>☾</button>"
+# Exportar como símbolo (flecha descargando a una bandeja): queda igual que el
+# botón del tema, deja el valor «Exportar» para el tooltip y el lector de pantalla.
+ICONO_EXPORTAR = ("<svg viewBox='0 0 24 24' width='16' height='16' fill='none' stroke='currentColor' "
+                  "stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>"
+                  "<path d='M12 15V3'/><path d='M7 10l5 5 5-5'/>"
+                  "<path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/></svg>")
 
 LINKS_ICONOS = ("<link rel='icon' href='/favicon.ico' sizes='48x48'>"
                 "<link rel='icon' href='/iconos/favicon.svg' type='image/svg+xml'>"
@@ -517,8 +544,11 @@ button:disabled{opacity:.6;cursor:default}
 .progreso .tiempo{white-space:nowrap;font-variant-numeric:tabular-nums}
 .progreso .barra{height:6px;background:var(--line);border-radius:99px;overflow:hidden}
 .progreso .barra div{height:100%;width:0;background:var(--accent);border-radius:99px;transition:width .4s}
-.acciones{display:flex;align-items:center;gap:14px}
+.acciones{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 button.tema{padding:5px 9px;line-height:1;font-size:17px}
+button.icono{padding:5px 8px;line-height:1}
+button.icono svg{display:block}
+.actualizado{color:var(--muted);font-size:13px;white-space:nowrap}
 .vista{display:flex;justify-content:space-between;align-items:center;gap:10px 18px;flex-wrap:wrap;
 font-size:14px;margin:-6px 2px 14px}
 .vista .orden,.vista .filtros{display:flex;align-items:center;gap:4px 16px;flex-wrap:wrap}
@@ -1106,11 +1136,18 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
              if est["en_curso"]
              else "<form method='post' action='/actualizar'><button class='primario'>Actualizar</button></form>")
     mostrados = f"{len(discos)} en seguimiento"
+    # Frescura de los datos: una etiqueta discreta junto al botón del tema, con la
+    # hora exacta en el tooltip (el pie la mantiene también en texto plano).
+    ult = con.execute("SELECT max(ultima_busqueda) FROM discos").fetchone()[0]
+    fresco = hace_txt(ult)
+    etiqueta = (f"<span class='actualizado' title='Última actualización: {escape(ult.replace('T', ' '))}'>"
+                f"Actualizado {fresco}</span>") if fresco else ""
     h.append(f"<header><h1>{LOGO}<a href='{URL_PROYECTO}' target='_blank' rel='noopener' "
              "title='CD Tracker en GitHub' style='color:inherit;text-decoration:none'>CD Tracker</a>"
              "</h1>"
-             f"<div class='acciones'>{BOTON_TEMA}"
-             "<form method='get' action='/exportar'><button title='Descargar la lista de discos y el historial de precios en CSV'>Exportar</button></form>"
+             f"<div class='acciones'>{etiqueta}{BOTON_TEMA}"
+             f"<form method='get' action='/exportar'><button class='icono' aria-label='Exportar en CSV' "
+             f"title='Descargar la lista de discos y el historial de precios en CSV'>{ICONO_EXPORTAR}</button></form>"
              f"{boton}</div></header>")
     if est["en_curso"]:
         # El texto y la barra los va actualizando el script de abajo
@@ -1122,6 +1159,11 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
         h.append(caja_mensaje(mensaje, "msg"))
     if aviso:
         h.append(caja_mensaje(aviso, "aviso", segundos=3))
+    # Lo que ha cambiado desde la última visita, arriba del todo: es lo primero que
+    # se mira al volver. Sin discos no puede haber cambios y no se pinta nada.
+    caja = caja_cambios(con, visita)
+    if caja:
+        h.append(caja)
     # Una sola tarjeta: «Añadir» a mano primero; la búsqueda de discografías
     # (MusicBrainz, con portadas y años) queda plegada debajo, a un clic.
     h.append("<div class='anadir'>"
@@ -1151,9 +1193,6 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
                  f"</div>{panel_tiendas(apagadas, encontrados, total)}</div>")
         h.append(barra_vista(prefs, n_agotados, mostrados, len(sin_resultado)))
         h.append(barra_tiendas(prefs, por_tienda, apagadas))
-        caja = caja_cambios(con, visita)   # qué ha cambiado desde la última visita
-        if caja:
-            h.append(caja)
         if not filas:
             h.append("<p class='vacio'>Ningún disco tiene resultados con estos filtros.</p>")
         h.append("<p class='vacio' id='buscar-nada' hidden>Ningún disco de ese artista con estos filtros.</p>")
@@ -1211,7 +1250,6 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
     h.append("<div class='abajo'>" + lista_sin_resultados(con)
              + "<a class='subir' href='#' title='Volver arriba' "
                "onclick=\"window.scrollTo({top:0,behavior:'smooth'});return false\">↑ Subir</a></div>")
-    ult = con.execute("SELECT max(ultima_busqueda) FROM discos").fetchone()[0]
     h.append(f"<p class='pie'>Última actualización: {escape(ult.replace('T', ' ')) if ult else 'nunca'}. <a href='/registro'>Registro</a></p>")
     if discos:
         h.append(f"<script>{JS_BUSCAR % len(discos)}</script>")
