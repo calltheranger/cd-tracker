@@ -344,23 +344,23 @@ class PruebasWeb(unittest.TestCase):
         # la fila se cierra antes del bloque: ya no va apretado dentro de ella, ocupa todo el ancho
         self.assertLess(html.index("</div>", fila), detalle)
 
-    def test_la_frescura_sale_junto_al_tema_y_solo_una_vez(self):
+    def test_la_frescura_va_dentro_del_boton_actualizar(self):
         i = db.anadir_disco(self.con, "Low", "Secret Name")
         self.con.execute("UPDATE discos SET ultima_busqueda=? WHERE id=?",
                          ((datetime.now() - timedelta(hours=3)).isoformat(timespec="seconds"), i))
         self.con.commit()
         html = web.pagina(self.con)
-        self.assertRegex(html, r"<span class='actualizado' title='Última actualización: "
-                               r"[^']*'>Actualizado hace 3 h</span>")
-        self.assertLess(html.index("class='actualizado'"), html.index("id='tema'"))
-        self.assertEqual(html.count("Actualizado hace 3 h"), 1)   # solo en la cabecera
+        self.assertRegex(html, r"<button class='primario actualizar' title='Última actualización: "
+                               r"[^']*'>Actualizar <span class='cuando'>· hace 3 h</span></button>")
+        self.assertNotIn("class='actualizado'", html)   # la etiqueta suelta ya no existe
+        self.assertEqual(html.count("hace 3 h"), 1)     # solo en el botón
 
-    def test_sin_busquedas_no_hay_etiqueta_de_frescura(self):
+    def test_sin_busquedas_el_boton_no_lleva_frescura(self):
         db.anadir_disco(self.con, "Low", "Secret Name")
         html = web.pagina(self.con)
-        self.assertNotIn("class='actualizado'", html)
+        self.assertIn("<button class='primario actualizar'>Actualizar</button>", html)
+        self.assertNotIn("class='cuando'", html)        # sin dato, sin apéndice
         self.assertIn("Última actualización: nunca.", html)   # el pie sí dice la verdad
-        self.assertNotIn("Actualizado", html)
 
     def test_exportar_es_un_icono_con_etiqueta_para_lectores(self):
         db.anadir_disco(self.con, "Low", "Secret Name")

@@ -574,7 +574,7 @@ button:disabled{opacity:.6;cursor:default}
 button.tema{padding:5px 9px;line-height:1;font-size:17px}
 button.icono{padding:5px 8px;line-height:1}
 button.icono svg{display:block}
-.actualizado{color:var(--muted);font-size:13px;white-space:nowrap}
+.actualizar .cuando{font-size:12px;opacity:.72}
 .vista{display:flex;justify-content:space-between;align-items:center;gap:10px 18px;flex-wrap:wrap;
 font-size:14px;margin:-6px 2px 14px}
 .vista .orden,.vista .filtros{display:flex;align-items:center;gap:4px 16px;flex-wrap:wrap}
@@ -1157,21 +1157,24 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
          f"<meta name='viewport' content='width=device-width,initial-scale=1'>"
          f"<title>CD Tracker</title>{LINKS_ICONOS}{ESTILO}</head><body><main>"]
     texto_progreso = "Buscando…" if est["rastreando"] else "Actualizando…"
-    boton = ("<form method='post' action='/parar'>"
-             "<button class='primario parar' title='Dejar de buscar; lo que quede en cola se descarta'>Parar</button></form>"
-             if est["en_curso"]
-             else "<form method='post' action='/actualizar'><button class='primario'>Actualizar</button></form>")
-    mostrados = f"{len(discos)} en seguimiento"
-    # Frescura de los datos: una etiqueta discreta junto al botón del tema, con la
-    # hora exacta en el tooltip (el pie la mantiene también en texto plano).
+    # Frescura de los datos: dentro del botón al que explica. El texto relativo se ve
+    # («Actualizar · hace 3 h») y la hora exacta queda en el tooltip del propio botón;
+    # el pie la mantiene además en texto plano. Sin búsquedas aún, botón limpio.
     ult = con.execute("SELECT max(ultima_busqueda) FROM discos").fetchone()[0]
     fresco = hace_txt(ult)
-    etiqueta = (f"<span class='actualizado' title='Última actualización: {escape(ult.replace('T', ' '))}'>"
-                f"Actualizado {fresco}</span>") if fresco else ""
+    if est["en_curso"]:
+        boton = ("<form method='post' action='/parar'>"
+                 "<button class='primario parar' title='Dejar de buscar; lo que quede en cola se descarta'>Parar</button></form>")
+    else:
+        cuando = f" <span class='cuando'>· {fresco}</span>" if fresco else ""
+        titulo = f" title='Última actualización: {escape(ult.replace('T', ' '))}'" if fresco else ""
+        boton = (f"<form method='post' action='/actualizar'>"
+                 f"<button class='primario actualizar'{titulo}>Actualizar{cuando}</button></form>")
+    mostrados = f"{len(discos)} en seguimiento"
     h.append(f"<header><h1>{LOGO}<a href='{URL_PROYECTO}' target='_blank' rel='noopener' "
              "title='CD Tracker en GitHub' style='color:inherit;text-decoration:none'>CD Tracker</a>"
              "</h1>"
-             f"<div class='acciones'>{etiqueta}{BOTON_TEMA}"
+             f"<div class='acciones'>{BOTON_TEMA}"
              f"<form method='get' action='/exportar'><button class='icono' aria-label='Exportar en CSV' "
              f"title='Descargar la lista de discos y el historial de precios en CSV'>{ICONO_EXPORTAR}</button></form>"
              f"{boton}</div></header>")
