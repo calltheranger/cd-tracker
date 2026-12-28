@@ -260,6 +260,41 @@ class PruebasWeb(unittest.TestCase):
             return re.search(rf"value='{clave}'.*?<span class='cuenta[^']*'[^>]*>(\d+/\d+)</span>", html, re.S).group(1)
         self.assertEqual([cuenta("Disco 100"), cuenta("Tremolo"), cuenta("Rotor Discos")], ["2/3", "1/3", "0/3"])
 
+    def test_la_mejor_oferta_con_stock_va_marcada_en_su_fila(self):
+        def oferta(precio, tienda, stock=True):
+            db.guardar_oferta(self.con, d, {"tienda": tienda, "producto_id": "1", "nombre": "x", "url": "u",
+                                            "formato": "CD", "sello": None, "precio": precio, "en_stock": stock})
+        d = db.anadir_disco(self.con, "Low", "Secret Name")
+        oferta(1245, "Tapiman")                        # con stock, cara
+        oferta(850, "Revolver")                        # con stock, barata: la ganadora
+        oferta(500, "Tremolo", stock=False)            # más barata aún, pero agotada: no cuenta
+        self.con.commit()
+        html = web.pagina(self.con)
+        self.assertEqual(html.count("class='ganadora'"), 1)
+        self.assertIn("title='La oferta más barata con stock ahora mismo'", html)   # el motivo, al pasar el ratón
+        inicio = html.index("class='ganadora'")
+        self.assertIn("8,50", html[inicio:html.index("</tr>", inicio)])   # la marcada es la barata, no la cara
+
+    def test_con_una_sola_edicion_no_se_marca_ninguna(self):
+        d = db.anadir_disco(self.con, "Talk Talk", "Spirit of Eden")
+        db.guardar_oferta(self.con, d, {"tienda": "Revolver", "producto_id": "1", "nombre": "x", "url": "u",
+                                        "formato": "CD", "sello": None, "precio": 2495, "en_stock": True})
+        self.con.commit()
+        html = web.pagina(self.con)
+        self.assertNotIn("class='ganadora'", html)   # con una sola fila no hay nada que comparar
+
+    def test_con_agotados_a_la_vista_la_ganadora_es_la_mas_barata_con_stock(self):
+        d = db.anadir_disco(self.con, "Low", "Secret Name")
+        db.guardar_oferta(self.con, d, {"tienda": "Tapiman", "producto_id": "1", "nombre": "x", "url": "u",
+                                        "formato": "CD", "sello": None, "precio": 850, "en_stock": False})
+        db.guardar_oferta(self.con, d, {"tienda": "Revolver", "producto_id": "2", "nombre": "x", "url": "u",
+                                        "formato": "CD", "sello": None, "precio": 1245, "en_stock": True})
+        self.con.commit()
+        html = web.pagina(self.con, prefs=web.leer_preferencias("agotados=1"))
+        self.assertEqual(html.count("class='ganadora'"), 1)
+        inicio = html.index("class='ganadora'")
+        self.assertIn("12,45", html[inicio:html.index("</tr>", inicio)])   # la agotada más barata no se marca
+
     def test_el_registro_y_la_ultima_actualizacion_en_la_fila_de_utilidades(self):
         db.anadir_disco(self.con, "Low", "Secret Name")
         html = web.pagina(self.con)

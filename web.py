@@ -448,11 +448,11 @@ LINKS_ICONOS = ("<link rel='icon' href='/favicon.ico' sizes='48x48'>"
 
 # Colores del tema oscuro: se usan dos veces (tema del sistema y tema elegido a mano)
 OSCURO = ("color-scheme:dark;--bg:#141416;--card:#1e1e21;--ink:#ececee;--muted:#9a9aa0;--line:#2e2e33;--accent:#8fb3ec;"
-          "--ok:#6fd3a0;--bad:#f0877e;--ok-bg:#163326;--warn:#f0b866;--warn-bg:#3a2a10;--off:#6a6a70")
+          "--ok:#6fd3a0;--bad:#f0877e;--ok-bg:#163326;--warn:#f0b866;--warn-bg:#3a2a10;--mejor:rgba(143,179,236,.10);--off:#6a6a70")
 
 CSS = """
 :root{color-scheme:light;--bg:#f6f5f2;--card:#fff;--ink:#1d1d1f;--muted:#6b6b70;--line:#e4e2dd;--accent:#2f5d9e;
---ok:#1f7a4d;--bad:#c0291f;--ok-bg:#e3f3ea;--warn:#9a5b00;--warn-bg:#fdf0d9;--off:#a0a0a5}
+--ok:#1f7a4d;--bad:#c0291f;--ok-bg:#e3f3ea;--warn:#9a5b00;--warn-bg:#fdf0d9;--mejor:rgba(47,93,158,.08);--off:#a0a0a5}
 @media (prefers-color-scheme:dark){:root:not([data-tema=claro]){@@OSCURO@@}}
 :root[data-tema=oscuro]{@@OSCURO@@}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);
@@ -511,6 +511,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 td.quitar{width:1%;padding-left:4px}td.quitar button{color:var(--off);font-size:13px}td.quitar button:hover{color:var(--ink)}
 .descartadas{padding:6px 16px 12px;color:var(--muted);font-size:13px}.descartadas button{font-size:13px}
 tr.agotado td{color:var(--off)}a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+tr.ganadora td{background:var(--mejor)}tr.ganadora td.num{font-weight:600}
 .copias{color:var(--muted);font-size:12px;margin-left:4px}
 .vacio{padding:10px 16px 14px;color:var(--muted);font-size:14px}
 .descargas{display:flex;gap:12px;flex-wrap:wrap;margin:16px 0}
@@ -1237,7 +1238,12 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
                  "<th class='num'>Precio</th><th></th></tr>")
         for o in visibles:
             stock = "" if o["en_stock"] else " <span class='chip obj'>agotado</span>"
-            h.append(f"<tr class='{'' if o['en_stock'] else 'agotado'}'>"
+            # La ganadora es la que enseña el precio grande de la cabecera; solo se señala
+            # con más de una edición a la vista (con una sola no hay nada que comparar).
+            gana = m is not None and len(visibles) > 1 and o["id"] == m["id"]
+            clase = "ganadora" if gana else ("" if o["en_stock"] else "agotado")
+            titulo = " title='La oferta más barata con stock ahora mismo'" if gana else ""
+            h.append(f"<tr class='{clase}'{titulo}>"
                      f"<td>{enlace_tienda(o['tienda'])}</td>"
                      f"<td><a href='{escape(o['url'])}' target='_blank' rel='noopener'>{escape(o['nombre'])}</a>{stock}"
                      + (f" <span class='copias' title='Hay más ejemplares de este disco en la tienda; se muestra el más barato'>"
