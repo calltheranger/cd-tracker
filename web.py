@@ -12,6 +12,7 @@ import sqlite3
 import threading
 import time
 import urllib.parse
+import zlib
 from datetime import datetime, timedelta
 from html import escape
 from http.cookies import SimpleCookie
@@ -311,6 +312,20 @@ def euros(c):
     return "—" if c is None else f"{c / 100:.2f} €".replace(".", ",")
 
 
+def precio(c):
+    """El precio para la página: la cifra y el símbolo por separado, para que el €
+    vaya más pequeño y apagado (clase .eur) y la cifra sea lo que manda. El €
+    sencillo de euros() queda para el texto corrido (cambios, registro)."""
+    return "—" if c is None else f"{c / 100:.2f}".replace(".", ",") + "<span class='eur'> €</span>"
+
+
+def tono_portada(artista):
+    """Tono determinista para la inicial de la portada vacía: crc32 del nombre
+    normalizado, repartido entre los tonos p0..p7 del CSS. (hash() de Python
+    cambia entre ejecuciones; crc32 da siempre el mismo.)"""
+    return f"p{zlib.crc32(normalizar(artista or '').encode('utf-8')) % 8}"
+
+
 def euros_csv(c):
     """Precio en céntimos como euros para el CSV: 1234 -> '12,34'. Sin el símbolo y
     con coma decimal, para que la hoja de cálculo lo entienda como número."""
@@ -448,11 +463,13 @@ LINKS_ICONOS = ("<link rel='icon' href='/favicon.ico' sizes='48x48'>"
 
 # Colores del tema oscuro: se usan dos veces (tema del sistema y tema elegido a mano)
 OSCURO = ("color-scheme:dark;--bg:#141416;--card:#1e1e21;--ink:#ececee;--muted:#9a9aa0;--line:#2e2e33;--accent:#8fb3ec;"
-          "--ok:#6fd3a0;--bad:#f0877e;--ok-bg:#163326;--warn:#f0b866;--warn-bg:#3a2a10;--mejor:rgba(143,179,236,.10);--off:#6a6a70")
+          "--ok:#6fd3a0;--bad:#f0877e;--ok-bg:#163326;--warn:#f0b866;--warn-bg:#3a2a10;--mejor:rgba(143,179,236,.10);--off:#6a6a70;"
+          "--ini-s:15%;--ini-fondo:21%;--ini-tinta:79%")
 
 CSS = """
 :root{color-scheme:light;--bg:#f6f5f2;--card:#fff;--ink:#1d1d1f;--muted:#6b6b70;--line:#e4e2dd;--accent:#2f5d9e;
---ok:#1f7a4d;--bad:#c0291f;--ok-bg:#e3f3ea;--warn:#9a5b00;--warn-bg:#fdf0d9;--mejor:rgba(47,93,158,.08);--off:#a0a0a5}
+--ok:#1f7a4d;--bad:#c0291f;--ok-bg:#e3f3ea;--warn:#9a5b00;--warn-bg:#fdf0d9;--mejor:rgba(47,93,158,.08);--off:#a0a0a5;
+--ini-s:26%;--ini-fondo:90%;--ini-tinta:31%}
 @media (prefers-color-scheme:dark){:root:not([data-tema=claro]){@@OSCURO@@}}
 :root[data-tema=oscuro]{@@OSCURO@@}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);
@@ -508,6 +525,9 @@ table{width:100%;border-collapse:collapse;font-size:14px}
 td,th{padding:8px 16px;border-top:1px solid var(--line);text-align:left;vertical-align:middle}
 th{font-weight:500;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
 td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+th.num{text-align:right}   /* la cabecera PRECIO, alineada con las cifras, no a la izquierda de su columna */
+/* El € va aparte, más pequeño y apagado: la cifra es la noticia, el símbolo es contexto */
+.eur{font-size:.75em;font-weight:400;color:var(--muted)}
 td.quitar{width:1%;padding-left:4px}td.quitar button{color:var(--off);font-size:13px}td.quitar button:hover{color:var(--ink)}
 .descartadas{padding:6px 16px 12px;color:var(--muted);font-size:13px}.descartadas button{font-size:13px}
 tr.agotado td{color:var(--off)}a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
@@ -517,7 +537,7 @@ tr.ganadora td{background:var(--mejor)}tr.ganadora td.num{font-weight:600}
 .descargas{display:flex;gap:12px;flex-wrap:wrap;margin:16px 0}
 .descargas a{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;text-decoration:none;cursor:pointer}
 .descargas a:hover{border-color:var(--accent)}
-.cambios{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 16px;margin-bottom:14px;font-size:14px}
+.cambios{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:12px;padding:10px 16px;margin-bottom:14px;font-size:14px}
 .cambios p{margin:0}
 .cambios summary{cursor:pointer;color:var(--muted);display:inline-block;margin-top:6px;font-size:13px}
 .cambios summary:hover{color:var(--ink)}
@@ -538,7 +558,11 @@ background:var(--card);border:1px solid var(--line);border-radius:12px}
 .sin-res .tit{color:var(--muted)}.sin-res .fecha{color:var(--off);font-size:13px}.sin-res .todos{margin-top:6px;display:flex;align-items:center;gap:6px;color:var(--muted)}
 .portada{width:56px;height:56px;border-radius:6px;object-fit:cover;flex:none;background:var(--line);
 box-shadow:0 1px 2px rgba(0,0,0,.15)}
-.portada.vacia{display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:22px;box-shadow:none}
+.portada.vacia{display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:600;box-shadow:none;
+background:hsl(var(--ini-h,215),var(--ini-s,26%),var(--ini-fondo,90%));color:hsl(var(--ini-h,215),var(--ini-s,26%),var(--ini-tinta,31%))}
+/* Un tono apagado por artista (la clase la reparte web.tono_portada, determinista) */
+.portada.vacia.p0{--ini-h:215}.portada.vacia.p1{--ini-h:145}.portada.vacia.p2{--ini-h:42}.portada.vacia.p3{--ini-h:8}
+.portada.vacia.p4{--ini-h:255}.portada.vacia.p5{--ini-h:180}.portada.vacia.p6{--ini-h:95}.portada.vacia.p7{--ini-h:340}
 button:disabled{opacity:.6;cursor:default}
 .progreso{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-bottom:16px}
 .progreso .fila{display:flex;align-items:baseline;gap:12px;margin-bottom:8px;font-size:14px;color:var(--muted)}
@@ -1204,7 +1228,9 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
             portada = (f"<img class='portada' src='/portadas/{d['id']}.jpg?v={int(db.ruta_portada(d['id']).stat().st_mtime)}' alt='' loading='lazy' "
                        f"title='{escape(fuente)}'>")
         else:
-            portada = "<div class='portada vacia' title='Sin portada'>♪</div>"
+            # Sin imagen: la inicial del artista, cada artista siempre con su tono
+            portada = (f"<div class='portada vacia {tono_portada(d['artista'])}' title='Sin portada'>"
+                       f"{escape((d['artista'] or '♪')[:1].upper())}</div>")
         anio = f" <span class='anio'>({d['anio']})</span>" if d["anio"] else ""
         # Con ofertas, pero todas agotadas: el nombre va en rojo
         sin_stock = bool(d["ofertas"]) and not any(o["en_stock"] for o in d["ofertas"])
@@ -1212,7 +1238,7 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
                  f"data-artista='{escape(normalizar(d['artista']))}'><div class='cab'>{portada}"
                  f"<div class='nombre'><span class='art'>{escape(d['artista'])}</span> "
                  f"<span class='tit'>– {escape(d['titulo'])}</span>{anio}</div>"
-                 f"<div class='mejor'><div class='p'>{euros(m['precio']) if m else '—'}</div>"
+                 f"<div class='mejor'><div class='p'>{precio(m['precio']) if m else '—'}</div>"
                  f"<div class='s'>{enlace_tienda(m['tienda']) if m else ('sin stock' if d['ofertas'] else '')}</div></div>"
                  + ("<button type='button' class='link exp' onclick='alternarDisco(this)' "
                     "title='Mostrar las tiendas de este disco' aria-expanded='false'>" + CHEVRON_DER + "</button>" if visibles else "")
@@ -1249,7 +1275,7 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
                      + (f" <span class='copias' title='Hay más ejemplares de este disco en la tienda; se muestra el más barato'>"
                         f"×{o['copias']}</span>" if o.get("copias", 1) > 1 else "") + "</td>"
                      f"<td>{escape(o['formato'] or '')}{' · ' + escape(o['sello']) if o['sello'] else ''}</td>"
-                     f"<td class='num'>{euros(o['precio'])}</td>"
+                     f"<td class='num'>{precio(o['precio'])}</td>"
                      f"<td class='quitar'><form method='post' action='/descartar'>"
                      f"<input type='hidden' name='id' value='{o['id']}'>"
                      f"<button class='link' title='Descartar esta edición: no es la que buscas'>✕</button></form></td></tr>")

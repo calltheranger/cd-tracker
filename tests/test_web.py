@@ -295,6 +295,36 @@ class PruebasWeb(unittest.TestCase):
         inicio = html.index("class='ganadora'")
         self.assertIn("12,45", html[inicio:html.index("</tr>", inicio)])   # la agotada más barata no se marca
 
+    def test_la_portada_vacia_muestra_la_inicial_con_un_tono_propio(self):
+        db.anadir_disco(self.con, "Low", "Secret Name")
+        html = web.pagina(self.con)
+        self.assertIn(">L</div>", html)                    # la inicial del artista, no la nota musical
+        self.assertNotIn("♪", html)
+        tono = re.search(r"portada vacia (p\d)", html).group(1)
+        self.assertIn(f".portada.vacia.{tono}", web.CSS)   # el tono existe en la hoja de estilos
+        self.assertEqual(tono, web.tono_portada("low"))    # determinista (da igual mayúsculas y acentos)
+        self.assertEqual(web.pagina(self.con).count(f"portada vacia {tono}"), 1)   # y estable entre páginas
+
+    def test_el_precio_lleva_el_euro_aparte_en_la_cabecera_y_en_la_tabla(self):
+        d = db.anadir_disco(self.con, "Low", "Secret Name")
+        db.guardar_oferta(self.con, d, {"tienda": "Tapiman", "producto_id": "1", "nombre": "x", "url": "u",
+                                        "formato": "CD", "sello": None, "precio": 1990, "en_stock": True})
+        self.con.commit()
+        html = web.pagina(self.con)
+        self.assertIn("<div class='p'>19,90<span class='eur'> €</span></div>", html)   # el precio grande
+        self.assertIn("<td class='num'>19,90<span class='eur'> €</span></td>", html)   # y las filas
+        self.assertNotIn("19,90 €", html)                  # el € pegado a la cifra ya no se usa aquí
+        self.assertIn(".eur{font-size:.75em", web.CSS)
+
+    def test_la_cabecera_precio_se_alinea_con_las_cifras(self):
+        # La columna va a la derecha (td.num); la cabecera th.num también, o "PRECIO"
+        # queda pegado a la izquierda de su columna mientras las cifras van a la derecha
+        self.assertIn("th.num{text-align:right}", web.CSS)
+
+    def test_el_bloque_de_cambios_lleva_borde_de_acento(self):
+        # La lista de cambios es un aviso, no un formulario: se distingue al primer vistazo
+        self.assertIn(".cambios{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--accent)", web.CSS)
+
     def test_el_registro_y_la_ultima_actualizacion_en_la_fila_de_utilidades(self):
         db.anadir_disco(self.con, "Low", "Secret Name")
         html = web.pagina(self.con)
