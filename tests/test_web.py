@@ -197,11 +197,18 @@ class PruebasWeb(unittest.TestCase):
         self.assertIn(":root:not([data-tema=claro]){color-scheme:dark;--bg:#141416", html)
         self.assertNotIn("@@OSCURO@@", html)
 
-    def test_boton_para_contraer_las_tiendas_de_cada_disco(self):
-        self.assertNotIn("id='contraer'", web.pagina(self.con))  # sin discos no hay barra
+    def test_conmutador_de_vista_detallada_y_compacta(self):
+        # Dos iconos en lugar del «Contraer ›»: se ven las dos opciones y cuál está puesta
+        html = web.pagina(self.con)
+        self.assertNotIn("id='ver-detalle'", html)   # sin discos no hay barra
         db.anadir_disco(self.con, "Low", "Secret Name")
         html = web.pagina(self.con)
-        self.assertIn("id='contraer'", html)
+        self.assertIn("id='ver-detalle'", html)
+        self.assertIn("id='ver-compacto'", html)
+        self.assertIn("aria-pressed='true'", html)
+        self.assertIn("aria-pressed='false'", html)
+        self.assertIn("window.fijarVista", html)
+        self.assertNotIn("id='contraer'", html)
         self.assertIn("html.contraido .disco:not(.abierto) table", html)
 
     def test_cada_disco_con_tiendas_tiene_boton_para_abrirlas(self):
@@ -236,9 +243,11 @@ class PruebasWeb(unittest.TestCase):
                                               "formato": "CD", "sello": None, "precio": 1000, "en_stock": False})
         self.con.commit()
         html = web.pagina(self.con)
-        self.assertIn("2 en seguimiento", html)
+        self.assertIn("2 discos", html)   # la cuenta, discreta, junto a los chips
+        self.assertNotIn("en seguimiento", html)
         self.assertNotIn("· 1 mostrado", html)
-        self.assertRegex(html, r"id='contraer'[^>]*>Contraer<svg")  # el chevron va detrás de la palabra
+        self.assertRegex(html, r"id='ver-detalle'[^>]*aria-pressed='true'")   # la detallada, marcada de inicio
+        self.assertIn("(total === 1 ? ' disco' : ' discos')", html)   # el script usa el mismo texto
 
     def test_cada_tienda_enseña_cuantos_discos_tiene_de_los_que_sigues(self):
         def oferta(disco, tienda, stock=True, producto="1"):
@@ -377,8 +386,57 @@ class PruebasWeb(unittest.TestCase):
         db.apartar_sin_resultados(self.con, i)
         html = web.pagina(self.con)
         self.assertIn("href='#sin-resultados'", html)
-        self.assertIn(">Sin resultado (1)</a>", html)
+        self.assertRegex(html, r"class='chip-f' href='#sin-resultados'[^>]*>"
+                                r"<span class='t-larga'>Sin resultado</span>"
+                                r"<span class='t-corta'>Sin res\.</span> "
+                                r"<span class='badge'>1</span><span class='flecha'>")
+        self.assertIn(".chip-f .t-corta{display:none}", html)
+        self.assertIn(".chip-f .t-corta{display:inline}", html)   # en ≤400 px la etiqueta se acorta
         self.assertIn("<details class='sin-res' id='sin-resultados'>", html)
+
+    def test_el_orden_es_un_control_segmentado(self):
+        db.anadir_disco(self.con, "Low", "Secret Name")
+        html = web.pagina(self.con)
+        self.assertIn("role='group' aria-label='Orden de la lista'", html)
+        self.assertIn("<span class='activo' aria-current='true'>Artista</span>", html)
+        self.assertIn("href='/?orden=barato'>Más barato</a>", html)
+        self.assertIn("href='/?orden=caro'>Más caro</a>", html)
+        self.assertNotIn("Ordenar:", html)   # la etiqueta sobra: el control se explica solo
+
+    def test_los_agotados_son_un_chip_que_se_enciende(self):
+        d = db.anadir_disco(self.con, "Low", "Secret Name")
+        db.guardar_oferta(self.con, d, {"tienda": "Tapiman", "producto_id": "1", "nombre": "x", "url": "u",
+                                        "formato": "CD", "sello": None, "precio": 1000, "en_stock": False})
+        self.con.commit()
+        html = web.pagina(self.con)
+        self.assertIn("class='chip-f' href='/?agotados=1'", html)   # apagado: chip que enciende
+        self.assertIn(">Agotados <span class='badge'>1</span></a>", html)
+        self.assertNotIn("Mostrar agotados", html)
+        encendido = web.pagina(self.con, prefs={**web.leer_preferencias(""), "agotados": "1"})
+        self.assertIn("class='chip-f encendida' href='/?agotados=0'", encendido)
+        self.assertNotIn("Ocultar agotados", encendido)
+
+    def test_sin_agotados_el_chip_muestra_un_cero_quieto(self):
+        db.anadir_disco(self.con, "Low", "Secret Name")
+        html = web.pagina(self.con)
+        self.assertIn("class='chip-f apagada'", html)
+        self.assertIn(">Agotados <span class='badge'>0</span></span>", html)
+
+    def test_el_selector_de_tiendas_es_un_boton_con_cuenta(self):
+        db.anadir_disco(self.con, "Low", "Secret Name")
+        html = web.pagina(self.con)
+        self.assertIn("<summary class='boton-tiendas'", html)
+        self.assertIn("<span class='txt'>Tiendas</span>", html)
+        self.assertRegex(html, r"class='cuenta-tiendas'>\d+")
+        self.assertNotIn("Buscar en ", html)   # el texto largo, ahora en el tooltip
+        self.assertIn("title='Elegir en qué tiendas buscar", html)
+
+    def test_el_buscador_lleva_lupa(self):
+        db.anadir_disco(self.con, "Low", "Secret Name")
+        html = web.pagina(self.con)
+        self.assertIn("<div class='caja'><span class='lupa'>", html)
+        self.assertIn(".buscar .caja .lupa{position:absolute", html)
+        self.assertIn("padding:6px 30px 6px 31px", html)   # sitio para la lupa a la izquierda
 
     def test_seguir_recupera_sin_resultados(self):
         i = db.anadir_disco(self.con, "Low", "Secret Name")

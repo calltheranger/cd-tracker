@@ -464,12 +464,12 @@ LINKS_ICONOS = ("<link rel='icon' href='/favicon.ico' sizes='48x48'>"
 # Colores del tema oscuro: se usan dos veces (tema del sistema y tema elegido a mano)
 OSCURO = ("color-scheme:dark;--bg:#141416;--card:#1e1e21;--ink:#ececee;--muted:#9a9aa0;--line:#2e2e33;--accent:#8fb3ec;"
           "--ok:#6fd3a0;--bad:#f0877e;--ok-bg:#163326;--warn:#f0b866;--warn-bg:#3a2a10;--mejor:rgba(143,179,236,.10);--off:#6a6a70;"
-          "--ini-s:15%;--ini-fondo:21%;--ini-tinta:79%")
+          "--ini-s:15%;--ini-fondo:21%;--ini-tinta:79%;--seg:#26262b;--seg-act:#3c3c44")
 
 CSS = """
 :root{color-scheme:light;--bg:#f6f5f2;--card:#fff;--ink:#1d1d1f;--muted:#6b6b70;--line:#e4e2dd;--accent:#2f5d9e;
 --ok:#1f7a4d;--bad:#c0291f;--ok-bg:#e3f3ea;--warn:#9a5b00;--warn-bg:#fdf0d9;--mejor:rgba(47,93,158,.08);--off:#a0a0a5;
---ini-s:26%;--ini-fondo:90%;--ini-tinta:31%}
+--ini-s:26%;--ini-fondo:90%;--ini-tinta:31%;--seg:#e8e6e0;--seg-act:#fff}
 @media (prefers-color-scheme:dark){:root:not([data-tema=claro]){@@OSCURO@@}}
 :root[data-tema=oscuro]{@@OSCURO@@}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);
@@ -588,13 +588,18 @@ a.tienda:hover{color:var(--accent);text-decoration-color:currentColor}
 [hidden]{display:none!important}
 .origen{display:inline-block;font-size:11px;line-height:16px;color:var(--muted);border:1px solid var(--line);border-radius:99px;padding:0 7px;margin-left:6px;vertical-align:1px;white-space:nowrap}
 .buscar{display:flex;align-items:center;gap:10px;margin:-6px 2px 14px;font-size:14px}
-.buscar .caja{flex:0 1 320px}
-.buscar .caja input{flex:1;min-width:0;padding:6px 30px 6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+.buscar .caja{flex:1 1 220px}   /* el buscador ocupa el ancho; el selector de tiendas, al lado */
+.buscar .caja input{flex:1;min-width:0;padding:6px 30px 6px 31px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+.buscar .caja .lupa{position:absolute;left:9px;top:50%;transform:translateY(-50%);display:flex;color:var(--muted);pointer-events:none}
 .buscar-en{position:relative;margin-left:auto;color:var(--muted)}
-.buscar-en summary{cursor:pointer;padding:3px 10px;border-radius:99px;list-style:none}
+/* El selector de tiendas es un botón de verdad: icono, nombre, cuántas se buscan y un chevron que gira */
+.buscar-en summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:8px;padding:6px 11px;
+border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-size:14px;white-space:nowrap}
 .buscar-en summary::-webkit-details-marker{display:none}
-.buscar-en summary::after{content:" ▾"}.buscar-en[open] summary::after{content:" ▴"}
-.buscar-en summary:hover,.buscar-en[open] summary{color:var(--ink);background:var(--card)}
+.buscar-en summary:hover,.buscar-en[open] summary{border-color:var(--accent)}
+.buscar-en summary .icono,.buscar-en summary .chev{display:flex;color:var(--muted)}
+.buscar-en[open] summary .chev{transform:rotate(180deg)}
+.buscar-en .cuenta-tiendas{background:var(--line);color:var(--ink);border-radius:99px;font-size:12px;line-height:1;padding:3px 7px;font-variant-numeric:tabular-nums}
 .buscar-en form{position:absolute;right:0;top:calc(100% + 6px);z-index:5;width:min(340px,94vw);background:var(--card);
  border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.12);color:var(--ink)}
 .buscar-en .grupos{max-height:min(55vh,480px);overflow-y:auto;padding-right:4px}
@@ -611,20 +616,73 @@ a.tienda:hover{color:var(--accent);text-decoration-color:currentColor}
 .pie-tiendas{display:flex;flex-direction:column;gap:10px;margin-top:12px;font-size:12px;color:var(--muted)}
 .pie-tiendas button{align-self:flex-end}
 .vista .n{color:var(--muted)}.vista .n:empty{display:none}
-.vista .filtros button.link{font-size:14px;padding:0}
-button#contraer{display:inline-flex;align-items:center;gap:4px}
+.vista .filtros{gap:4px 10px}
 button.exp{line-height:0}
 html.contraido .disco:not(.abierto) table,html.contraido .disco:not(.abierto) .descartadas{display:none}
 .exp{display:none}html.contraido .exp{display:inline-block}button.exp{font-size:12px;padding:2px 6px}
-.vista .filtros a{color:var(--muted)}.vista .filtros a:hover{color:var(--ink)}.vista .apagado{color:var(--off)}
+.vista.tiendas .filtros a{color:var(--muted)}.vista.tiendas .filtros a:hover{color:var(--ink)}
+/* El orden, como control segmentado: se ve de un vistazo cuál está puesto */
+.seg{display:inline-flex;align-items:stretch;gap:2px;padding:3px;border-radius:11px;background:var(--seg);max-width:100%}
+.seg a,.seg .activo{display:flex;align-items:center;justify-content:center;padding:4px 16px;border-radius:8px;white-space:nowrap}
+.seg .activo{background:var(--seg-act);color:var(--ink);font-weight:500;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.seg a{color:var(--ink);opacity:.72;text-decoration:none}
+.seg a:hover{opacity:1;text-decoration:none}
+.seg.mini{padding:2px;border-radius:10px}
+.seg.mini button{border:0;background:none;color:var(--ink);opacity:.72;padding:0;border-radius:8px;min-width:40px;min-height:30px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.seg.mini button:hover{opacity:1}
+.seg.mini button.activo{background:var(--seg-act);opacity:1;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+/* Chips de filtro: «Agotados» enciende al enseñar las agotadas; «Sin resultado» salta a su lista */
+.chip-f{display:inline-flex;align-items:center;gap:7px;padding:6px 13px;border:1px solid var(--line);border-radius:99px;background:var(--card);color:var(--ink);font-size:14px;text-decoration:none;white-space:nowrap}
+.chip-f:hover{border-color:var(--accent);text-decoration:none;color:var(--ink)}
+.chip-f .badge{background:var(--line);color:var(--ink);border-radius:99px;font-size:12px;line-height:1;padding:3px 7px;font-variant-numeric:tabular-nums}
+.chip-f.encendida{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+.chip-f.encendida .badge{background:rgba(0,0,0,.16);color:inherit}
+.chip-f.apagada{color:var(--muted);cursor:default}
+.chip-f.apagada:hover{border-color:var(--line);color:var(--muted)}
+.chip-f .t-corta{display:none}
+/* Móvil: tres filas apiladas; el orden a todo lo ancho y todo pulsable a unos 44 px */
+@media(max-width:600px){
+.vista{flex-direction:column;align-items:stretch;gap:8px}
+.vista > .seg{width:100%}   /* solo el del orden; el conmutador (dentro de .filtros) mide lo suyo */
+.seg:not(.mini) a,.seg:not(.mini) .activo{flex:1;padding:9px 10px}
+.vista .filtros{gap:8px}
+.vista .n{display:none}
+.chip-f{font-size:13px;padding:9px 10px;min-height:42px}
+.chip-f .badge{font-size:11px}
+.seg.mini{margin-left:auto}
+.seg.mini button{min-width:38px;min-height:40px}
+.buscar-en summary{padding:10px 12px}
+.buscar-en summary .txt{display:none}
+.buscar .caja input{padding-top:9px;padding-bottom:9px}
+}
+/* En pantallas muy estrechas los chips y el conmutador no caben en una fila: se acorta la etiqueta */
+@media(max-width:400px){
+.chip-f .t-corta{display:inline}
+.chip-f .t-larga{display:none}
+}
 """.replace("@@OSCURO@@", OSCURO)
 # Chevrones finos (hacia la derecha: cerrado; hacia abajo: abierto), como los de los bloques de Claude
 CHEVRON_DER = ("<svg viewBox='0 0 16 16' width='12' height='12' aria-hidden='true'><path d='M6 3.5 10.5 8 6 12.5' fill='none' "
                "stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/></svg>")
 CHEVRON_ABAJO = ("<svg viewBox='0 0 16 16' width='12' height='12' aria-hidden='true'><path d='M3.5 6 8 10.5 12.5 6' fill='none' "
                  "stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/></svg>")
+# Iconos de la barra sobre la lista: la lupa del buscador, la tienda del selector de tiendas,
+# la flecha del salto a «Sin resultado» y las dos vistas (detallada con tablas, compacta solo cabeceras)
+ICONO_LUPA = ("<svg viewBox='0 0 24 24' width='15' height='15' fill='none' stroke='currentColor' stroke-width='2' "
+              "stroke-linecap='round' aria-hidden='true'><circle cx='11' cy='11' r='7'/><path d='m20 20-3.5-3.5'/></svg>")
+ICONO_TIENDA = ("<svg viewBox='0 0 24 24' width='15' height='15' fill='none' stroke='currentColor' stroke-width='2' "
+                "stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>"
+                "<path d='m4 4 16 0 2 6-20 0 2-6Z'/><path d='M4.5 10v9a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-9'/>"
+                "<path d='M9.5 20v-5h5v5'/></svg>")
+FLECHA_ABAJO = ("<svg viewBox='0 0 16 16' width='12' height='12' fill='none' stroke='currentColor' "
+                "stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>"
+                "<path d='M8 3v9.5'/><path d='m4.5 9 3.5 3.5 3.5-3.5'/></svg>")
+ICONO_DETALLE = ("<svg viewBox='0 0 16 16' width='15' height='15' fill='none' stroke='currentColor' stroke-width='1.9' "
+                 "stroke-linecap='round' aria-hidden='true'><path d='M2.5 4.2h11'/><path d='M2.5 8h11'/><path d='M2.5 11.8h11'/></svg>")
+ICONO_COMPACTO = ("<svg viewBox='0 0 16 16' width='15' height='15' fill='currentColor' aria-hidden='true'>"
+                  "<rect x='2' y='3' width='12' height='4.4' rx='1.6'/><rect x='2' y='8.6' width='12' height='4.4' rx='1.6'/></svg>")
 
-# Contraer/expandir la lista de tiendas de todos los discos (se recuerda en el navegador)
+# Conmutador de la vista de la lista: detallada (tablas de tiendas) o compacta (se recuerda en el navegador)
 JS_CONTRAER = """
 (function () {
   var raiz = document.documentElement, DER = "@DER@", ABAJO = "@ABAJO@";
@@ -642,18 +700,22 @@ JS_CONTRAER = """
     b.setAttribute('aria-expanded', a ? 'true' : 'false');
   }
   function pintar() {
-    var b = document.getElementById('contraer');
-    if (b) b.innerHTML = raiz.classList.contains('contraido') ? 'Expandir' + ABAJO : 'Contraer' + DER;
+    // El conmutador enseña las dos vistas: queda marcada la que está puesta
+    var c = raiz.classList.contains('contraido');
+    var d = document.getElementById('ver-detalle'), k = document.getElementById('ver-compacto');
+    if (d) { d.classList.toggle('activo', !c); d.setAttribute('aria-pressed', c ? 'false' : 'true'); }
+    if (k) { k.classList.toggle('activo', c); k.setAttribute('aria-pressed', c ? 'true' : 'false'); }
     var lista = abiertos();
     document.querySelectorAll('.disco').forEach(function (s) {
       if (lista.indexOf(s.id) >= 0) s.classList.add('abierto');
       pintarDisco(s);
     });
   }
-  window.alternarContraer = function () {
-    var c = raiz.classList.toggle('contraido');
-    try { localStorage.setItem('contraer', c ? '1' : '0'); } catch (e) {}
-    if (c) {  // «Contraer» cierra también los discos que se habían abierto a mano
+  window.fijarVista = function (compacta) {
+    if (compacta === raiz.classList.contains('contraido')) return;
+    raiz.classList.toggle('contraido', compacta);
+    try { localStorage.setItem('contraer', compacta ? '1' : '0'); } catch (e) {}
+    if (compacta) {  // pasar a compacta cierra también los discos que se habían abierto a mano
       guardar([]);
       document.querySelectorAll('.disco.abierto').forEach(function (s) { s.classList.remove('abierto'); });
     }
@@ -707,7 +769,7 @@ JS_BUSCAR = """
       var ver = !q || (' ' + d.dataset.artista).indexOf(' ' + q) >= 0;   // desde el principio de una palabra
       d.hidden = !ver; if (ver) n++;
     });
-    cont.textContent = total + ' en seguimiento';
+    cont.textContent = total + (total === 1 ? ' disco' : ' discos');
     nada.hidden = !(q && n === 0);
   }
   caja.addEventListener('input', filtrar);
@@ -875,7 +937,13 @@ def panel_tiendas(apagadas, encontrados=None, total=0):
     propias = [n for n in CLAVE_DE if n not in DE_DISCOGS]
     en_discogs = [n for n in CLAVE_DE if n in DE_DISCOGS]  # sin token de Discogs no hay ninguna
     casillas = "".join(grupo(t, ns) for t, ns in (("Webs propias", propias), ("Discogs", en_discogs)) if ns)
-    return (f"<details class='buscar-en'><summary>Buscar en {n} de {len(TIENDAS)} tiendas</summary>"
+    # El desplegable va dentro de un botón de verdad: icono, «Tiendas», cuántas se
+    # buscan (con algunas apagadas, «n/M») y el chevron, que gira al abrirse.
+    etiqueta = str(n) if n == len(TIENDAS) else f"{n}/{len(TIENDAS)}"
+    return (f"<details class='buscar-en'><summary class='boton-tiendas' title='Elegir en qué tiendas buscar: "
+            f"se buscan {n} de las {len(TIENDAS)} tiendas'><span class='icono'>{ICONO_TIENDA}</span>"
+            f"<span class='txt'>Tiendas</span><span class='cuenta-tiendas'>{etiqueta}</span>"
+            f"<span class='chev'>{CHEVRON_ABAJO}</span></summary>"
             f"<form method='post' action='/tiendas'>"
             "<div class='todas-tiendas'>"
             + "".join(f"<button type='button' class='link' onclick=\"this.form.querySelectorAll("
@@ -903,22 +971,34 @@ def barra_tiendas(prefs, por_tienda, apagadas=()):
 
 
 def barra_vista(prefs, n_agotados, mostrados="", n_sin_resultado=0):
+    """La barra sobre la lista: el orden como control segmentado y, a la derecha, la
+    cuenta, los chips de «Agotados» y «Sin resultado» y el conmutador de vista."""
     orden = " ".join(
-        f"<span class='activo'>{t}</span>" if prefs["orden"] == k else f"<a href='/?orden={k}'>{t}</a>"
+        f"<span class='activo' aria-current='true'>{t}</span>" if prefs["orden"] == k
+        else f"<a href='/?orden={k}'>{t}</a>"
         for k, t in ORDENES.items())
     if prefs["agotados"] == "1":
-        agotados = "<a href='/?agotados=0'>Ocultar agotados</a>"
+        agotados = ("<a class='chip-f encendida' href='/?agotados=0' title='Se están enseñando las ediciones "
+                    "agotadas; pulsar para ocultarlas'>Agotados "
+                    f"<span class='badge'>{n_agotados}</span></a>")
     elif n_agotados:
-        agotados = f"<a href='/?agotados=1'>Mostrar agotados ({n_agotados})</a>"
+        agotados = (f"<a class='chip-f' href='/?agotados=1' title='Enseñar también los {n_agotados} discos "
+                    f"con alguna edición agotada'>Agotados <span class='badge'>{n_agotados}</span></a>")
     else:
-        agotados = "<span class='apagado' title='Ninguna edición agotada ahora mismo'>Sin agotados</span>"
-    sin_res = (f"<a href='#sin-resultados' title='Ir a las búsquedas sin resultado: {n_sin_resultado} disco(s) que no se encontraron en ninguna tienda' "
+        agotados = ("<span class='chip-f apagada' title='Ninguna edición agotada ahora mismo'>"
+                    "Agotados <span class='badge'>0</span></span>")
+    sin_res = (f"<a class='chip-f' href='#sin-resultados' title='Ir a las búsquedas sin resultado: {n_sin_resultado} disco(s) que no se encontraron en ninguna tienda' "
                f"onclick=\"document.getElementById('sin-resultados').open=true\">"
-               f"Sin resultado ({n_sin_resultado})</a>") if n_sin_resultado else ""
-    contraer = ("<button type='button' class='link' id='contraer' onclick='alternarContraer()' "
-                "title='Ocultar o mostrar la lista de tiendas de cada disco'>Contraer" + CHEVRON_DER + "</button>")
-    return (f"<nav class='vista'><div class='orden'><span class='etq'>Ordenar:</span>{orden}</div>"
-            f"<div class='filtros'><span class='n' id='mostrados'>{mostrados}</span>{agotados}{sin_res}{contraer}</div></nav>")
+               f"<span class='t-larga'>Sin resultado</span><span class='t-corta'>Sin res.</span> "
+               f"<span class='badge'>{n_sin_resultado}</span><span class='flecha'>{FLECHA_ABAJO}</span></a>") if n_sin_resultado else ""
+    # Conmutador con las dos vistas a la vista: la marcada es la que está puesta (la recuerda el navegador)
+    vista = ("<div class='seg mini' role='group' aria-label='Vista de la lista'>"
+             "<button type='button' id='ver-detalle' class='activo' aria-pressed='true' onclick='fijarVista(false)' "
+             "title='Vista detallada: la tabla de tiendas de cada disco'>" + ICONO_DETALLE + "</button>"
+             "<button type='button' id='ver-compacto' aria-pressed='false' onclick='fijarVista(true)' "
+             "title='Vista compacta: solo la cabecera de cada disco'>" + ICONO_COMPACTO + "</button></div>")
+    return (f"<nav class='vista'><div class='seg' role='group' aria-label='Orden de la lista'>{orden}</div>"
+            f"<div class='filtros'><span class='n' id='mostrados'>{mostrados}</span>{agotados}{sin_res}{vista}</div></nav>")
 
 
 def lista_sin_resultados(con):
@@ -1170,7 +1250,7 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
         titulo = f" title='Última actualización: {escape(ult.replace('T', ' '))}'" if fresco else ""
         boton = (f"<form method='post' action='/actualizar'>"
                  f"<button class='primario actualizar'{titulo}>Actualizar{cuando}</button></form>")
-    mostrados = f"{len(discos)} en seguimiento"
+    mostrados = f"{len(discos)} disco" if len(discos) == 1 else f"{len(discos)} discos"
     h.append(f"<header><h1>{LOGO}<a href='{URL_PROYECTO}' target='_blank' rel='noopener' "
              "title='CD Tracker en GitHub' style='color:inherit;text-decoration:none'>CD Tracker</a>"
              "</h1>"
@@ -1216,7 +1296,8 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
         h.append(f"<div class='buscar'>{panel_tiendas(apagadas, encontrados, total)}</div>")
         h.append("<p class='vacio'>Aún no sigues ningún disco. Añade el primero arriba.</p>")
     else:
-        h.append("<div class='buscar'><div class='caja'><input type='search' id='buscar-artista' placeholder='Filtrar mi lista por artista…' "
+        h.append("<div class='buscar'><div class='caja'><span class='lupa'>" + ICONO_LUPA + "</span>"
+                 "<input type='search' id='buscar-artista' placeholder='Filtrar mi lista por artista…' "
                  "autocomplete='off' aria-label='Filtrar mi lista por artista'>"
                  "<button type='button' class='limpiar' title='Borrar' aria-label='Borrar' hidden>✕</button>"
                  f"</div>{panel_tiendas(apagadas, encontrados, total)}</div>")
