@@ -612,21 +612,50 @@ border:1px solid var(--line);border-radius:10px;background:var(--card);color:var
 .buscar-en summary .icono,.buscar-en summary .chev{display:flex;color:var(--muted)}
 .buscar-en[open] summary .chev{transform:rotate(180deg)}
 .buscar-en .cuenta-tiendas{background:var(--line);color:var(--ink);border-radius:99px;font-size:12px;line-height:1;padding:3px 7px;font-variant-numeric:tabular-nums}
-.buscar-en form{position:absolute;right:0;top:calc(100% + 6px);z-index:5;width:min(340px,94vw);background:var(--card);
- border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.12);color:var(--ink)}
-.buscar-en .grupos{max-height:min(55vh,480px);overflow-y:auto;padding-right:4px}
-.buscar-en .casillas{display:flex;flex-direction:column;gap:6px}
-.buscar-en .grupo-cab{display:flex;justify-content:space-between;align-items:center;margin:12px 0 6px;font-size:12px;
- text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
-.buscar-en .grupo:first-child .grupo-cab{margin-top:0}
-.buscar-en .grupo-cab button.link{font-size:12px;text-transform:none;letter-spacing:0;padding:0 4px}
-.todas-tiendas{display:flex;gap:14px;margin-bottom:10px;font-size:13px}
-.buscar-en label{display:flex;gap:6px;align-items:center;cursor:pointer;white-space:nowrap}
-.buscar-en .ciudad{color:var(--muted);margin-left:-2px}
-.buscar-en .cuenta{margin-left:auto;padding-left:8px;color:var(--off);font-variant-numeric:tabular-nums}.buscar-en .cuenta.hay{color:var(--ink)}
-.buscar-en .web{color:var(--muted);padding:0 4px;border-radius:4px}.buscar-en .web:hover{color:var(--accent);background:var(--line);text-decoration:none}
-.pie-tiendas{display:flex;flex-direction:column;gap:10px;margin-top:12px;font-size:12px;color:var(--muted)}
-.pie-tiendas button{align-self:flex-end}
+/* La hoja lateral: panel fijo a la derecha (en móvil, a todo lo ancho) con un fondo
+   que apaga la página. Arriba, buscador, orden y filtro; en medio, la lista con
+   scroll; abajo, la nota y «Guardar», clavadas al pie de la hoja. */
+details.buscar-en[open]::before{content:"";position:fixed;inset:0;background:rgba(15,15,18,.36);z-index:4;
+ animation:hoja-fondo .22s ease-out}
+@keyframes hoja-fondo{from{opacity:0}}
+.buscar-en form{position:fixed;top:0;right:0;bottom:0;left:auto;width:min(380px,100vw);max-height:none;background:var(--card);color:var(--ink);
+ border-radius:0;border:0;border-left:1px solid var(--line);box-shadow:-14px 0 34px rgba(0,0,0,.20);
+ padding:0;display:flex;flex-direction:column;z-index:10;animation:hoja-entra .22s ease-out}
+@keyframes hoja-entra{from{transform:translateX(30px)}}
+.buscar-en .hoja-cab{display:flex;align-items:center;gap:10px;padding:14px 16px 12px;border-bottom:1px solid var(--line);flex:none}
+.buscar-en .hoja-cab .titulo{flex:1;font-weight:600;font-size:15px;display:flex;align-items:center;gap:8px;min-width:0}
+.buscar-en .hoja-cab .titulo .icono{display:flex;color:var(--muted)}
+.buscar-en .hoja-cab .cerrar{padding:5px 10px;line-height:1;color:var(--muted);font-size:14px}
+.buscar-en .hoja-buscar{position:relative;margin:12px 14px 0;flex:none}
+.buscar-en .hoja-buscar input{width:100%;box-sizing:border-box;padding:8px 30px 8px 32px;border:1px solid var(--line);
+ border-radius:10px;background:var(--card);color:var(--ink);font-size:14px}
+.buscar-en .hoja-buscar .lupa{position:absolute;left:10px;top:50%;transform:translateY(-50%);display:flex;color:var(--muted);pointer-events:none}
+.buscar-en .hoja-buscar .limpiar{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;
+ color:var(--muted);padding:4px;line-height:1;font-size:13px}
+.buscar-en .hoja-buscar .limpiar:hover{color:var(--ink)}
+.buscar-en .hoja-controles{display:flex;align-items:center;gap:10px;padding:10px 14px 0;flex:none}
+.buscar-en .hoja-controles .seg.mini button{padding:0 14px;min-width:0}   /* con texto, no como el conmutador de iconos */
+.buscar-en .hoja-controles .solo{margin-left:auto;display:flex;align-items:center;gap:7px;font-size:13px;color:var(--muted);
+ cursor:pointer;white-space:nowrap}
+.buscar-en .hoja-controles .solo input{accent-color:var(--accent)}
+.buscar-en .hoja-lista-cab{display:flex;align-items:center;padding:14px 16px 6px;font-size:12px;color:var(--muted);
+ text-transform:uppercase;letter-spacing:.04em;flex:none}
+.buscar-en .hoja-lista-cab .links{margin-left:auto;text-transform:none;letter-spacing:0;display:flex;align-items:center}
+.buscar-en .hoja-lista-cab button.link{font-size:12.5px;padding:0 4px}
+.buscar-en .filas-tiendas{flex:1;overflow-y:auto;padding:2px 10px 10px;display:flex;flex-direction:column;gap:2px}
+.buscar-en .filas-tiendas label{display:flex;align-items:center;gap:7px;padding:7px 8px;border-radius:8px;cursor:pointer;
+ min-width:0;white-space:nowrap}
+.buscar-en .filas-tiendas label:hover{background:var(--seg)}
+.buscar-en .nombre-t{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.buscar-en .ciudad{color:var(--muted);flex:none}
+.buscar-en .cuenta{margin-left:auto;padding-left:8px;color:var(--off);font-variant-numeric:tabular-nums;flex:none}
+.buscar-en .cuenta.hay{color:var(--ink)}
+.buscar-en .web{color:var(--muted);padding:0 4px;border-radius:4px;flex:none}
+.buscar-en .web:hover{color:var(--accent);background:var(--line);text-decoration:none}
+.buscar-en .vacio-t{color:var(--muted);font-size:13px;padding:16px 10px;margin:0}
+.buscar-en .pie-tiendas{flex:none;display:flex;flex-direction:column;gap:10px;margin:0;padding:12px 16px;
+ border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+.buscar-en .pie-tiendas button{align-self:flex-end}
 .vista .n{color:var(--muted)}.vista .n:empty{display:none}
 .vista .filtros{gap:4px 10px}
 button.exp{line-height:0}
@@ -665,6 +694,12 @@ html.contraido .disco:not(.abierto) table,html.contraido .disco:not(.abierto) .d
 .seg.mini button{min-width:38px;min-height:40px}
 .buscar-en summary{padding:10px 12px}
 .buscar-en summary .txt{display:none}
+.buscar-en form{width:100vw;border-left:0}
+.buscar-en .filas-tiendas{padding:2px 8px 8px}
+.buscar-en .ciudad{display:none}   /* en la hoja a toda pantalla sobran 12 px por fila */
+.buscar-en .hoja-controles .seg.mini button{min-height:36px}   /* pulsable de verdad también en el móvil */
+.buscar-en .hoja-buscar{margin:12px 12px 0}
+.buscar-en .hoja-controles{padding:10px 12px 0}
 .buscar .caja input{padding-top:9px;padding-bottom:9px}
 }
 /* En pantallas muy estrechas los chips y el conmutador no caben en una fila: se acorta la etiqueta */
@@ -865,6 +900,74 @@ JS_PROGRESO = """
 """
 
 
+JS_TIENDAS = """
+(function () {
+  // La hoja de tiendas: buscador, orden (Resultados / Nombre), filtro «solo con
+  // resultados», un único par «Todas · Ninguna» y cierre con el ✕, con Esc o
+  // pulsando el fondo. Filtrar y ordenar es en el navegador, con el nombre
+  // normalizado (data-nombre) y los aciertos (data-hits) que trae cada fila.
+  var det = document.querySelector('.buscar-en');
+  if (!det) return;
+  var form = det.querySelector('form');
+  var cont = form.querySelector('.filas-tiendas'), vacio = form.querySelector('.vacio-t');
+  var cuantas = form.querySelector('.cuantas'), marcadas = form.querySelector('.marcadas');
+  var caja = form.querySelector('.hoja-buscar input'), limpiar = form.querySelector('.hoja-buscar .limpiar');
+  var filas = [].map.call(cont.querySelectorAll('label'), function (l) {
+    return { l: l, c: l.querySelector('input'), nombre: l.dataset.nombre,
+             hits: parseInt(l.dataset.hits, 10) || 0 };
+  });
+  var total = filas.length, estado = { orden: 'hits', solo: false, q: '' };
+
+  function norm(t) { return t.toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, ''); }
+  function seVe(f) {
+    return !(estado.solo && !f.hits) && !(estado.q && f.nombre.indexOf(estado.q) === -1);
+  }
+  function porNombre(a, b) { return a.nombre < b.nombre ? -1 : a.nombre > b.nombre ? 1 : 0; }
+  function pintar() {
+    var visibles = filas.filter(seVe);
+    visibles.sort(estado.orden === 'nombre' ? porNombre
+      : function (a, b) { return b.hits - a.hits || porNombre(a, b); });
+    visibles.forEach(function (f) { cont.appendChild(f.l); });   // las visibles, reordenadas arriba
+    filas.forEach(function (f) { f.l.hidden = !seVe(f); });
+    vacio.hidden = visibles.length > 0;
+    cuantas.textContent = visibles.length === total ? total + ' tiendas'
+                                                    : visibles.length + ' de ' + total + ' tiendas';
+    limpiar.hidden = !estado.q;
+  }
+  function cuentaMarcadas() {
+    var n = filas.reduce(function (s, f) { return s + (f.c.checked ? 1 : 0); }, 0);
+    marcadas.textContent = n === total ? String(n) : n + '/' + total;
+  }
+  // «Todas» y «Ninguna» solo tocan lo que se ve en ese momento: si un filtro (el
+  // buscador o «solo con resultados») esconde filas, esas quedan como estaban.
+  function marcarVisibles(marca) {
+    filas.forEach(function (f) { if (!f.l.hidden) f.c.checked = marca; });
+    cuentaMarcadas();
+  }
+
+  caja.addEventListener('input', function () { estado.q = norm(caja.value.trim()); pintar(); });
+  limpiar.addEventListener('click', function () { caja.value = ''; estado.q = ''; pintar(); caja.focus(); });
+  form.querySelectorAll('.hoja-controles .seg.mini button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      estado.orden = b.dataset.orden;
+      form.querySelectorAll('.hoja-controles .seg.mini button')
+          .forEach(function (o) { o.classList.toggle('activo', o === b); });
+      pintar();
+    });
+  });
+  form.querySelector('.solo input').addEventListener('change', function () { estado.solo = this.checked; pintar(); });
+  form.querySelector('.b-todas').addEventListener('click', function () { marcarVisibles(true); });
+  form.querySelector('.b-ninguna').addEventListener('click', function () { marcarVisibles(false); });
+  cont.addEventListener('change', function (e) { if (e.target.name === 'tienda') cuentaMarcadas(); });
+  form.querySelector('.cerrar').addEventListener('click', function () { det.open = false; });
+  det.addEventListener('click', function (e) { if (det.open && e.target === det) det.open = false; });  // el fondo
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') det.open = false; });
+  pintar();
+  cuentaMarcadas();
+})();
+"""
+
+
 # Clave corta de cada tienda para la URL y la cookie: "Disco 100" -> "disco-100"
 CLAVES_TIENDA = {normalizar(t.NOMBRE).replace(" ", "-"): t.NOMBRE for t in TIENDAS}
 CLAVE_DE = {v: k for k, v in CLAVES_TIENDA.items()}
@@ -941,48 +1044,66 @@ def encontrados_por_tienda(discos):
 
 
 def panel_tiendas(apagadas, encontrados=None, total=0):
-    """Desplegable para elegir en qué tiendas buscar. Con encontrados (tienda -> discos que tiene en stock)
-    y total (discos que se siguen), cada tienda enseña «2/4»: 2 de los 4 discos están ahí."""
+    """Hoja lateral para elegir en qué tiendas buscar: buscador, orden «Resultados»
+    (las tiendas con ofertas, arriba) o «Nombre», filtro «solo con resultados» y un
+    único par «Todas · Ninguna» en la cabecera de la lista (el script de la hoja hace
+    que solo toquen las filas que se ven). Con encontrados (tienda -> discos que tiene
+    en stock) y total (discos que se siguen), cada tienda enseña «2/6»: 2 de los 6
+    discos están ahí; es también el criterio del orden inicial, y va en data-hits
+    junto al nombre normalizado en data-nombre para que el script filtre y ordene."""
+    total_tiendas = len(CLAVE_DE)
+
+    def aciertos(nombre):
+        # Las tiendas apagadas no llevan cuenta (su resultado ya no significa nada),
+        # igual que en el desplegable de antes; para el orden cuentan como 0.
+        if encontrados is None or not total or nombre in apagadas:
+            return 0
+        return encontrados.get(nombre, 0)
+
+    def fila(nombre):
+        k = aciertos(nombre)
+        con_cuenta = encontrados is not None and bool(total) and nombre not in apagadas
+        ciudad = f" <span class='ciudad'>({escape(CIUDADES[nombre])})</span>" if nombre in CIUDADES else ""
+        web_t = (f" <a class='web' href='{escape(WEBS[nombre])}' target='_blank' rel='noopener' "
+                 f"title='Abrir la web de {escape(nombre)}'>↗</a>" if nombre in WEBS else "")
+        origen = ("<span class='origen' title='Vendedor de Discogs'>Discogs</span>"
+                  if nombre in DE_DISCOGS else "")
+        cuenta = (f"<span class='cuenta{' hay' if k else ''}' title='{k} de los {total} discos que sigues "
+                  f"están ahora en stock en esta tienda'>{k}/{total}</span>" if con_cuenta else "")
+        return (f"<label data-nombre='{escape(normalizar(nombre))}' data-hits='{k}'>"
+                f"<input type='checkbox' name='tienda' value='{CLAVE_DE[nombre]}'"
+                f"{'' if nombre in apagadas else ' checked'}>"
+                f"<span class='nombre-t'>{escape(nombre)}{origen}</span>{ciudad}{web_t}{cuenta}</label>")
+
+    nombres = sorted(CLAVE_DE, key=lambda nombre: (-aciertos(nombre), normalizar(nombre)))
+    marcadas = sum(1 for nombre in CLAVE_DE if nombre not in apagadas)
+    cuenta_cab = str(marcadas) if marcadas == total_tiendas else f"{marcadas}/{total_tiendas}"
     n = len(TIENDAS) - len(apagadas)
-
-    def cuenta(nombre):
-        k = encontrados.get(nombre, 0)
-        return (f"<span class='cuenta{' hay' if k else ''}' title='{k} de los {total} discos que sigues están "
-                f"ahora en stock en esta tienda'>{k}/{total}</span>")
-
-    def casilla(clave, nombre):
-        return (f"<label><input type='checkbox' name='tienda' value='{clave}'"
-                f"{'' if nombre in apagadas else ' checked'}> {escape(nombre)}"
-                + (f" <span class='ciudad'>({escape(CIUDADES[nombre])})</span>" if nombre in CIUDADES else "")
-                + (f" <a class='web' href='{escape(WEBS[nombre])}' target='_blank' rel='noopener' "
-                   f"title='Abrir la web de {escape(nombre)}'>↗</a>" if nombre in WEBS else "")
-                + (cuenta(nombre) if encontrados is not None and total and nombre not in apagadas else "")
-                + "</label>")
-
-    def grupo(titulo, nombres):
-        marcar = "this.closest('.grupo').querySelectorAll('input').forEach(function(c){c.checked=%s})"
-        casillas = "".join(casilla(CLAVE_DE[nombre], nombre) for nombre in sorted(nombres, key=normalizar))
-        return (f"<div class='grupo'><div class='grupo-cab'><span>{titulo} ({len(nombres)})</span><span>"
-                f"<button type='button' class='link' onclick=\"{marcar % 'true'}\">todas</button>"
-                f"<button type='button' class='link' onclick=\"{marcar % 'false'}\">ninguna</button></span></div>"
-                f"<div class='casillas'>{casillas}</div></div>")
-
-    propias = [n for n in CLAVE_DE if n not in DE_DISCOGS]
-    en_discogs = [n for n in CLAVE_DE if n in DE_DISCOGS]  # sin token de Discogs no hay ninguna
-    casillas = "".join(grupo(t, ns) for t, ns in (("Webs propias", propias), ("Discogs", en_discogs)) if ns)
-    # El desplegable va dentro de un botón de verdad: icono, «Tiendas», cuántas se
-    # buscan (con algunas apagadas, «n/M») y el chevron, que gira al abrirse.
+    # El desplegable sigue siendo un botón de verdad: icono, «Tiendas», cuántas se
+    # buscan (con algunas apagadas, «n/M») y el chevron, que gira al abrirse. Al
+    # abrirse, la lista pasa a ser una hoja lateral (CSS fijo a la derecha, con fondo).
     etiqueta = str(n) if n == len(TIENDAS) else f"{n}/{len(TIENDAS)}"
     return (f"<details class='buscar-en'><summary class='boton-tiendas' title='Elegir en qué tiendas buscar: "
             f"se buscan {n} de las {len(TIENDAS)} tiendas'><span class='icono'>{ICONO_TIENDA}</span>"
             f"<span class='txt'>Tiendas</span><span class='cuenta-tiendas'>{etiqueta}</span>"
             f"<span class='chev'>{CHEVRON_ABAJO}</span></summary>"
-            f"<form method='post' action='/tiendas'>"
-            "<div class='todas-tiendas'>"
-            + "".join(f"<button type='button' class='link' onclick=\"this.form.querySelectorAll("
-                      f"'.casillas input').forEach(function(c){{c.checked={v}}})\">{t}</button>"
-                      for v, t in (("true", "Marcar todas"), ("false", "Desmarcar todas")))
-            + f"</div><div class='grupos'>{casillas}</div>"
+            "<form method='post' action='/tiendas'>"
+            "<div class='hoja-cab'><span class='titulo'><span class='icono'>" + ICONO_TIENDA + "</span>"
+            f"Tiendas<span class='marcadas cuenta-tiendas' title='Casillas marcadas de las {total_tiendas} "
+            f"tiendas de la lista'>{cuenta_cab}</span></span>"
+            "<button type='button' class='cerrar' title='Cerrar (Esc)'>✕</button></div>"
+            "<div class='hoja-buscar'><span class='lupa'>" + ICONO_LUPA + "</span>"
+            "<input type='search' placeholder='Buscar tienda…' autocomplete='off' aria-label='Buscar tienda'>"
+            "<button type='button' class='limpiar' title='Quitar el filtro' hidden>✕</button></div>"
+            "<div class='hoja-controles'><div class='seg mini' role='group' aria-label='Orden de la lista'>"
+            "<button type='button' data-orden='hits' class='activo'>Resultados</button>"
+            "<button type='button' data-orden='nombre'>Nombre</button></div>"
+            "<label class='solo'><input type='checkbox'> Solo con resultados</label></div>"
+            "<div class='hoja-lista-cab'><span class='cuantas'>" + f"{total_tiendas} tiendas" + "</span>"
+            "<span class='links'><button type='button' class='link b-todas'>Todas</button>"
+            "<button type='button' class='link b-ninguna'>Ninguna</button></span></div>"
+            f"<div class='filas-tiendas'>{''.join(fila(nombre) for nombre in nombres)}"
+            "<p class='vacio-t' hidden>Ninguna tienda coincide con el filtro.</p></div>"
             "<div class='pie-tiendas'><span>Las tiendas desmarcadas no se buscan y sus resultados no se muestran. "
             "Al volver a marcar una, se busca en ella enseguida.</span>"
             "<button class='primario'>Guardar</button></div></form></details>")
@@ -1411,6 +1532,7 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
     if discos:
         h.append(f"<script>{JS_BUSCAR % len(discos)}</script>")
     h.append(f"<script>{JS_LIMPIAR}</script>")  # después del buscador: así ve el texto que este recupera
+    h.append(f"<script>{JS_TIENDAS}</script>")  # la hoja de tiendas; sin selector no hace nada
     h.append("</main></body></html>")
     return "".join(h)
 

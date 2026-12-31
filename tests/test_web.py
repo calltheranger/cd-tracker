@@ -531,18 +531,62 @@ class PruebasMarcaDiscogs(unittest.TestCase):
         self.assertIn("class='origen'", web.enlace_tienda("Tapiman"))
         self.assertNotIn("class='origen'", web.enlace_tienda("Disco 100"))
 
-    def test_panel_agrupa_y_conserva_todas_las_casillas(self):
+    def test_panel_lista_plana_con_un_solo_par_todas_ninguna(self):
         claves = {"Disco 100": "disco-100", "Tapiman": "tapiman", "Bebsi": "bebsi"}
         with mock.patch.object(web, "CLAVE_DE", claves):
             html = web.panel_tiendas(set())
-        self.assertIn("Webs propias (1)", html)
-        self.assertIn("Discogs (2)", html)
-        self.assertEqual(html.count("type='checkbox'"), 3)
+        self.assertEqual(html.count("name='tienda'"), 3)   # las casillas de las tiendas
+        self.assertNotIn("grupo", html)           # se acabaron los grupos fijos
+        self.assertNotIn("Marcar todas", html)    # y el control duplicado de antes
+        self.assertIn("class='link b-todas'", html)
+        self.assertIn("class='link b-ninguna'", html)
+        self.assertIn("Guardar", html)
 
-    def test_panel_sin_discogs_no_muestra_el_grupo(self):
-        with mock.patch.object(web, "CLAVE_DE", {"Disco 100": "disco-100"}):
+    def test_panel_marca_los_vendedores_de_discogs_con_el_iconito(self):
+        claves = {"Disco 100": "disco-100", "Tapiman": "tapiman"}
+        with mock.patch.object(web, "CLAVE_DE", claves):
             html = web.panel_tiendas(set())
-        self.assertNotIn("Discogs (", html)
+        self.assertEqual(html.count("class='origen'"), 1)   # Tapiman lleva el ◉; Disco 100, no
+
+
+class PruebasHojaTiendas(unittest.TestCase):
+    """La hoja lateral de tiendas: lo que se sirve (el script del navegador filtra,
+    ordena y marca sobre data-nombre y data-hits, y solo toca las filas visibles)."""
+
+    def panel(self, claves, apagadas=frozenset(), encontrados=None, total=0):
+        with mock.patch.object(web, "CLAVE_DE", claves):
+            return web.panel_tiendas(set(apagadas), encontrados, total)
+
+    def test_la_hoja_trae_buscador_orden_filtro_y_cierre(self):
+        html = self.panel({"Tapiman": "tapiman"})
+        self.assertIn("aria-label='Buscar tienda'", html)
+        self.assertIn("data-orden='hits'", html)
+        self.assertIn("data-orden='nombre'", html)
+        self.assertIn("Solo con resultados", html)
+        self.assertIn("class='cerrar'", html)
+        self.assertIn("class='cuantas'", html)
+
+    def test_cada_fila_lleva_nombre_y_aciertos_para_el_script(self):
+        claves = {"Tapiman": "tapiman", "Revólver": "revolver"}
+        html = self.panel(claves, encontrados={"Tapiman": 2}, total=6)
+        self.assertIn("data-nombre='tapiman'", html)
+        self.assertIn("data-hits='2'", html)
+        self.assertIn("2/6", html)
+        self.assertIn("data-hits='0'", html)
+
+    def test_el_orden_inicial_es_resultados_y_luego_nombre(self):
+        claves = {"Bravo": "bravo", "Alfa": "alfa", "Charlie": "charlie"}
+        html = self.panel(claves, encontrados={"Bravo": 1, "Alfa": 2}, total=2)
+        self.assertLess(html.index("value='alfa'"), html.index("value='bravo'"))    # 2/2 primero
+        self.assertLess(html.index("value='bravo'"), html.index("value='charlie'")) # 1/2, y sin ofertas al final
+
+    def test_las_tiendas_apagadas_salen_sin_marcar_y_sin_cuenta(self):
+        claves = {"Tapiman": "tapiman", "Bebsi": "bebsi"}
+        html = self.panel(claves, apagadas={"Bebsi"}, encontrados={"Bebsi": 3}, total=6)
+        self.assertIn("value='bebsi'>", html)             # sin «checked»
+        self.assertIn("value='tapiman' checked>", html)
+        self.assertNotIn("3/6", html)                     # su cuenta ya no significa nada
+        self.assertIn(">1/2</span>", html)                # la píldora de la cabecera: 1 marcada de 2
 
 
 class PruebasFormatoCorto(unittest.TestCase):
