@@ -178,6 +178,55 @@ class PruebasWeb(unittest.TestCase):
             self.assertIn("id='progreso-tiempo'", web.pagina(self.con))
         self.assertNotIn("id='progreso-tiempo'", web.pagina(self.con))
 
+    def test_lineas_de_progreso_segun_el_trabajo(self):
+        """La barra parte el texto en dos líneas: arriba lo que se busca y debajo,
+        en pequeño, la tienda, la cuenta y la cola (el reloj va aparte)."""
+        base = {"rastreando": False, "hechos": 0, "total": 0, "actual": None,
+                "tienda_actual": None, "inventarios": False, "solo_tiendas": None, "pendientes": 0}
+
+        def lineas(**cambios):
+            return web.lineas_progreso({**base, **cambios})
+
+        # Todos los discos, uno a uno
+        self.assertEqual(lineas(actual="Low – Secret Name", hechos=12, total=45),
+                         ("Actualizando Low – Secret Name…", "12 de 45"))
+        # Un disco nuevo, tienda a tienda: la tienda baja a la línea pequeña, con la cuenta y la cola
+        self.assertEqual(lineas(rastreando=True, actual="Low – Secret Name", tienda_actual="Tapiman",
+                                hechos=3, total=108, pendientes=2),
+                         ("Buscando Low – Secret Name…", "Tapiman · 3 de 108 · y 2 más en cola"))
+        # Inventarios de Discogs: el vendedor (o los de la tanda) acompaña a la cuenta
+        self.assertEqual(lineas(inventarios="comprobar", solo_tiendas="Discogs · A Fie Bre",
+                                hechos=1, total=54),
+                         ("Comprobando el tamaño de los vendedores de Discogs…", "Discogs · A Fie Bre · 1 de 54"))
+        self.assertEqual(lineas(inventarios="descargar", solo_tiendas="Discogs · RLazaro Discos",
+                                hechos=4, total=12),
+                         ("Renovando los inventarios de Discogs…", "Discogs · RLazaro Discos · 4 de 12"))
+        # Tiendas recién añadidas: arriba las tiendas, debajo el disco que va tocando
+        self.assertEqual(lineas(solo_tiendas="Tapiman, Bebsi", actual="Talk Talk – Spirit of Eden",
+                                hechos=5, total=108),
+                         ("Buscando en tiendas nuevas (Tapiman, Bebsi)…", "Talk Talk – Spirit of Eden · 5 de 108"))
+        # Sin datos todavía: solo la acción, y la línea pequeña queda vacía (ahí solo el reloj)
+        self.assertEqual(lineas(rastreando=True), ("Buscando…", ""))
+        self.assertEqual(lineas(), ("Actualizando…", ""))
+
+    def test_la_barra_nace_puesta_en_dos_lineas(self):
+        db.anadir_disco(self.con, "Low", "Secret Name")
+        act = web.Actualizador()
+        act._cola += [["Bebsi"], ["Revólver"]]   # dos trabajos esperando: «y 2 más en cola»
+        with mock.patch.object(web.time, "time", return_value=1_000_000.0), \
+                mock.patch.object(web, "actualizador", act):
+            act._estado.update(en_curso=True, inicio=1_000_000.0 - 125, hechos=3, total=108,
+                               actual="Low – Secret Name", tienda_actual="Tapiman", rastreando=True)
+            h = web.pagina(self.con)
+        self.assertIn("Buscando Low – Secret Name…", h)
+        self.assertIn("Tapiman · 3 de 108 · y 2 más en cola", h)
+        self.assertIn("id='progreso-detalle'", h)
+        self.assertIn("⏱ 2:05", h)   # el reloj, en la línea pequeña (transcurrido = 125 s exactos)
+
+    def test_la_barra_se_queda_fija_al_recorrer_la_lista(self):
+        # position:sticky pegada arriba, por debajo del fondo de la hoja de tiendas (z-index 4)
+        self.assertIn(".progreso{position:sticky;top:0;z-index:3", web.ESTILO)
+
     def test_disco_agotado_en_todas_las_tiendas_va_en_rojo(self):
         agotado = db.anadir_disco(self.con, "Low", "Secret Name")
         con_stock = db.anadir_disco(self.con, "Low", "Things We Lost in the Fire")

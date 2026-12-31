@@ -308,6 +308,35 @@ def tiempo_txt(segundos):
     return f"{s // 3600}:{s % 3600 // 60:02d}:{s % 60:02d}" if s >= 3600 else f"{s // 60}:{s % 60:02d}"
 
 
+def lineas_progreso(est):
+    """Las dos líneas de la barra de progreso: arriba, lo que se busca; debajo, en
+    pequeño, la tienda, la cuenta y lo que queda en cola (el reloj va aparte, a la
+    derecha). Espejo de la lógica de JS_PROGRESO para que la barra nazca ya bien
+    puesta: el primer «/estado» tarda 1,5 s en llegar."""
+    accion = "Buscando" if est["rastreando"] else "Actualizando"
+    cuenta = f"{est['hechos']} de {est['total']}" if est["total"] > 1 else ""
+    if est["tienda_actual"]:   # un disco, tienda a tienda
+        linea = f"{accion} {est['actual']}…" if est["actual"] else f"{accion}…"
+        meta = [est["tienda_actual"]]
+    elif est["inventarios"] == "comprobar":
+        linea = "Comprobando el tamaño de los vendedores de Discogs…"
+        meta = [est["solo_tiendas"]] if est["solo_tiendas"] else []
+    elif est["inventarios"]:
+        linea = "Renovando los inventarios de Discogs…"
+        meta = [est["solo_tiendas"]] if est["solo_tiendas"] else []
+    elif est["solo_tiendas"]:   # tiendas recién añadidas: todos los discos en ellas
+        linea = f"Buscando en tiendas nuevas ({est['solo_tiendas']})…"
+        meta = [est["actual"]] if est["actual"] else []
+    elif est["actual"]:   # todos los discos, uno a uno
+        linea = f"{accion} {est['actual']}…"
+        meta = []
+    else:
+        linea = f"{accion}…"
+        meta = []
+    meta += [m for m in (cuenta, f"y {est['pendientes']} más en cola" if est["pendientes"] else "") if m]
+    return linea, " · ".join(meta)
+
+
 def euros(c):
     return "—" if c is None else f"{c / 100:.2f} €".replace(".", ",")
 
@@ -572,9 +601,16 @@ background:hsl(var(--ini-h,215),var(--ini-s,26%),var(--ini-fondo,90%));color:hsl
 .portada.vacia.p0{--ini-h:215}.portada.vacia.p1{--ini-h:145}.portada.vacia.p2{--ini-h:42}.portada.vacia.p3{--ini-h:8}
 .portada.vacia.p4{--ini-h:255}.portada.vacia.p5{--ini-h:180}.portada.vacia.p6{--ini-h:95}.portada.vacia.p7{--ini-h:340}
 button:disabled{opacity:.6;cursor:default}
-.progreso{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-bottom:16px}
-.progreso .fila{display:flex;align-items:baseline;gap:12px;margin-bottom:8px;font-size:14px;color:var(--muted)}
-.progreso .txt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* La barra, fija arriba mientras se recorre la lista larga (position:sticky; el
+   z-index 3 la deja por debajo del fondo de la hoja de tiendas, que va a partir
+   de 4). En dos líneas: arriba, lo que se busca, con el ancho entero para no
+   recortar nada; debajo, en pequeño, la tienda, la cuenta y la cola, con el
+   reloj clavado a la derecha. La sombra la separa de lo que pasa por debajo. */
+.progreso{position:sticky;top:0;z-index:3;background:var(--card);border:1px solid var(--line);border-radius:12px;
+padding:10px 16px 12px;margin-bottom:16px;box-shadow:0 6px 16px rgba(0,0,0,.07)}
+.progreso .txt{font-size:14px;color:var(--ink);margin-bottom:3px}
+.progreso .meta{display:flex;align-items:baseline;gap:12px;margin-bottom:8px;font-size:12px;color:var(--muted)}
+.progreso .detalle{flex:1;min-width:0}
 .progreso .tiempo{white-space:nowrap;font-variant-numeric:tabular-nums}
 .progreso .barra{height:6px;background:var(--line);border-radius:99px;overflow:hidden}
 .progreso .barra div{height:100%;width:0;background:var(--accent);border-radius:99px;transition:width .4s}
@@ -832,7 +868,8 @@ JS_BUSCAR = """
 JS_PROGRESO = """
 (function () {
   var txt = document.getElementById('progreso-txt'), barra = document.getElementById('progreso-barra');
-  var reloj = document.getElementById('progreso-tiempo'), t0 = null, huella = null, cargada = Date.now();
+  var detalle = document.getElementById('progreso-detalle'), reloj = document.getElementById('progreso-tiempo');
+  var t0 = null, huella = null, cargada = Date.now();
   function puedeRecargar() {  // no interrumpir si se está escribiendo o hay un desplegable abierto
     var a = document.activeElement;
     return Date.now() - cargada > 4000 && !document.querySelector('details[open]')
@@ -863,31 +900,34 @@ JS_PROGRESO = """
         if (huella === null) huella = h;
         else if (h !== huella && puedeRecargar()) { location.reload(); return; }
       }
+      // Dos líneas: arriba, lo que se busca, entero y sin recortar; debajo, en
+      // pequeño, la tienda, la cuenta y la cola (el reloj va aparte, a la derecha).
       var accion = e.rastreando ? 'Buscando' : 'Actualizando';
       var cuenta = e.total > 1 ? e.hechos + ' de ' + e.total : '';
-      var t;
+      var t1, meta;
       if (e.tienda_actual) {   // un disco, tienda a tienda
-        t = accion + (e.actual ? ' ' + e.actual : '') + ' en (' + e.tienda_actual + ')…';
-        if (cuenta) t += ' ' + cuenta;
+        t1 = accion + (e.actual ? ' ' + e.actual : '') + '…';
+        meta = [e.tienda_actual];
       } else if (e.inventarios === 'comprobar') {
-        t = 'Comprobando el tamaño de los vendedores de Discogs (' + e.solo_tiendas + ')…';
-        if (cuenta) t += ' ' + cuenta;
+        t1 = 'Comprobando el tamaño de los vendedores de Discogs…';
+        meta = e.solo_tiendas ? [e.solo_tiendas] : [];
       } else if (e.inventarios) {
-        t = 'Renovando los inventarios de Discogs (' + e.solo_tiendas + ')…';
-        if (cuenta) t += ' ' + cuenta;
-      } else if (e.solo_tiendas) {
-        t = 'Buscando en tiendas nuevas (' + e.solo_tiendas + ')…';
-        if (cuenta) t += ' ' + cuenta;
-        if (e.actual) t += ' · ' + e.actual;
+        t1 = 'Renovando los inventarios de Discogs…';
+        meta = e.solo_tiendas ? [e.solo_tiendas] : [];
+      } else if (e.solo_tiendas) {   // tiendas recién añadidas: todos los discos en ellas
+        t1 = 'Buscando en tiendas nuevas (' + e.solo_tiendas + ')…';
+        meta = e.actual ? [e.actual] : [];
       } else if (e.actual) {   // todos los discos, uno a uno
-        t = accion + ' ' + e.actual;
-        if (cuenta) t += ' · ' + cuenta;
+        t1 = accion + ' ' + e.actual + '…';
+        meta = [];
       } else {
-        t = accion + '…';
-        if (cuenta) t += ' ' + cuenta;
+        t1 = accion + '…';
+        meta = [];
       }
-      if (e.pendientes) t += ' (y ' + e.pendientes + ' más en cola)';
-      txt.textContent = t;
+      if (cuenta) meta.push(cuenta);
+      if (e.pendientes) meta.push('y ' + e.pendientes + ' más en cola');
+      txt.textContent = t1;
+      detalle.textContent = meta.join(' · ');
       var b = document.querySelector('.acciones .parar');   // botón Parar (solo en la página principal)
       if (b) { b.disabled = e.parando; b.textContent = e.parando ? 'Parando…' : 'Parar'; }
       if (e.transcurrido !== null) { t0 = Date.now() - e.transcurrido * 1000; reloj.textContent = '⏱ ' + formato(e.transcurrido); }
@@ -1390,7 +1430,6 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
     h = [f"<!doctype html><html lang='es'><head><meta charset='utf-8'>"
          f"<meta name='viewport' content='width=device-width,initial-scale=1'>"
          f"<title>CD Tracker</title>{LINKS_ICONOS}{ESTILO}</head><body><main>"]
-    texto_progreso = "Buscando…" if est["rastreando"] else "Actualizando…"
     # Frescura de los datos: dentro del botón al que explica. El texto relativo se ve
     # («Actualizar · hace 3 h») y la hora exacta queda en el tooltip del propio botón;
     # el pie la mantiene además en texto plano. Sin búsquedas aún, botón limpio.
@@ -1413,8 +1452,13 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
              f"title='Descargar la lista de discos y el historial de precios en CSV'>{ICONO_EXPORTAR}</button></form>"
              f"{boton}</div></header>")
     if est["en_curso"]:
-        # El texto y la barra los va actualizando el script de abajo
-        h.append(f"<div class='progreso' id='progreso'><div class='fila'><span class='txt' id='progreso-txt'>{'Comprobando los vendedores de Discogs…' if est['inventarios'] == 'comprobar' else 'Renovando los inventarios de Discogs…' if est['inventarios'] else texto_progreso}</span>"
+        # Las dos líneas las pone lineas_progreso; de ahí en adelante el texto, la
+        # cuenta y la barra los refresca el script de abajo con cada «/estado».
+        linea, detalle = lineas_progreso(est)
+        h.append(f"<div class='progreso' id='progreso'>"
+                 f"<div class='txt' id='progreso-txt'>{escape(linea)}</div>"
+                 "<div class='meta'>"
+                 f"<span class='detalle' id='progreso-detalle'>{escape(detalle)}</span>"
                  f"<span class='tiempo' id='progreso-tiempo' title='Tiempo buscando'>⏱ {tiempo_txt(est['transcurrido'] or 0)}</span></div>"
                  "<div class='barra'><div id='progreso-barra'></div></div></div>"
                  f"<script>{JS_PROGRESO}</script>")
