@@ -560,6 +560,11 @@ class PruebasFormatoCorto(unittest.TestCase):
         self.assertIn(">CD</td>", celda)
         self.assertIn("title='CD · Epic'", celda)
 
+    def test_la_caja_de_varios_soportes_se_queda_en_el_primero(self):
+        celda = web.celda_formato({"formato": "3xCD + DVD + Box · NM or M-", "sello": None})
+        self.assertIn(">3xCD · NM or M-</td>", celda)
+        self.assertIn("title='3xCD + DVD + Box · NM or M-'", celda)
+
     def test_sin_formato_ni_sello_la_celda_sale_vacia(self):
         self.assertEqual(web.celda_formato({"formato": None, "sello": None}), "<td></td>")
 

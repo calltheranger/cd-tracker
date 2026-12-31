@@ -526,7 +526,7 @@ display:flex;align-items:flex-start;gap:10px}.msg span{flex:1}
    entera se desliza en horizontal. */
 table{width:100%;min-width:560px;table-layout:fixed;border-collapse:collapse;font-size:14px}
 table th:nth-child(1){width:170px}   /* cabe la tienda más larga sin partirse */
-table th:nth-child(3){width:130px}   /* «CD · NM or M-» cabe en una línea */
+table th:nth-child(3){width:158px}   /* «3xCD · NM or M-» cabe en una línea (mide 114 px) */
 table th:nth-child(4){width:91px}
 table th:nth-child(5){width:42px}
 .tabla{overflow-x:auto;-webkit-overflow-scrolling:touch}  /* en un móvil las columnas anchas (la edición) pueden empujar el precio fuera de la tarjeta: se desplaza la tabla en horizontal */
@@ -918,10 +918,12 @@ _ESTADOS = {"M", "M-", "NM", "NM OR M-", "VG++", "VG+", "VG", "G+", "G", "F", "P
 def celda_formato(o):
     """La celda de Formato lleva la señal, no el listón entero: del «CD, Album, Enh,
     RE, RM, CTD · NM or M- · Epic» de Discogs se quedan el soporte y el estado
-    («CD · NM or M-»); el detalle completo va en el tooltip de la celda."""
+    («CD · NM or M-»); el detalle completo va en el tooltip de la celda. El soporte
+    se corta en la primera coma o en el primer «+» de las cajas («3xCD + DVD + Box»
+    se queda en «3xCD»)."""
     completo = " · ".join(p for p in (o["formato"], o["sello"]) if p)
     partes = [p.strip() for p in completo.split(" · ")]
-    soporte = partes[0].split(",")[0].strip()
+    soporte = partes[0].split(",")[0].split("+")[0].strip()
     estado = next((p for p in partes[1:] if p.upper() in _ESTADOS), "")
     corto = soporte + (f" · {estado}" if estado else "")
     if corto == completo:
