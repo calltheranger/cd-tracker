@@ -282,7 +282,7 @@ def _registrar(mensaje):
 
 
 def hace_txt(ult, ahora=None):
-    """Frescura de los datos, para la etiqueta «Actualizado…» de la cabecera:
+    """Frescura de los datos, para el tooltip del botón «Actualizar»:
     '2026-12-27T09:14:32' -> 'hace 5 min' / 'hace 3 h' / 'hace 2 días'. None -> ''.
     Reloj del móvil por detrás o por delante (o un segundo recién buscado):
     todo lo que no llegue al minuto es 'ahora mismo'."""
@@ -618,7 +618,6 @@ padding:10px 16px 12px;margin-bottom:16px;box-shadow:0 6px 16px rgba(0,0,0,.07)}
 button.tema{padding:5px 9px;line-height:1;font-size:17px}
 button.icono{padding:5px 8px;line-height:1}
 button.icono svg{display:block}
-.actualizar .cuando{font-size:12px;opacity:.72}
 .vista{display:flex;justify-content:space-between;align-items:center;gap:10px 18px;flex-wrap:wrap;
 font-size:14px;margin:-6px 2px 14px}
 .vista .orden,.vista .filtros{display:flex;align-items:center;gap:4px 16px;flex-wrap:wrap}
@@ -1430,19 +1429,19 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
     h = [f"<!doctype html><html lang='es'><head><meta charset='utf-8'>"
          f"<meta name='viewport' content='width=device-width,initial-scale=1'>"
          f"<title>CD Tracker</title>{LINKS_ICONOS}{ESTILO}</head><body><main>"]
-    # Frescura de los datos: dentro del botón al que explica. El texto relativo se ve
-    # («Actualizar · hace 3 h») y la hora exacta queda en el tooltip del propio botón;
-    # el pie la mantiene además en texto plano. Sin búsquedas aún, botón limpio.
+    # Frescura de los datos: el botón dice solo «Actualizar», sin la hora dentro.
+    # Al pasar el ratón lo explica (cuánto hace, y la hora exacta entre paréntesis) y
+    # el pie la mantiene además en texto plano. Sin búsquedas aún, botón sin tooltip.
     ult = con.execute("SELECT max(ultima_busqueda) FROM discos").fetchone()[0]
     fresco = hace_txt(ult)
     if est["en_curso"]:
         boton = ("<form method='post' action='/parar'>"
                  "<button class='primario parar' title='Dejar de buscar; lo que quede en cola se descarta'>Parar</button></form>")
     else:
-        cuando = f" <span class='cuando'>· {fresco}</span>" if fresco else ""
-        titulo = f" title='Última actualización: {escape(ult.replace('T', ' '))}'" if fresco else ""
+        titulo = (f" title='Última actualización: {fresco} "
+                  f"({escape(ult.replace('T', ' '))})'") if fresco else ""
         boton = (f"<form method='post' action='/actualizar'>"
-                 f"<button class='primario actualizar'{titulo}>Actualizar{cuando}</button></form>")
+                 f"<button class='primario actualizar'{titulo}>Actualizar</button></form>")
     mostrados = f"{len(discos)} disco" if len(discos) == 1 else f"{len(discos)} discos"
     h.append(f"<header><h1>{LOGO}<a href='{URL_PROYECTO}' target='_blank' rel='noopener' "
              "title='CD Tracker en GitHub' style='color:inherit;text-decoration:none'>CD Tracker</a>"

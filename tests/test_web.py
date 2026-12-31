@@ -402,22 +402,23 @@ class PruebasWeb(unittest.TestCase):
         # la fila se cierra antes del bloque: ya no va apretado dentro de ella, ocupa todo el ancho
         self.assertLess(html.index("</div>", fila), detalle)
 
-    def test_la_frescura_va_dentro_del_boton_actualizar(self):
+    def test_el_boton_actualizar_no_lleva_la_hora(self):
         i = db.anadir_disco(self.con, "Low", "Secret Name")
         self.con.execute("UPDATE discos SET ultima_busqueda=? WHERE id=?",
                          ((datetime.now() - timedelta(hours=3)).isoformat(timespec="seconds"), i))
         self.con.commit()
         html = web.pagina(self.con)
-        self.assertRegex(html, r"<button class='primario actualizar' title='Última actualización: "
-                               r"[^']*'>Actualizar <span class='cuando'>· hace 3 h</span></button>")
-        self.assertNotIn("class='actualizado'", html)   # la etiqueta suelta ya no existe
-        self.assertEqual(html.count("hace 3 h"), 1)     # solo en el botón
+        # el botón dice solo «Actualizar»; la frescura se cuenta al pasar el ratón
+        self.assertRegex(html, r"<button class='primario actualizar' "
+                               r"title='Última actualización: hace 3 h \([^']*\)'>Actualizar</button>")
+        self.assertNotIn("class='cuando'", html)        # nada de tiempo dentro del botón
+        self.assertEqual(html.count("hace 3 h"), 1)     # solo en el tooltip
 
     def test_sin_busquedas_el_boton_no_lleva_frescura(self):
         db.anadir_disco(self.con, "Low", "Secret Name")
         html = web.pagina(self.con)
         self.assertIn("<button class='primario actualizar'>Actualizar</button>", html)
-        self.assertNotIn("class='cuando'", html)        # sin dato, sin apéndice
+        self.assertNotIn("class='cuando'", html)        # la clase ya no existe en ninguna parte
         self.assertIn("Última actualización: nunca.", html)   # el pie sí dice la verdad
 
     def test_exportar_es_un_icono_con_etiqueta_para_lectores(self):
