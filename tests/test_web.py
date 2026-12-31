@@ -544,6 +544,26 @@ class PruebasMarcaDiscogs(unittest.TestCase):
             html = web.panel_tiendas(set())
         self.assertNotIn("Discogs (", html)
 
+
+class PruebasFormatoCorto(unittest.TestCase):
+    def test_el_liston_largo_de_discogs_se_abrevia_con_tooltip(self):
+        celda = web.celda_formato({"formato": "CD, Album, Enh, RE, RM, CTD · NM or M-", "sello": "Epic"})
+        self.assertIn(">CD · NM or M-</td>", celda)
+        self.assertIn("title='CD, Album, Enh, RE, RM, CTD · NM or M- · Epic'", celda)
+
+    def test_la_celda_corta_se_queda_como_esta(self):
+        self.assertEqual(web.celda_formato({"formato": "CD", "sello": None}), "<td>CD</td>")
+        self.assertEqual(web.celda_formato({"formato": "CD · VG+", "sello": None}), "<td>CD · VG+</td>")
+
+    def test_el_sello_se_va_al_tooltip_cuando_el_soporte_es_corto(self):
+        celda = web.celda_formato({"formato": "CD", "sello": "Epic"})
+        self.assertIn(">CD</td>", celda)
+        self.assertIn("title='CD · Epic'", celda)
+
+    def test_sin_formato_ni_sello_la_celda_sale_vacia(self):
+        self.assertEqual(web.celda_formato({"formato": None, "sello": None}), "<td></td>")
+
+
 class PruebasColaDeActualizaciones(unittest.TestCase):
     def setUp(self):
         self.act = web.Actualizador()

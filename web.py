@@ -520,7 +520,15 @@ display:flex;align-items:flex-start;gap:10px}.msg span{flex:1}
 .mejor .s{font-size:12px;color:var(--muted)}
 .chip{display:inline-block;font-size:12px;border-radius:99px;padding:1px 8px;margin-left:6px;vertical-align:2px}
 .chip.obj{border:1px solid var(--line);color:var(--muted)}
-table{width:100%;border-collapse:collapse;font-size:14px}
+/* Anchos fijos: antes, el ancho del nombre de cada tienda movía la columna Edición
+   de un sitio a otro de una tarjeta a otra (hasta unos 85 px). Las demás columnas
+   también quedan clavadas y la Edición se queda con el resto; en un móvil la tabla
+   entera se desliza en horizontal. */
+table{width:100%;min-width:560px;table-layout:fixed;border-collapse:collapse;font-size:14px}
+table th:nth-child(1){width:170px}   /* cabe la tienda más larga sin partirse */
+table th:nth-child(3){width:130px}   /* «CD · NM or M-» cabe en una línea */
+table th:nth-child(4){width:91px}
+table th:nth-child(5){width:42px}
 .tabla{overflow-x:auto;-webkit-overflow-scrolling:touch}  /* en un móvil las columnas anchas (la edición) pueden empujar el precio fuera de la tarjeta: se desplaza la tabla en horizontal */
 td,th{padding:8px 16px;border-top:1px solid var(--line);text-align:left;vertical-align:middle}
 th{font-weight:500;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
@@ -528,7 +536,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 th.num{text-align:right}   /* la cabecera PRECIO, alineada con las cifras, no a la izquierda de su columna */
 /* El € va aparte, más pequeño y apagado: la cifra es la noticia, el símbolo es contexto */
 .eur{font-size:.75em;font-weight:400;color:var(--muted)}
-td.quitar{width:1%;padding-left:4px}td.quitar button{color:var(--off);font-size:13px}td.quitar button:hover{color:var(--ink)}
+td.quitar{padding-left:4px}td.quitar button{color:var(--off);font-size:13px}td.quitar button:hover{color:var(--ink)}
 .descartadas{padding:6px 16px 12px;color:var(--muted);font-size:13px}.descartadas button{font-size:13px}
 tr.agotado td{color:var(--off)}a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
 tr.ganadora td{background:var(--mejor)}tr.ganadora td.num{font-weight:600}
@@ -586,7 +594,11 @@ font-size:14px;margin:-6px 2px 14px}
 a.tienda{white-space:nowrap;color:inherit;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
 a.tienda:hover{color:var(--accent);text-decoration-color:currentColor}
 [hidden]{display:none!important}
-.origen{display:inline-block;font-size:11px;line-height:16px;color:var(--muted);border:1px solid var(--line);border-radius:99px;padding:0 7px;margin-left:6px;vertical-align:1px;white-space:nowrap}
+/* La chapa «Discogs», reducida a un iconito con forma de disco: el texto se esconde
+   (font-size:0), ::after pinta el símbolo y el title del span sigue explicando
+   «Vendedor de Discogs» al pasar el ratón. Menos ruido repetido en cada fila. */
+.origen{display:inline-block;font-size:0;border:0;padding:0;margin-left:3px;line-height:1;vertical-align:1px;white-space:nowrap}
+.origen::after{content:"◉";font-size:11px;color:var(--muted)}
 .buscar{display:flex;align-items:center;gap:10px;margin:-6px 2px 14px;font-size:14px}
 .buscar .caja{flex:1 1 220px}   /* el buscador ocupa el ancho; el selector de tiendas, al lado */
 .buscar .caja input{flex:1;min-width:0;padding:6px 30px 6px 31px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
@@ -896,6 +908,25 @@ def enlace_tienda(nombre):
         return escape(nombre) + marca
     return (f"<a class='tienda' href='/?tienda={clave}' title='Ver solo los discos de {escape(nombre)}'>"
             f"{escape(nombre)}</a>{marca}")
+
+
+# Los estados cortos que suelta Discogs («Mint (M)» -> «M», en tiendas/discogs.py):
+# los que se reconocen al abreviar la celda de Formato.
+_ESTADOS = {"M", "M-", "NM", "NM OR M-", "VG++", "VG+", "VG", "G+", "G", "F", "P"}
+
+
+def celda_formato(o):
+    """La celda de Formato lleva la señal, no el listón entero: del «CD, Album, Enh,
+    RE, RM, CTD · NM or M- · Epic» de Discogs se quedan el soporte y el estado
+    («CD · NM or M-»); el detalle completo va en el tooltip de la celda."""
+    completo = " · ".join(p for p in (o["formato"], o["sello"]) if p)
+    partes = [p.strip() for p in completo.split(" · ")]
+    soporte = partes[0].split(",")[0].strip()
+    estado = next((p for p in partes[1:] if p.upper() in _ESTADOS), "")
+    corto = soporte + (f" · {estado}" if estado else "")
+    if corto == completo:
+        return f"<td>{escape(completo)}</td>"
+    return f"<td title='{escape(completo)}'>{escape(corto)}</td>"
 
 
 def encontrados_por_tienda(discos):
@@ -1358,7 +1389,7 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
                      f"<td><a href='{escape(o['url'])}' target='_blank' rel='noopener'>{escape(o['nombre'])}</a>{stock}"
                      + (f" <span class='copias' title='Hay más ejemplares de este disco en la tienda; se muestra el más barato'>"
                         f"×{o['copias']}</span>" if o.get("copias", 1) > 1 else "") + "</td>"
-                     f"<td>{escape(o['formato'] or '')}{' · ' + escape(o['sello']) if o['sello'] else ''}</td>"
+                     f"{celda_formato(o)}"
                      f"<td class='num'>{precio(o['precio'])}</td>"
                      f"<td class='quitar'><form method='post' action='/descartar'>"
                      f"<input type='hidden' name='id' value='{o['id']}'>"
