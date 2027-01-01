@@ -257,6 +257,27 @@ class PruebasWeb(unittest.TestCase):
         with mock.patch.object(web, "CLAVE_DE", {"Disco 100": "disco-100"}):   # sin token no hay vendedores
             self.assertNotIn("vendedor de Discogs</span>", web.panel_tiendas(set()))
 
+    def test_filtrar_por_tienda_ensena_solo_esa_y_no_la_lista_de_tiendas(self):
+        a = db.anadir_disco(self.con, "Low", "Secret Name")
+        b = db.anadir_disco(self.con, "Talk Talk", "Spirit of Eden")
+        for disco, tienda in ((a, "Disco 100"), (a, "Tremolo"), (b, "Tremolo")):
+            db.guardar_oferta(self.con, disco, {"tienda": tienda, "producto_id": str(disco), "nombre": "x", "url": "u",
+                                                "formato": "CD", "sello": None, "precio": 1000, "en_stock": True})
+        self.con.commit()
+        self.assertNotIn("<div class='solo-tienda'>", web.pagina(self.con))
+        html = web.pagina(self.con, prefs={**web.leer_preferencias(""), "tienda": web.CLAVE_DE["Disco 100"]})
+        self.assertIn("Solo <b>Disco 100</b> · 1 disco</span><a href='/?tienda=todas' ", html)
+        self.assertEqual(re.findall(r"<section id='(d\d+)'", html), [f"d{a}"])
+        fuera_de_la_hoja = re.sub(r"<details class='buscar-en'>.*?</details>", "", html, flags=re.S)
+        self.assertNotIn("Revólver", fuera_de_la_hoja)   # antes salían todas las tiendas, una tras otra
+        self.assertNotIn(f"/?tienda={web.CLAVE_DE['Tremolo']}'", fuera_de_la_hoja)
+
+    def test_la_cuenta_de_cada_tienda_lleva_a_sus_discos(self):
+        with mock.patch.object(web, "CLAVE_DE", {"Disco 100": "disco-100", "Tremolo": "tremolo"}):
+            html = web.panel_tiendas(set(), {"Disco 100": 5}, 10)
+        self.assertRegex(html, r"<a class='cuenta hay' href='/\?tienda=disco-100'[^>]*>5/10</a>")
+        self.assertRegex(html, r"<span class='cuenta'[^>]*>0/10</span>")   # sin discos no hay a dónde ir
+
     def test_solo_anadir_va_relleno(self):
         vacia = web.pagina(self.con)
         self.assertNotIn(">Actualizar</button>", vacia)   # sin discos no hay nada que actualizar
@@ -389,7 +410,7 @@ class PruebasWeb(unittest.TestCase):
 
         def cuenta(tienda):
             clave = web.CLAVE_DE[tienda]
-            return re.search(rf"value='{clave}'.*?<span class='cuenta[^']*'[^>]*>(\d+/\d+)</span>", html, re.S).group(1)
+            return re.search(rf"value='{clave}'.*?<(?:a|span) class='cuenta[^']*'[^>]*>(\d+/\d+)</(?:a|span)>", html, re.S).group(1)
         self.assertEqual([cuenta("Disco 100"), cuenta("Tremolo"), cuenta("Rotor Discos")], ["2/3", "1/3", "0/3"])
 
     def test_la_mejor_oferta_con_stock_va_marcada_en_su_fila(self):

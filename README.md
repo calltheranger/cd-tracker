@@ -109,7 +109,7 @@ Si una tienda tiene varios ejemplares del mismo disco, sale solo el más barato,
 - **Ordenar:** por artista, del más barato al más caro o al revés.
 - **Filtrar mi lista por artista:** escribe un nombre para ver solo los discos que sigues de ese artista.
 - **Mostrar / Ocultar agotados:** enseña u oculta las ediciones que ya no tienen stock.
-- Haz clic en el **nombre de una tienda** (en la columna «Tienda») para ver solo los discos que tiene.
+- Haz clic en el **nombre de una tienda** (en la columna «Tienda») para ver solo los discos que tiene. También sirve la **cuenta** de cada tienda en el panel **Tiendas**: si pone «5/10», al pulsarla ves esos 5 discos. Encima de la lista sale qué tienda estás viendo y **«✕ Ver todas»** para volver. CD Tracker recuerda el filtro hasta que lo quitas.
 
 ### Qué ha cambiado desde tu última visita
 

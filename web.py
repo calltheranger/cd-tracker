@@ -665,7 +665,9 @@ font-size:14px;margin:-6px 2px 14px}
 .vista .orden a,.vista .orden .activo{padding:3px 10px;border-radius:99px;border:1px solid transparent}
 .vista .orden .activo{background:var(--card);border-color:var(--line);color:var(--ink);font-weight:500}
 .vista .orden a{color:var(--muted)}.vista .orden a:hover{color:var(--ink);text-decoration:none}
-.vista.tiendas{margin-top:-4px}
+/* Con la lista filtrada por una tienda: cuál es, cuántos discos tiene y cómo quitar el filtro */
+.solo-tienda{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;margin:0 2px 12px;padding:8px 14px;border-radius:10px;background:var(--mejor);font-size:14px}
+.solo-tienda a{margin-left:auto;white-space:nowrap;padding:3px 0}
 a.tienda{white-space:nowrap;color:inherit;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
 a.tienda:hover{color:var(--accent);text-decoration-color:currentColor}
 [hidden]{display:none!important}
@@ -726,6 +728,8 @@ details.buscar-en[open]::before{content:"";position:fixed;inset:0;background:rgb
 .buscar-en .ciudad{color:var(--muted);flex:none}
 .buscar-en .cuenta{margin-left:auto;padding-left:8px;color:var(--off);font-variant-numeric:tabular-nums;flex:none}
 .buscar-en .cuenta.hay{color:var(--ink);font-weight:600}
+.buscar-en a.cuenta{margin:-6px -6px -6px auto;padding:6px;border-radius:6px;text-decoration:underline;text-decoration-color:var(--off);text-underline-offset:3px}
+.buscar-en a.cuenta:hover{color:var(--accent);background:var(--card);text-decoration-color:currentColor}
 .buscar-en .web{color:var(--muted);padding:0 4px;border-radius:4px;flex:none}
 .buscar-en .web:hover{color:var(--accent);background:var(--line);text-decoration:none}
 .buscar-en .vacio-t{color:var(--muted);font-size:13px;padding:16px 10px;margin:0}
@@ -737,7 +741,6 @@ details.buscar-en[open]::before{content:"";position:fixed;inset:0;background:rgb
 button.exp{line-height:0}
 html.contraido .disco:not(.abierto) table,html.contraido .disco:not(.abierto) .mas,html.contraido .disco:not(.abierto) .descartadas{display:none}
 .exp{display:none}html.contraido .exp{display:inline-block}button.exp{font-size:12px;padding:2px 6px}
-.vista.tiendas .filtros a{color:var(--muted)}.vista.tiendas .filtros a:hover{color:var(--ink)}
 /* El orden, como control segmentado: se ve de un vistazo cuál está puesto */
 .seg{display:inline-flex;align-items:stretch;gap:2px;padding:3px;border-radius:11px;background:var(--seg);max-width:100%}
 .seg a,.seg .activo{display:flex;align-items:center;justify-content:center;padding:4px 16px;border-radius:8px;white-space:nowrap}
@@ -1239,8 +1242,13 @@ def panel_tiendas(apagadas, encontrados=None, total=0):
                  f"title='Abrir la web de {escape(nombre)}'>↗</a>" if nombre in WEBS else "")
         origen = ("<span class='origen' title='Vendedor de Discogs'>Discogs</span>"
                   if nombre in DE_DISCOGS else "")
-        cuenta = (f"<span class='cuenta{' hay' if k else ''}' title='{k} de los {total} discos que sigues "
-                  f"están ahora en stock en esta tienda'>{k}/{total}</span>" if con_cuenta else "")
+        # Con algún disco, la cuenta es un enlace: cierra la hoja y enseña solo los de esa tienda
+        cuenta = ""
+        if con_cuenta and k:
+            cuenta = (f"<a class='cuenta hay' href='/?tienda={CLAVE_DE[nombre]}' title='Ver solo los discos de {escape(nombre)}: "
+                      f"{k} de los {total} que sigues están ahora en stock'>{k}/{total}</a>")
+        elif con_cuenta:
+            cuenta = f"<span class='cuenta' title='Ninguno de los discos que sigues está ahora en stock en esta tienda'>0/{total}</span>"
         return (f"<label data-nombre='{escape(normalizar(nombre))}' data-hits='{k}'>"
                 f"<input type='checkbox' name='tienda' value='{CLAVE_DE[nombre]}'"
                 f"{'' if nombre in apagadas else ' checked'}>"
@@ -1282,19 +1290,12 @@ def panel_tiendas(apagadas, encontrados=None, total=0):
             "<button class='primario'>Guardar</button></div></form></details>")
 
 
-def barra_tiendas(prefs, por_tienda, apagadas=()):
-    """Selector de tienda; solo se muestra cuando hay una tienda elegida."""
-    if prefs["tienda"] == "todas":
-        return ""
-    opciones = ["<a href='/?tienda=todas'>Todas</a>"]
-    for clave, nombre in CLAVES_TIENDA.items():
-        if nombre in apagadas:
-            continue
-        texto = f"{escape(nombre)} ({por_tienda.get(nombre, 0)})"
-        opciones.append(f"<span class='activo'>{texto}</span>" if prefs["tienda"] == clave
-                        else f"<a href='/?tienda={clave}'>{texto}</a>")
-    return (f"<nav class='vista tiendas'><div class='orden'><span class='etq'>Tienda:</span>{''.join(opciones)}</div>"
-            "<div class='filtros'><a href='/?tienda=todas'>✕ Quitar filtro de tienda</a></div></nav>")
+def aviso_tienda(nombre, n_discos):
+    """Encima de la lista cuando está filtrada por una tienda. El filtro se recuerda (cookie),
+    así que tiene que verse que está puesto y poder quitarse."""
+    marca = "<span class='origen' title='Vendedor de Discogs'>Discogs</span>" if nombre in DE_DISCOGS else ""
+    return (f"<div class='solo-tienda'><span>Solo <b>{escape(nombre)}</b>{marca} · {n_discos} disco{'' if n_discos == 1 else 's'}</span>"
+            "<a href='/?tienda=todas' title='Quitar el filtro y ver los discos de todas las tiendas'>✕ Ver todas</a></div>")
 
 
 def barra_vista(prefs, n_agotados, mostrados="", n_sin_resultado=0):
@@ -1568,11 +1569,6 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
     # (todas sus ediciones agotadas). Los que aún no se han buscado se siguen viendo.
     if not ver_agotados:
         filas = [f for f in filas if f[1] or not f[0]["ofertas"]]
-    # Cuántos discos tiene cada tienda (con los filtros de agotados actuales)
-    por_tienda = {}
-    for _, visibles in filas:
-        for nombre in {o["tienda"] for o in visibles}:
-            por_tienda[nombre] = por_tienda.get(nombre, 0) + 1
     encontrados = encontrados_por_tienda(discos)
     total = len(discos)   # los mismos que en «N en seguimiento»: sin contar los de «Sin resultado»
     tienda_elegida = CLAVES_TIENDA.get(prefs["tienda"])
@@ -1663,7 +1659,8 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
                  "<button type='button' class='limpiar' title='Borrar' aria-label='Borrar' hidden>✕</button>"
                  f"</div>{panel_tiendas(apagadas, encontrados, total)}</div>")
         h.append(barra_vista(prefs, n_agotados, mostrados, len(sin_resultado)))
-        h.append(barra_tiendas(prefs, por_tienda, apagadas))
+        if tienda_elegida:
+            h.append(aviso_tienda(tienda_elegida, len(filas)))
         if not filas:
             h.append("<p class='vacio'>Ningún disco tiene resultados con estos filtros.</p>")
         h.append("<p class='vacio' id='buscar-nada' hidden>Ningún disco de ese artista con estos filtros.</p>")
