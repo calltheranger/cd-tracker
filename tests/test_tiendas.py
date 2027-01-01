@@ -68,7 +68,7 @@ class PruebasRegistro(unittest.TestCase):
 
     def test_ningun_nombre_actual_es_un_renombrado(self):
         # «8mm Records» volvió (ahora como tienda con web propia): si siguiera en
-        # TIENDAS_RENOMBRADAS (era el nombre antiguo del vendedor «8mm Recs»),
+        # TIENDAS_RENOMBRADAS (era el nombre antiguo del vendedor «8mm (Discogs)»),
         # conectar() le daría a esta tienda las ofertas guardadas del vendedor.
         import db
         nombres = [t.NOMBRE for t in CON_WEB_PROPIA] + [v.NOMBRE for v in vendedores_discogs()]

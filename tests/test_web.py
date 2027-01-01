@@ -235,6 +235,28 @@ class PruebasWeb(unittest.TestCase):
         self.assertNotIn("Sigue tu primer disco", apartado)
         self.assertIn("Están abajo, en «Búsquedas sin resultado»", apartado)
 
+    def test_los_textos_apagados_se_leen(self):
+        """Contraste de 4,5:1 o más (WCAG AA) de los grises sobre los fondos en los que van."""
+        def luz(color):
+            c = color.lstrip("#")
+            c = "".join(x * 2 for x in c) if len(c) == 3 else c
+            r, g, b = ((v / 12.92 if v <= .03928 else ((v + .055) / 1.055) ** 2.4)
+                       for v in (int(c[i:i + 2], 16) / 255 for i in (0, 2, 4)))
+            return .2126 * r + .7152 * g + .0722 * b
+        claro = web.CSS[web.CSS.index(":root{"):web.CSS.index("@media")]
+        for tema in (claro, web.OSCURO):
+            color = dict(re.findall(r"--([\w-]+):(#[0-9a-f]+)", tema))
+            for texto in ("muted", "off", "bad", "accent"):
+                for fondo in ("bg", "card"):
+                    a, b = sorted((luz(color[texto]), luz(color[fondo])), reverse=True)
+                    self.assertGreaterEqual((a + .05) / (b + .05), 4.5, (texto, fondo, color[texto]))
+
+    def test_la_hoja_de_tiendas_explica_la_marca_de_discogs(self):
+        with mock.patch.object(web, "CLAVE_DE", {"Tapiman": "tapiman", "Disco 100": "disco-100"}):
+            self.assertIn("vendedor de Discogs</span>", web.panel_tiendas(set()))
+        with mock.patch.object(web, "CLAVE_DE", {"Disco 100": "disco-100"}):   # sin token no hay vendedores
+            self.assertNotIn("vendedor de Discogs</span>", web.panel_tiendas(set()))
+
     def test_solo_anadir_va_relleno(self):
         vacia = web.pagina(self.con)
         self.assertNotIn(">Actualizar</button>", vacia)   # sin discos no hay nada que actualizar

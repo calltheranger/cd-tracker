@@ -50,9 +50,11 @@ TIENDAS_RENOMBRADAS = {
     "Runaway Records": "Runaway Recs",
     "Crazy Great Records": "Crazy Great",
     "Delta Records": "Delta Recs",
+    "8mm Recs": "8mm (Discogs)",
+    "BCstore": "BCore (Discogs)",
 }
 # «8mm Records» ya no va en la lista: era el nombre antiguo del vendedor de Discogs
-# «8mm Recs», pero ahora es la tienda con web propia (tiendas/ocho_mm.py). Renombrar
+# «8mm (Discogs)», pero ahora es la tienda con web propia (tiendas/ocho_mm.py). Renombrar
 # al conectar le daría a esta tienda las ofertas guardadas del vendedor. En las bases
 # antiguas ya no queda nada con ese nombre: conectar() lo renombró cuando tocó.
 

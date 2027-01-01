@@ -492,12 +492,12 @@ LINKS_ICONOS = ("<link rel='icon' href='/favicon.ico' sizes='48x48'>"
 
 # Colores del tema oscuro: se usan dos veces (tema del sistema y tema elegido a mano)
 OSCURO = ("color-scheme:dark;--bg:#141416;--card:#1e1e21;--ink:#ececee;--muted:#9a9aa0;--line:#2e2e33;--accent:#8fb3ec;"
-          "--ok:#6fd3a0;--bad:#f0877e;--ok-bg:#163326;--warn:#f0b866;--warn-bg:#3a2a10;--mejor:rgba(143,179,236,.10);--off:#6a6a70;"
+          "--ok:#6fd3a0;--bad:#f0877e;--ok-bg:#163326;--warn:#f0b866;--warn-bg:#3a2a10;--mejor:rgba(143,179,236,.10);--off:#95959c;"
           "--ini-s:15%;--ini-fondo:21%;--ini-tinta:79%;--seg:#26262b;--seg-act:#3c3c44")
 
 CSS = """
 :root{color-scheme:light;--bg:#f6f5f2;--card:#fff;--ink:#1d1d1f;--muted:#6b6b70;--line:#e4e2dd;--accent:#2f5d9e;
---ok:#1f7a4d;--bad:#c0291f;--ok-bg:#e3f3ea;--warn:#9a5b00;--warn-bg:#fdf0d9;--mejor:rgba(47,93,158,.08);--off:#a0a0a5;
+--ok:#1f7a4d;--bad:#c0291f;--ok-bg:#e3f3ea;--warn:#9a5b00;--warn-bg:#fdf0d9;--mejor:rgba(47,93,158,.08);--off:#6d6d72;
 --ini-s:26%;--ini-fondo:90%;--ini-tinta:31%;--seg:#e8e6e0;--seg-act:#fff}
 @media (prefers-color-scheme:dark){:root:not([data-tema=claro]){@@OSCURO@@}}
 :root[data-tema=oscuro]{@@OSCURO@@}
@@ -506,7 +506,7 @@ font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:980px;margin:0 auto;padding:28px 20px 60px}
 header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:20px}
 h1{font-size:22px;margin:0;letter-spacing:-.01em;display:flex;align-items:center;gap:8px;flex-wrap:wrap}h1 .logo{width:28px;height:28px;flex:none}h1 small{font-weight:400;color:var(--muted);font-size:14px}
-form{margin:0}button,input{font:inherit}
+form{margin:0}button,input{font:inherit}input::placeholder{color:var(--muted);opacity:1}
 button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
 button:hover{border-color:var(--accent)}button.primario{background:var(--accent);border-color:var(--accent);color:var(--bg)}
 /* Un solo botón relleno en la página: el de la acción principal (.primario). Parar, en rojo pero solo el trazo */
@@ -710,6 +710,7 @@ details.buscar-en[open]::before{content:"";position:fixed;inset:0;background:rgb
 .buscar-en .hoja-controles .solo input{accent-color:var(--accent)}
 .buscar-en .hoja-lista-cab{display:flex;align-items:center;padding:14px 16px 6px;font-size:12px;color:var(--muted);
  text-transform:uppercase;letter-spacing:.04em;flex:none}
+.buscar-en .hoja-lista-cab .leyenda{margin-left:10px;text-transform:none;letter-spacing:0}
 .buscar-en .hoja-lista-cab .links{margin-left:auto;text-transform:none;letter-spacing:0;display:flex;align-items:center}
 .buscar-en .hoja-lista-cab button.link{font-size:12.5px;padding:0 4px}
 .buscar-en .filas-tiendas{flex:1;overflow-y:auto;padding:2px 10px 10px;display:flex;flex-direction:column;gap:2px}
@@ -719,7 +720,7 @@ details.buscar-en[open]::before{content:"";position:fixed;inset:0;background:rgb
 .buscar-en .nombre-t{overflow:hidden;text-overflow:ellipsis;min-width:0}
 .buscar-en .ciudad{color:var(--muted);flex:none}
 .buscar-en .cuenta{margin-left:auto;padding-left:8px;color:var(--off);font-variant-numeric:tabular-nums;flex:none}
-.buscar-en .cuenta.hay{color:var(--ink)}
+.buscar-en .cuenta.hay{color:var(--ink);font-weight:600}
 .buscar-en .web{color:var(--muted);padding:0 4px;border-radius:4px;flex:none}
 .buscar-en .web:hover{color:var(--accent);background:var(--line);text-decoration:none}
 .buscar-en .vacio-t{color:var(--muted);font-size:13px;padding:16px 10px;margin:0}
@@ -1265,6 +1266,8 @@ def panel_tiendas(apagadas, encontrados=None, total=0):
             "<button type='button' data-orden='nombre'>Nombre</button></div>"
             "<label class='solo'><input type='checkbox'> Solo con resultados</label></div>"
             "<div class='hoja-lista-cab'><span class='cuantas'>" + f"{total_tiendas} tiendas" + "</span>"
+            + ("<span class='leyenda'><span aria-hidden='true'>◉</span> vendedor de Discogs</span>"
+               if DE_DISCOGS & CLAVE_DE.keys() else "") +
             "<span class='links'><button type='button' class='link b-todas'>Todas</button>"
             "<button type='button' class='link b-ninguna'>Ninguna</button></span></div>"
             f"<div class='filas-tiendas'>{''.join(fila(nombre) for nombre in nombres)}"
@@ -1341,7 +1344,7 @@ def lista_sin_resultados(con):
                  f"<form method='post' action='/reactivar'><input type='hidden' name='id' value='{d['id']}'>"
                  "<button class='link' title='Volver a la lista y buscarlo otra vez'>Volver a añadir</button></form>"
                  f"<form method='post' action='/borrar' onsubmit=\"return confirm('¿Borrarlo también de aquí?')\">"
-                 f"<input type='hidden' name='id' value='{d['id']}'><button class='link' title='Borrar'>✕</button></form></li>")
+                 f"<input type='hidden' name='id' value='{d['id']}'><button class='link' title='Borrar' aria-label='Borrar'>✕</button></form></li>")
     h.append("</ul>")
     if len(filas) > 1:
         h.append("<div class='todos'><form method='post' action='/reactivar'>"
@@ -1693,9 +1696,9 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
                  + ("<button type='button' class='link exp' onclick='alternarDisco(this)' "
                     "title='Mostrar las tiendas de este disco' aria-expanded='false'>" + CHEVRON_DER + "</button>" if visibles else "")
                  + f"<form method='post' action='/actualizar'><input type='hidden' name='id' value='{d['id']}'>"
-                 f"<button class='link' title='Buscar ahora solo este disco'>↻</button></form>"
+                 f"<button class='link' title='Buscar ahora solo este disco' aria-label='Buscar ahora solo este disco'>↻</button></form>"
                  f"<form method='post' action='/borrar' onsubmit=\"return confirm('¿Dejar de seguir este disco?')\">"
-                 f"<input type='hidden' name='id' value='{d['id']}'><button class='link' title='Quitar'>✕</button></form>"
+                 f"<input type='hidden' name='id' value='{d['id']}'><button class='link' title='Dejar de seguir este disco' aria-label='Dejar de seguir este disco'>✕</button></form>"
                  "</div>")
         if not visibles:
             if not d["ultima_busqueda"]:
@@ -1726,7 +1729,7 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
                      f"<td class='num'>{precio(o['precio'])}</td>"
                      f"<td class='quitar'><form method='post' action='/descartar'>"
                      f"<input type='hidden' name='id' value='{o['id']}'>"
-                     f"<button class='link' title='Descartar esta edición: no es la que buscas'>✕</button></form></td></tr>")
+                     f"<button class='link' title='Descartar esta edición: no es la que buscas' aria-label='Descartar esta edición'>✕</button></form></td></tr>")
         sobran = len(visibles) - MAX_TIENDAS_VISTA
         mas = (f"<button type='button' class='mas' data-n='{sobran}' onclick='alternarMas(this)' "
                f"aria-expanded='false'>Ver {sobran} más{CHEVRON_ABAJO}</button>") if sobran > 0 else ""
