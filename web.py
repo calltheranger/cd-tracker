@@ -509,9 +509,10 @@ h1{font-size:22px;margin:0;letter-spacing:-.01em;display:flex;align-items:center
 form{margin:0}button,input{font:inherit}
 button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
 button:hover{border-color:var(--accent)}button.primario{background:var(--accent);border-color:var(--accent);color:var(--bg)}
-button.parar{background:var(--bad);border-color:var(--bad);color:var(--bg)}button.parar:disabled{cursor:default;opacity:.7}
+/* Un solo botón relleno en la página: el de la acción principal (.primario). Parar, en rojo pero solo el trazo */
+button.parar{border-color:var(--bad);color:var(--bad)}button.parar:hover{border-color:var(--bad);background:var(--bg)}button.parar:disabled{cursor:default;opacity:.7}
 button.link{border:none;background:none;color:var(--muted);padding:2px 6px;font-size:13px}button.link:hover{color:var(--ink)}
-.anadir{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:22px}
+.anadir{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:20px;position:relative}
 .anadir form{display:flex;gap:8px;flex-wrap:wrap}
 .anadir input{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:6px 10px;flex:1 1 160px;min-width:0}
 .artista-fila{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
@@ -524,13 +525,14 @@ button.link{border:none;background:none;color:var(--muted);padding:2px 6px;font-
 .artista-lista .a{color:var(--muted);font-size:13px}
 @media(max-width:600px){.artista-fila{flex-wrap:wrap}.artista-fila .t{flex-basis:calc(100% - 70px)}}
 .anadir .caja{flex:1 1 160px}.anadir .caja input{flex:1;padding-right:30px}
-/* La búsqueda de discografías (MusicBrainz), plegada dentro de la tarjeta de añadir */
-.discografia{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}
-.discografia summary{cursor:pointer;color:var(--muted);font-size:13px;list-style:none;padding:2px 0}
+/* Añadir en una sola fila: el formulario y, a su derecha, «Discografía» (MusicBrainz), que al
+   abrirse despliega el suyo debajo. El summary va posicionado en el hueco que le deja el formulario. */
+.anadir>form{margin-right:124px}
+.discografia summary{position:absolute;top:10px;right:10px;width:116px;padding:7px 0;text-align:center;cursor:pointer;color:var(--muted);font-size:14px;list-style:none}
 .discografia summary::-webkit-details-marker{display:none}
 .discografia summary::after{content:" ▾"}.discografia[open] summary::after{content:" ▴"}
 .discografia summary:hover{color:var(--ink)}
-.discografia form{margin-top:10px}
+.discografia form{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
 .discografia .nota{flex-basis:100%;color:var(--muted);font-size:12px;margin:8px 0 0}
 .caja{position:relative;display:flex;min-width:0}
 .caja input::-webkit-search-cancel-button{display:none}
@@ -627,14 +629,14 @@ button:disabled{opacity:.6;cursor:default}
    de 4). En dos líneas: arriba, lo que se busca, con el ancho entero para no
    recortar nada; debajo, en pequeño, la tienda, la cuenta y la cola, con el
    reloj clavado a la derecha. La sombra la separa de lo que pasa por debajo. */
-.progreso{position:sticky;top:0;z-index:3;background:var(--card);border:1px solid var(--line);border-radius:12px;
-padding:10px 16px 12px;margin-bottom:16px;box-shadow:0 6px 16px rgba(0,0,0,.07)}
-.progreso .txt{font-size:14px;color:var(--ink);margin-bottom:3px}
-.progreso .meta{display:flex;align-items:baseline;gap:12px;margin-bottom:8px;font-size:12px;color:var(--muted)}
+.progreso{position:sticky;top:0;z-index:3;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;
+display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px;padding:7px 14px 10px;margin-bottom:14px;box-shadow:0 4px 12px rgba(0,0,0,.06)}
+.progreso .txt{font-size:14px;color:var(--ink)}
+.progreso .meta{flex:1;display:flex;align-items:baseline;gap:12px;font-size:12px;color:var(--muted)}
 .progreso .detalle{flex:1;min-width:0}
 .progreso .tiempo{white-space:nowrap;font-variant-numeric:tabular-nums}
-.progreso .barra{height:6px;background:var(--line);border-radius:99px;overflow:hidden}
-.progreso .barra div{height:100%;width:0;background:var(--accent);border-radius:99px;transition:width .4s}
+.progreso .barra{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--line)}
+.progreso .barra div{height:100%;width:0;background:var(--accent);transition:width .4s}
 .acciones{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 button.tema{padding:5px 9px;line-height:1;font-size:17px}
 button.icono{padding:5px 8px;line-height:1}
@@ -770,11 +772,30 @@ row-gap:2px;padding:9px 4px 9px 16px;border-top:1px solid var(--line)}
 .tabla td.quitar form{display:flex;flex:1}.tabla td.quitar button{flex:1;min-height:40px;padding:0}
 .tabla tr.ganadora{background:var(--mejor)}.tabla tr.ganadora td{background:none}
 .mas{padding:12px 16px}
+/* Todo lo de arriba, más junto: cabecera en una línea, añadir en dos y el progreso en dos líneas fijas
+   (si no, saltaría de una a dos según lo largo que fuera cada disco) */
+main{padding-top:16px}
+header{gap:8px;margin-bottom:14px}h1{font-size:20px;gap:6px}h1 .logo{width:24px;height:24px}
+.acciones{gap:8px;flex-wrap:nowrap}
+.progreso .txt,.progreso .meta{flex:1 0 100%}
+.anadir{margin-bottom:18px}
+.anadir>form{margin-right:0}.anadir>form .caja{flex:1 1 calc(50% - 4px)}
+.anadir input,.anadir button:not(.limpiar){min-height:42px}
+.anadir>form>button{flex:0 0 calc(50% - 4px)}
+.discografia summary{top:60px;width:calc(50% - 14px);padding:10px 0}   /* segunda fila: 10 + 42 + 8 */
+/* Cabecera de cada disco: la portada a la izquierda; a su lado, el nombre y, debajo, precio y botones */
+.cab{display:grid;grid-template-columns:56px minmax(0,1fr) auto auto auto;gap:2px 0;padding:12px 4px 12px 16px}
+.cab .enlace-portada{grid-row:1/3;align-self:start}
+.cab .nombre{grid-column:2/-1;padding:0 12px}
+.cab .mejor{grid-column:2;text-align:left;padding-left:12px;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}
+.cab .exp{grid-column:3}.cab form:nth-last-child(2){grid-column:4}.cab form:last-child{grid-column:5}
+.cab .exp,.cab form button{min-width:40px;min-height:40px}
 }
 /* En pantallas muy estrechas los chips y el conmutador no caben en una fila: se acorta la etiqueta */
 @media(max-width:400px){
 .chip-f .t-corta{display:inline}
 .chip-f .t-larga{display:none}
+h1{font-size:18px}.acciones{gap:6px}button.actualizar{padding:6px 9px}
 }
 """.replace("@@OSCURO@@", OSCURO)
 # Chevrones finos (hacia la derecha: cerrado; hacia abajo: abierto), como los de los bloques de Claude
@@ -1528,12 +1549,14 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
     fresco = hace_txt(ult)
     if est["en_curso"]:
         boton = ("<form method='post' action='/parar'>"
-                 "<button class='primario parar' title='Dejar de buscar; lo que quede en cola se descarta'>Parar</button></form>")
+                 "<button class='parar' title='Dejar de buscar; lo que quede en cola se descarta'>Parar</button></form>")
     else:
         titulo = (f" title='Última actualización: {fresco} "
                   f"({escape(ult.replace('T', ' '))})'") if fresco else ""
         boton = (f"<form method='post' action='/actualizar'>"
-                 f"<button class='primario actualizar'{titulo}>Actualizar</button></form>")
+                 f"<button class='actualizar'{titulo}>Actualizar</button></form>")
+        if not discos and not sin_resultado:
+            boton = ""   # con la lista vacía no hay nada que actualizar
     mostrados = f"{len(discos)} disco" if len(discos) == 1 else f"{len(discos)} discos"
     h.append(f"<header><h1>{LOGO}<a href='{URL_PROYECTO}' target='_blank' rel='noopener' "
              "title='CD Tracker en GitHub' style='color:inherit;text-decoration:none'>CD Tracker</a>"
@@ -1562,15 +1585,15 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
     caja = caja_cambios(con, visita)
     if caja:
         h.append(caja)
-    # Una sola tarjeta: «Añadir» a mano primero; la búsqueda de discografías
-    # (MusicBrainz, con portadas y años) queda plegada debajo, a un clic.
+    # Una sola fila: «Añadir» a mano, que es lo principal, y a su lado la búsqueda de
+    # discografías (MusicBrainz, con portadas y años), plegada, a un clic.
     h.append("<div class='anadir'>"
              "<form method='post' action='/anadir'>"
              "<div class='caja'><input name='artista' placeholder='Artista' aria-label='Artista' required><button type='button' class='limpiar' title='Borrar' aria-label='Borrar' hidden>✕</button></div>"
-             "<div class='caja'><input name='titulo' placeholder='Título del disco' aria-label='Título del disco' required><button type='button' class='limpiar' title='Borrar' aria-label='Borrar' hidden>✕</button></div>"
-             "<button>Añadir</button></form>"
+             "<div class='caja'><input name='titulo' placeholder='Título' aria-label='Título del disco' required><button type='button' class='limpiar' title='Borrar' aria-label='Borrar' hidden>✕</button></div>"
+             "<button class='primario'>Añadir</button></form>"
              "<details class='discografia'>"
-             "<summary>Buscar la discografía de un artista en MusicBrainz</summary>"
+             "<summary title='Buscar la discografía de un artista en MusicBrainz'>Discografía</summary>"
              # Al enviar, el botón dice «Buscando…»: MusicBrainz tarda unos segundos y así no
              # se pulsa otra vez (lo que además cortaría la respuesta en curso).
              "<form method='get' action='/artista' "

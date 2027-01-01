@@ -107,10 +107,10 @@ class PruebasWeb(unittest.TestCase):
     def test_discografia_plegada_detras_del_formulario_de_anadir(self):
         h = web.pagina(self.con)
         # Una sola tarjeta: «Añadir» a mano primero; la búsqueda de discografías
-        # queda plegada en un desplegable debajo, con su nota de para qué sirve.
+        # queda plegada en un desplegable a su lado, con su nota de para qué sirve.
         detalles = h[h.index("<details class='discografia'>"):]
         self.assertLess(h.index("action='/anadir'"), h.index("<details class='discografia'>"))
-        self.assertIn("<summary>Buscar la discografía de un artista en MusicBrainz</summary>", detalles)
+        self.assertIn("<summary title='Buscar la discografía de un artista en MusicBrainz'>Discografía</summary>", detalles)
         self.assertIn("placeholder='Nombre del artista…'", detalles)
         self.assertIn("Ver discografía", detalles)
 
@@ -222,6 +222,21 @@ class PruebasWeb(unittest.TestCase):
         self.assertIn("Tapiman · 3 de 108 · y 2 más en cola", h)
         self.assertIn("id='progreso-detalle'", h)
         self.assertIn("⏱ 2:05", h)   # el reloj, en la línea pequeña (transcurrido = 125 s exactos)
+
+    def test_solo_anadir_va_relleno(self):
+        vacia = web.pagina(self.con)
+        self.assertNotIn(">Actualizar</button>", vacia)   # sin discos no hay nada que actualizar
+        db.anadir_disco(self.con, "Low", "Secret Name")
+        act = web.Actualizador()
+        with mock.patch.object(web, "actualizador", act):
+            quieta = web.pagina(self.con)
+            act._estado.update(en_curso=True, inicio=web.time.time())
+            buscando = web.pagina(self.con)
+        self.assertIn("<button class='actualizar'>Actualizar</button>", quieta)
+        self.assertIn("<button class='parar' ", buscando)
+        for html in (vacia, quieta, buscando):
+            fuera_de_la_hoja = re.sub(r"<details class='buscar-en'>.*?</details>", "", html, flags=re.S)
+            self.assertEqual(re.findall(r"<button class='primario[^>]*>([^<]*)", fuera_de_la_hoja), ["Añadir"])
 
     def test_la_barra_se_queda_fija_al_recorrer_la_lista(self):
         # position:sticky pegada arriba, por debajo del fondo de la hoja de tiendas (z-index 4)
@@ -549,7 +564,7 @@ class PruebasWeb(unittest.TestCase):
         self.con.commit()
         html = web.pagina(self.con)
         # el botón dice solo «Actualizar»; la frescura se cuenta al pasar el ratón
-        self.assertRegex(html, r"<button class='primario actualizar' "
+        self.assertRegex(html, r"<button class='actualizar' "
                                r"title='Última actualización: hace 3 h \([^']*\)'>Actualizar</button>")
         self.assertNotIn("class='cuando'", html)        # nada de tiempo dentro del botón
         self.assertEqual(html.count("hace 3 h"), 1)     # solo en el tooltip
@@ -557,7 +572,7 @@ class PruebasWeb(unittest.TestCase):
     def test_sin_busquedas_el_boton_no_lleva_frescura(self):
         db.anadir_disco(self.con, "Low", "Secret Name")
         html = web.pagina(self.con)
-        self.assertIn("<button class='primario actualizar'>Actualizar</button>", html)
+        self.assertIn("<button class='actualizar'>Actualizar</button>", html)
         self.assertNotIn("class='cuando'", html)        # la clase ya no existe en ninguna parte
         self.assertIn("Última actualización: nunca.", html)   # el pie sí dice la verdad
 
