@@ -544,10 +544,14 @@ display:flex;align-items:flex-start;gap:10px}.msg span{flex:1}
 .msg .cerrar:hover{background:rgba(0,0,0,.08)}
 .msg{transition:opacity .4s}.msg.fuera{opacity:0}
 .disco{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:14px;overflow:hidden}
-.cab{display:flex;align-items:center;gap:14px;padding:14px 16px;flex-wrap:wrap}
-.cab .nombre{flex:1 1 240px}.cab .art{font-weight:600}.cab .tit{color:var(--muted)}.cab .anio{color:var(--off)}
+.cab{display:flex;align-items:center;gap:16px;padding:12px 16px 12px 12px;flex-wrap:wrap}
+/* Dos líneas junto a la portada: el artista y, debajo, el título con su año. El guion queda
+   en el texto (para copiarlo o leerlo en voz alta), pero no se ve: lo separa el salto de línea */
+.cab .nombre{flex:1 1 240px;line-height:1.3;overflow-wrap:anywhere}.cab .art{display:block;font-size:18px;font-weight:600;letter-spacing:-.005em}
+.cab .tit{font-size:16px}.cab .anio{color:var(--muted);font-size:14px}
+.cab .guion{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .disco.sin-stock .cab .art,.disco.sin-stock .cab .tit{color:var(--bad)}
-.mejor{text-align:right}.mejor .p{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+.mejor{text-align:right}.mejor .p{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
 .mejor .s{font-size:12px;color:var(--muted)}
 /* El precio grande es un enlace a la oferta: mismo color y trazo que el texto, y
    solo al pasar (o al foco) se subraya, para que se sepa que se puede pulsar */
@@ -583,6 +587,14 @@ tr.agotado td{color:var(--off)}a{color:var(--accent);text-decoration:none}a:hove
 tr.ganadora td{background:var(--mejor)}tr.ganadora td.num{font-weight:600}
 .copias{color:var(--muted);font-size:12px;margin-left:4px}
 .vacio{padding:10px 16px 14px;color:var(--muted);font-size:14px}
+/* Lista vacía: qué hace la app y un par de discos para probar */
+.bienvenida{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:36px 20px 32px;text-align:center}
+.bienvenida .logo{width:64px;height:64px}
+.bienvenida h2{font-size:20px;margin:12px 0 6px;letter-spacing:-.01em}
+.bienvenida p{max-width:520px;margin:0 auto;color:var(--muted)}
+.bienvenida .prueba{margin-top:22px;font-size:14px}
+.bienvenida .ejemplos{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:10px}
+.bienvenida .ejemplos button{border-radius:99px;font-size:14px;padding:8px 14px}
 .descargas{display:flex;gap:12px;flex-wrap:wrap;margin:16px 0}
 .descargas a{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;text-decoration:none;cursor:pointer}
 .descargas a:hover{border-color:var(--accent)}
@@ -610,9 +622,9 @@ background:var(--card);border:1px solid var(--line);border-radius:12px}
 .sin-res .album{color:inherit;text-decoration:none}
 .sin-res .album:hover,.sin-res .album:focus-visible{text-decoration:underline}
 .sin-res .todos{margin-top:6px;display:flex;align-items:center;gap:6px;color:var(--muted)}
-.portada{width:56px;height:56px;border-radius:6px;object-fit:cover;flex:none;background:var(--line);
+.portada{width:88px;height:88px;border-radius:6px;object-fit:cover;flex:none;background:var(--line);
 box-shadow:0 1px 2px rgba(0,0,0,.15)}
-.portada.vacia{display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:600;box-shadow:none;
+.portada.vacia{display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:600;box-shadow:none;
 background:hsl(var(--ini-h,215),var(--ini-s,26%),var(--ini-fondo,90%));color:hsl(var(--ini-h,215),var(--ini-s,26%),var(--ini-tinta,31%))}
 /* Un tono apagado por artista (la clase la reparte web.tono_portada, determinista) */
 .portada.vacia.p0{--ini-h:215}.portada.vacia.p1{--ini-h:145}.portada.vacia.p2{--ini-h:42}.portada.vacia.p3{--ini-h:8}
@@ -784,12 +796,19 @@ header{gap:8px;margin-bottom:14px}h1{font-size:20px;gap:6px}h1 .logo{width:24px;
 .anadir>form>button{flex:0 0 calc(50% - 4px)}
 .discografia summary{top:60px;width:calc(50% - 14px);padding:10px 0}   /* segunda fila: 10 + 42 + 8 */
 /* Cabecera de cada disco: la portada a la izquierda; a su lado, el nombre y, debajo, precio y botones */
-.cab{display:grid;grid-template-columns:56px minmax(0,1fr) auto auto auto;gap:2px 0;padding:12px 4px 12px 16px}
+.portada{width:80px;height:80px}
+.cab{display:grid;grid-template-columns:80px minmax(0,1fr) auto auto auto;gap:0;padding:12px 4px 10px 12px}
 .cab .enlace-portada{grid-row:1/3;align-self:start}
-.cab .nombre{grid-column:2/-1;padding:0 12px}
+.cab .nombre{grid-column:2/-1;padding:0 12px}.cab .art{font-size:17px}.cab .tit{font-size:15px}
 .cab .mejor{grid-column:2;text-align:left;padding-left:12px;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}
 .cab .exp{grid-column:3}.cab form:nth-last-child(2){grid-column:4}.cab form:last-child{grid-column:5}
 .cab .exp,.cab form button{min-width:40px;min-height:40px}
+.mejor .p{font-size:20px}.mejor .p,.mejor .s{white-space:nowrap}
+}
+/* En los móviles más estrechos la portada cede sitio al precio */
+@media(max-width:359px){
+.portada{width:64px;height:64px}.cab{grid-template-columns:64px minmax(0,1fr) auto auto auto}
+.cab .exp,.cab form button{min-width:36px}
 }
 /* En pantallas muy estrechas los chips y el conmutador no caben en una fila: se acorta la etiqueta */
 @media(max-width:400px){
@@ -1508,6 +1527,24 @@ def caja_cambios(con, visita=None):
             f"<details><summary>Ver la lista de cambios</summary><ul>{lista}</ul></details></div>")
 
 
+EJEMPLOS = (("Television", "Marquee Moon"), ("The Cure", "Disintegration"), ("Paco de Lucía", "Almoraima"))
+
+
+def bienvenida(n_tiendas):
+    """Lo que se ve sin ningún disco. Los ejemplos no añaden nada: rellenan el formulario de
+    arriba y dejan el cursor en «Añadir», para que se vea cómo se hace."""
+    ejemplos = "".join(
+        f"<button type='button' data-artista='{escape(a)}' data-titulo='{escape(t)}' onclick='probarEjemplo(this)'>"
+        f"{escape(a)} – {escape(t)}</button>" for a, t in EJEMPLOS)
+    return (f"<section class='bienvenida'>{LOGO}<h2>Sigue tu primer disco</h2>"
+            f"<p>Escribe arriba el artista y el título y pulsa «Añadir». CD Tracker lo busca en CD en "
+            f"{n_tiendas} tiendas, te dice dónde está más barato y recuerda cómo cambia el precio.</p>"
+            f"<p class='prueba'>¿Solo quieres probar? Empieza con uno de estos:</p><div class='ejemplos'>{ejemplos}</div></section>"
+            "<script>function probarEjemplo(b){var f=document.querySelector(\".anadir form[action='/anadir']\");"
+            "['artista','titulo'].forEach(function(n){var c=f.elements[n];c.value=b.dataset[n];c.dispatchEvent(new Event('input'));});"
+            "f.querySelector('.primario').focus();}</script>")
+
+
 def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
     prefs = prefs or leer_preferencias("")
     ver_agotados = prefs["agotados"] == "1"
@@ -1606,7 +1643,11 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
     if not discos:
         # Sin discos no hace falta el buscador, pero sí poder elegir las tiendas antes de empezar
         h.append(f"<div class='buscar'>{panel_tiendas(apagadas, encontrados, total)}</div>")
-        h.append("<p class='vacio'>Aún no sigues ningún disco. Añade el primero arriba.</p>")
+        if sin_resultado:   # sí sigue discos, pero ninguno se ha encontrado: están abajo, apartados
+            h.append("<p class='vacio'>Ninguno de tus discos se ha encontrado en CD por ahora. "
+                     "Están abajo, en «Búsquedas sin resultado».</p>")
+        else:
+            h.append(bienvenida(len(TIENDAS) - len(apagadas)))
     else:
         h.append("<div class='buscar'><div class='caja'><span class='lupa'>" + ICONO_LUPA + "</span>"
                  "<input type='search' id='buscar-artista' placeholder='Filtrar mi lista por artista…' "
@@ -1646,7 +1687,7 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
         h.append(f"<section id='d{d['id']}' class='disco{' sin-stock' if sin_stock else ''}' "
                  f"data-artista='{escape(normalizar(d['artista']))}'><div class='cab'>{portada}"
                  f"<div class='nombre'><span class='art'>{escape(d['artista'])}</span> "
-                 f"<span class='tit'>– {escape(d['titulo'])}</span>{anio}</div>"
+                 f"<span class='tit'><span class='guion'>– </span>{escape(d['titulo'])}</span>{anio}</div>"
                  f"<div class='mejor'><div class='p'>{comprar}</div>"
                  f"<div class='s'>{enlace_tienda(m['tienda']) if m else ('sin stock' if d['ofertas'] else '')}</div></div>"
                  + ("<button type='button' class='link exp' onclick='alternarDisco(this)' "

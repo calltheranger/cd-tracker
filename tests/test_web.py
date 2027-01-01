@@ -223,6 +223,18 @@ class PruebasWeb(unittest.TestCase):
         self.assertIn("id='progreso-detalle'", h)
         self.assertIn("⏱ 2:05", h)   # el reloj, en la línea pequeña (transcurrido = 125 s exactos)
 
+    def test_la_lista_vacia_explica_que_hacer_y_ofrece_ejemplos(self):
+        vacia = web.pagina(self.con)
+        self.assertIn("Sigue tu primer disco", vacia)
+        self.assertIn(f"en {len(web.TIENDAS)} tiendas", vacia)
+        self.assertIn("data-artista='Television' data-titulo='Marquee Moon'", vacia)
+        i = db.anadir_disco(self.con, "Low", "Secret Name")
+        self.assertNotIn("Sigue tu primer disco", web.pagina(self.con))
+        db.apartar_sin_resultados(self.con, i)   # sigue uno, aunque no se haya encontrado
+        apartado = web.pagina(self.con)
+        self.assertNotIn("Sigue tu primer disco", apartado)
+        self.assertIn("Están abajo, en «Búsquedas sin resultado»", apartado)
+
     def test_solo_anadir_va_relleno(self):
         vacia = web.pagina(self.con)
         self.assertNotIn(">Actualizar</button>", vacia)   # sin discos no hay nada que actualizar
