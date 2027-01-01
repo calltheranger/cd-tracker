@@ -554,15 +554,21 @@ display:flex;align-items:flex-start;gap:10px}.msg span{flex:1}
 .chip{display:inline-block;font-size:12px;border-radius:99px;padding:1px 8px;margin-left:6px;vertical-align:2px}
 .chip.obj{border:1px solid var(--line);color:var(--muted)}
 /* Anchos fijos: antes, el ancho del nombre de cada tienda movía la columna Edición
-   de un sitio a otro de una tarjeta a otra (hasta unos 85 px). Las demás columnas
-   también quedan clavadas y la Edición se queda con el resto; en un móvil la tabla
-   entera se desliza en horizontal. */
-table{width:100%;min-width:560px;table-layout:fixed;border-collapse:collapse;font-size:14px}
+   de un sitio a otro de una tarjeta a otra (hasta unos 85 px). Tienda y Precio
+   quedan clavadas y la Edición se queda con el resto. */
+table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:14px}
 table th:nth-child(1){width:170px}   /* cabe la tienda más larga sin partirse */
-table th:nth-child(3){width:158px}   /* «3xCD · NM or M-» cabe en una línea (mide 114 px) */
-table th:nth-child(4){width:91px}
-table th:nth-child(5){width:42px}
-.tabla{overflow-x:auto;-webkit-overflow-scrolling:touch}  /* en un móvil las columnas anchas (la edición) pueden empujar el precio fuera de la tarjeta: se desplaza la tabla en horizontal */
+table th:nth-child(3){width:107px}
+table th:nth-child(4){width:42px}
+td.edicion{overflow-wrap:anywhere}
+/* El formato solo sale cuando dice algo que no sea «CD» a secas: 2xCD, Promo, el estado… */
+.fmt{display:inline-block;max-width:100%;margin-right:2px;padding:0 6px;border:1px solid var(--line);border-radius:5px;color:var(--muted);
+font-size:12px;line-height:18px;vertical-align:1px}
+/* De cada disco se ven las MAX_TIENDAS_VISTA primeras ofertas; el resto, con «Ver N más» */
+.disco:not(.completo) tr.extra{display:none}
+.mas{display:block;width:100%;padding:10px 16px;border:0;border-top:1px solid var(--line);border-radius:0;background:none;color:var(--accent);
+font:inherit;font-size:14px;text-align:left;cursor:pointer}
+.mas:hover{background:var(--mejor)}.mas svg{margin-left:5px;vertical-align:-1px}
 td,th{padding:8px 16px;border-top:1px solid var(--line);text-align:left;vertical-align:middle}
 th{font-weight:500;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
 td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -709,7 +715,7 @@ details.buscar-en[open]::before{content:"";position:fixed;inset:0;background:rgb
 .vista .n{color:var(--muted)}.vista .n:empty{display:none}
 .vista .filtros{gap:4px 10px}
 button.exp{line-height:0}
-html.contraido .disco:not(.abierto) table,html.contraido .disco:not(.abierto) .descartadas{display:none}
+html.contraido .disco:not(.abierto) table,html.contraido .disco:not(.abierto) .mas,html.contraido .disco:not(.abierto) .descartadas{display:none}
 .exp{display:none}html.contraido .exp{display:inline-block}button.exp{font-size:12px;padding:2px 6px}
 .vista.tiendas .filtros a{color:var(--muted)}.vista.tiendas .filtros a:hover{color:var(--ink)}
 /* El orden, como control segmentado: se ve de un vistazo cuál está puesto */
@@ -751,6 +757,19 @@ html.contraido .disco:not(.abierto) table,html.contraido .disco:not(.abierto) .d
 .buscar-en .hoja-buscar{margin:12px 12px 0}
 .buscar-en .hoja-controles{padding:10px 12px 0}
 .buscar .caja input{padding-top:9px;padding-bottom:9px}
+/* Las ofertas, en dos líneas: tienda y precio arriba, edición y formato debajo. Así el
+   precio se ve siempre, sin deslizar la tabla. La ✕ ocupa las dos líneas, para el dedo. */
+.tabla table,.tabla tbody{display:block}
+.tabla tr{display:grid;grid-template-columns:minmax(0,1fr) auto 44px;grid-template-areas:'tienda precio quitar' 'edicion edicion quitar';
+row-gap:2px;padding:9px 4px 9px 16px;border-top:1px solid var(--line)}
+.tabla tr.cabecera{display:none}
+.tabla td{display:block;padding:0;border:0}
+.tabla td.t{grid-area:tienda}.tabla td.edicion{grid-area:edicion;font-size:13px}
+.tabla td.num{grid-area:precio;padding-left:12px;font-size:15px}
+.tabla td.quitar{grid-area:quitar;display:flex}
+.tabla td.quitar form{display:flex;flex:1}.tabla td.quitar button{flex:1;min-height:40px;padding:0}
+.tabla tr.ganadora{background:var(--mejor)}.tabla tr.ganadora td{background:none}
+.mas{padding:12px 16px}
 }
 /* En pantallas muy estrechas los chips y el conmutador no caben en una fila: se acorta la etiqueta */
 @media(max-width:400px){
@@ -784,10 +803,23 @@ JS_CONTRAER = """
 (function () {
   var raiz = document.documentElement, DER = "@DER@", ABAJO = "@ABAJO@";
   try { if (localStorage.getItem('contraer') === '1') raiz.classList.add('contraido'); } catch (e) {}
-  function abiertos() {
-    try { return JSON.parse(localStorage.getItem('abiertos') || '[]'); } catch (e) { return []; }
+  // Discos abiertos a mano en la vista compacta («abiertos») y con todas sus tiendas a la vista («completos»)
+  function leer(clave) {
+    try { return JSON.parse(localStorage.getItem(clave) || '[]'); } catch (e) { return []; }
   }
-  function guardar(lista) { try { localStorage.setItem('abiertos', JSON.stringify(lista)); } catch (e) {} }
+  function guardar(clave, lista) { try { localStorage.setItem(clave, JSON.stringify(lista)); } catch (e) {} }
+  function recordar(clave, id, si) {
+    var lista = leer(clave).filter(function (x) { return x !== id; });
+    if (si) lista.push(id);
+    guardar(clave, lista);
+  }
+  function pintarMas(s) {
+    var b = s.querySelector('.mas');
+    if (!b) return;
+    var c = s.classList.contains('completo');
+    b.innerHTML = c ? 'Ver menos' : 'Ver ' + b.dataset.n + ' más' + ABAJO;
+    b.setAttribute('aria-expanded', c ? 'true' : 'false');
+  }
   function pintarDisco(s) {
     var b = s.querySelector('.exp');
     if (!b) return;
@@ -802,10 +834,12 @@ JS_CONTRAER = """
     var d = document.getElementById('ver-detalle'), k = document.getElementById('ver-compacto');
     if (d) { d.classList.toggle('activo', !c); d.setAttribute('aria-pressed', c ? 'false' : 'true'); }
     if (k) { k.classList.toggle('activo', c); k.setAttribute('aria-pressed', c ? 'true' : 'false'); }
-    var lista = abiertos();
+    var lista = leer('abiertos'), completos = leer('completos');
     document.querySelectorAll('.disco').forEach(function (s) {
       if (lista.indexOf(s.id) >= 0) s.classList.add('abierto');
+      if (completos.indexOf(s.id) >= 0) s.classList.add('completo');
       pintarDisco(s);
+      pintarMas(s);
     });
   }
   window.fijarVista = function (compacta) {
@@ -813,17 +847,21 @@ JS_CONTRAER = """
     raiz.classList.toggle('contraido', compacta);
     try { localStorage.setItem('contraer', compacta ? '1' : '0'); } catch (e) {}
     if (compacta) {  // pasar a compacta cierra también los discos que se habían abierto a mano
-      guardar([]);
+      guardar('abiertos', []);
       document.querySelectorAll('.disco.abierto').forEach(function (s) { s.classList.remove('abierto'); });
     }
     pintar();
   };
   window.alternarDisco = function (boton) {
     var s = boton.closest('.disco'), abierto = s.classList.toggle('abierto');
-    var lista = abiertos().filter(function (id) { return id !== s.id; });
-    if (abierto) lista.push(s.id);
-    guardar(lista);
+    recordar('abiertos', s.id, abierto);
     pintarDisco(s);
+  };
+  window.alternarMas = function (boton) {
+    var s = boton.closest('.disco'), completo = s.classList.toggle('completo');
+    recordar('completos', s.id, completo);
+    pintarMas(s);
+    if (!completo) boton.scrollIntoView({block: 'nearest'});   // al encoger una lista larga, no perder el disco de vista
   };
   document.addEventListener('DOMContentLoaded', pintar);
 })();
@@ -1088,25 +1126,37 @@ def mercado_discogs(d):
             "Ver este disco en Discogs")
 
 
-# Los estados cortos que suelta Discogs («Mint (M)» -> «M», en tiendas/discogs.py):
-# los que se reconocen al abreviar la celda de Formato.
-_ESTADOS = {"M", "M-", "NM", "NM OR M-", "VG++", "VG+", "VG", "G+", "G", "F", "P"}
+MAX_TIENDAS_VISTA = 5   # ofertas que se ven de cada disco antes de pulsar «Ver N más»
+
+# Lo que Discogs pone detrás del soporte («CD, Album, RE, Promo») y cambia lo que se compra
+_RASGOS = {"promo", "single", "maxi", "ep", "mini", "unofficial"}
 
 
-def celda_formato(o):
-    """La celda de Formato lleva la señal, no el listón entero: del «CD, Album, Enh,
-    RE, RM, CTD · NM or M- · Epic» de Discogs se quedan el soporte y el estado
-    («CD · NM or M-»); el detalle completo va en el tooltip de la celda. El soporte
-    se corta en la primera coma o en el primer «+» de las cajas («3xCD + DVD + Box»
-    se queda en «3xCD»)."""
+def etiquetas_formato(formato):
+    """Lo que el formato de una oferta añade a «CD», en etiquetas cortas; con un CD normal, ninguna.
+    «CD, Album, Promo · NM or M-» -> ['Promo', 'NM or M-']; «2xCD» -> ['2xCD'];
+    «CD (disco M, funda M)» -> ['disco M, funda M']; «3xCD + DVD + Box» -> ['3xCD + DVD + Box']."""
+    soporte, *estado = [p.strip() for p in (formato or "").split(" · ")]
+    nota = re.search(r"\s*\(([^()]*)\)\s*$", soporte)   # «(2ª mano)», «(preventa)»…
+    if nota:
+        soporte = soporte[:nota.start()]
+    soporte, *rasgos = [p.strip() for p in soporte.split(",")]
+    etiquetas = [] if soporte.upper() in ("", "CD") else [soporte]
+    etiquetas += [r for r in rasgos if r.lower() in _RASGOS]
+    return etiquetas + [e for e in ([nota[1].strip()] if nota else []) + estado if e]
+
+
+def celda_edicion(o):
+    """Nombre de la edición (enlace a la tienda) y, detrás, solo lo que la distingue de un CD normal:
+    formato, estado, agotado y copias. El formato completo y el sello van en el tooltip."""
     completo = " · ".join(p for p in (o["formato"], o["sello"]) if p)
-    partes = [p.strip() for p in completo.split(" · ")]
-    soporte = partes[0].split(",")[0].split("+")[0].strip()
-    estado = next((p for p in partes[1:] if p.upper() in _ESTADOS), "")
-    corto = soporte + (f" · {estado}" if estado else "")
-    if corto == completo:
-        return f"<td>{escape(completo)}</td>"
-    return f"<td title='{escape(completo)}'>{escape(corto)}</td>"
+    aviso = f" title='{escape(completo)}'" if completo else ""
+    etiquetas = "".join(f" <span class='fmt'>{escape(e)}</span>" for e in etiquetas_formato(o["formato"]))
+    stock = "" if o["en_stock"] else " <span class='chip obj'>agotado</span>"
+    copias = (f" <span class='copias' title='Hay más ejemplares de este disco en la tienda; se muestra el más barato'>"
+              f"×{o['copias']}</span>") if o.get("copias", 1) > 1 else ""
+    return (f"<td class='edicion'{aviso}><a href='{escape(o['url'])}' target='_blank' rel='noopener'>{escape(o['nombre'])}</a>"
+            f"{etiquetas}{stock}{copias}</td>")
 
 
 def encontrados_por_tienda(discos):
@@ -1596,26 +1646,27 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
                 txt = "No se ha encontrado en CD en ninguna tienda."
             h.append(f"<div class='vacio'>{txt}</div>{recuperar(d)}</section>")
             continue
-        h.append("<div class='tabla'><table><tr><th>Tienda</th><th>Edición</th><th>Formato</th>"
+        h.append("<div class='tabla'><table><tr class='cabecera'><th>Tienda</th><th>Edición</th>"
                  "<th class='num'>Precio</th><th></th></tr>")
-        for o in visibles:
-            stock = "" if o["en_stock"] else " <span class='chip obj'>agotado</span>"
+        for i, o in enumerate(visibles):   # de más barata a más cara, y las agotadas al final
             # La ganadora es la que enseña el precio grande de la cabecera; solo se señala
             # con más de una edición a la vista (con una sola no hay nada que comparar).
             gana = m is not None and len(visibles) > 1 and o["id"] == m["id"]
             clase = "ganadora" if gana else ("" if o["en_stock"] else "agotado")
+            if i >= MAX_TIENDAS_VISTA:
+                clase = f"{clase} extra".strip()
             titulo = " title='La oferta más barata con stock ahora mismo'" if gana else ""
             h.append(f"<tr class='{clase}'{titulo}>"
-                     f"<td>{enlace_tienda(o['tienda'])}</td>"
-                     f"<td><a href='{escape(o['url'])}' target='_blank' rel='noopener'>{escape(o['nombre'])}</a>{stock}"
-                     + (f" <span class='copias' title='Hay más ejemplares de este disco en la tienda; se muestra el más barato'>"
-                        f"×{o['copias']}</span>" if o.get("copias", 1) > 1 else "") + "</td>"
-                     f"{celda_formato(o)}"
+                     f"<td class='t'>{enlace_tienda(o['tienda'])}</td>"
+                     f"{celda_edicion(o)}"
                      f"<td class='num'>{precio(o['precio'])}</td>"
                      f"<td class='quitar'><form method='post' action='/descartar'>"
                      f"<input type='hidden' name='id' value='{o['id']}'>"
                      f"<button class='link' title='Descartar esta edición: no es la que buscas'>✕</button></form></td></tr>")
-        h.append(f"</table></div>{recuperar(d)}</section>")
+        sobran = len(visibles) - MAX_TIENDAS_VISTA
+        mas = (f"<button type='button' class='mas' data-n='{sobran}' onclick='alternarMas(this)' "
+               f"aria-expanded='false'>Ver {sobran} más{CHEVRON_ABAJO}</button>") if sobran > 0 else ""
+        h.append(f"</table>{mas}</div>{recuperar(d)}</section>")
     # La hora exacta vuelve al pie (la etiqueta de la cabecera es relativa, con la
     # hora exacta solo en el tooltip). Registro como enlace normal, en azul. Las
     # búsquedas sin resultado van debajo de la fila, a lo ancho de la página otra vez.

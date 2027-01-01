@@ -270,18 +270,43 @@ class PruebasWeb(unittest.TestCase):
         self.assertEqual(html.count("class='link exp'"), 1)
         self.assertIn("html.contraido .disco:not(.abierto) table", html)
 
-    def test_la_tabla_de_tiendas_se_desplaza_en_horizontal(self):
-        # En un móvil la edición larga empuja la columna del precio fuera de la
-        # tarjeta (la .disco recorta con overflow:hidden): la tabla va dentro de
-        # un contenedor que se desplaza en horizontal
-        con_ofertas = db.anadir_disco(self.con, "Low", "Secret Name")
-        db.guardar_oferta(self.con, con_ofertas, {"tienda": "Tapiman", "producto_id": "1", "nombre": "x", "url": "u",
-                                                  "formato": "CD", "sello": None, "precio": 1000, "en_stock": True})
+    def _ofertas(self, disco, n, en_stock=True):
+        for i in range(n):
+            db.guardar_oferta(self.con, disco, {"tienda": "Tapiman", "producto_id": f"{disco}-{en_stock}-{i}",
+                                                "nombre": f"edición {i} {en_stock}", "url": "u", "formato": "CD", "sello": None,
+                                                "precio": 1000 + i, "en_stock": en_stock})
         self.con.commit()
+
+    def test_en_el_movil_cada_oferta_va_en_dos_lineas(self):
+        # Antes la tabla no cabía y el precio quedaba fuera de la tarjeta
+        self._ofertas(db.anadir_disco(self.con, "Low", "Secret Name"), 1)
         html = web.pagina(self.con)
-        self.assertIn("<div class='tabla'><table><tr><th>Tienda</th><th>Edición</th><th>Formato</th>", html)
-        self.assertIn("</table></div>", html)
-        self.assertIn(".tabla{overflow-x:auto", html)
+        self.assertIn("<tr class='cabecera'><th>Tienda</th><th>Edición</th><th class='num'>Precio</th>", html)
+        self.assertNotIn("<th>Formato</th>", html)
+        self.assertIn("grid-template-areas:'tienda precio quitar' 'edicion edicion quitar'", html)
+        self.assertNotIn("min-width:560px", html)
+
+    def test_se_ven_cinco_ofertas_y_el_resto_con_ver_mas(self):
+        self._ofertas(db.anadir_disco(self.con, "Low", "Secret Name"), 8)
+        html = web.pagina(self.con)
+        filas = re.findall(r"<tr class='([^']*)'[^>]*><td class='t'>", html)
+        self.assertEqual(["extra" in f for f in filas], [False] * 5 + [True] * 3)
+        self.assertIn("ganadora", filas[0])   # la mejor oferta siempre está a la vista
+        self.assertRegex(html, r"class='mas' data-n='3'[^>]*>Ver 3 más<svg")
+
+    def test_con_cinco_ofertas_no_hay_ver_mas(self):
+        self._ofertas(db.anadir_disco(self.con, "Low", "Secret Name"), 5)
+        html = web.pagina(self.con)
+        self.assertNotIn("<button type='button' class='mas'", html)
+        self.assertNotRegex(html, r"<tr class='[^']*extra")
+
+    def test_las_agotadas_son_las_que_quedan_detras_de_ver_mas(self):
+        i = db.anadir_disco(self.con, "Low", "Secret Name")
+        self._ofertas(i, 1, en_stock=False)
+        self._ofertas(i, 5)
+        html = web.pagina(self.con, prefs={**web.leer_preferencias(""), "agotados": "1"})
+        filas = re.findall(r"<tr class='([^']*)'[^>]*><td class='t'>", html)
+        self.assertEqual(filas[-1], "agotado extra")
 
     def test_no_se_muestra_el_numero_de_mostrados(self):
         con_ofertas = db.anadir_disco(self.con, "Low", "Secret Name")
@@ -792,28 +817,31 @@ class PruebasHojaTiendas(unittest.TestCase):
         self.assertIn(">1/2</span>", html)                # la píldora de la cabecera: 1 marcada de 2
 
 
-class PruebasFormatoCorto(unittest.TestCase):
-    def test_el_liston_largo_de_discogs_se_abrevia_con_tooltip(self):
-        celda = web.celda_formato({"formato": "CD, Album, Enh, RE, RM, CTD · NM or M-", "sello": "Epic"})
-        self.assertIn(">CD · NM or M-</td>", celda)
-        self.assertIn("title='CD, Album, Enh, RE, RM, CTD · NM or M- · Epic'", celda)
+class PruebasEtiquetasDeFormato(unittest.TestCase):
+    def test_un_cd_normal_no_lleva_etiqueta(self):
+        for formato in ("CD", "cd", "CD, Album, RE, RM", "", None):
+            self.assertEqual(web.etiquetas_formato(formato), [], formato)
 
-    def test_la_celda_corta_se_queda_como_esta(self):
-        self.assertEqual(web.celda_formato({"formato": "CD", "sello": None}), "<td>CD</td>")
-        self.assertEqual(web.celda_formato({"formato": "CD · VG+", "sello": None}), "<td>CD · VG+</td>")
+    def test_solo_sale_lo_que_se_aparta_de_un_cd(self):
+        for formato, etiquetas in (
+                ("2xCD", ["2xCD"]),
+                ("2xCD, Album, Dlx · VG+", ["2xCD", "VG+"]),
+                ("CD, Album, Enh, RE · NM or M-", ["NM or M-"]),
+                ("CD, Album, Promo", ["Promo"]),
+                ("CDr, Album", ["CDr"]),
+                ("CD (2ª mano)", ["2ª mano"]),
+                ("CD (2ª mano: VG+)", ["2ª mano: VG+"]),
+                ("CD (disco M, funda M)", ["disco M, funda M"]),   # antes salía «CD (disco M»
+                ("CD (preventa)", ["preventa"]),
+                ("3xCD + DVD + Box · NM or M-", ["3xCD + DVD + Box", "NM or M-"])):
+            self.assertEqual(web.etiquetas_formato(formato), etiquetas, formato)
 
-    def test_el_sello_se_va_al_tooltip_cuando_el_soporte_es_corto(self):
-        celda = web.celda_formato({"formato": "CD", "sello": "Epic"})
-        self.assertIn(">CD</td>", celda)
-        self.assertIn("title='CD · Epic'", celda)
-
-    def test_la_caja_de_varios_soportes_se_queda_en_el_primero(self):
-        celda = web.celda_formato({"formato": "3xCD + DVD + Box · NM or M-", "sello": None})
-        self.assertIn(">3xCD · NM or M-</td>", celda)
-        self.assertIn("title='3xCD + DVD + Box · NM or M-'", celda)
-
-    def test_sin_formato_ni_sello_la_celda_sale_vacia(self):
-        self.assertEqual(web.celda_formato({"formato": None, "sello": None}), "<td></td>")
+    def test_el_formato_completo_y_el_sello_van_en_el_tooltip(self):
+        o = {"formato": "CD, Album · M", "sello": "Epic <x>", "url": "u", "nombre": "n", "en_stock": True}
+        celda = web.celda_edicion(o)
+        self.assertIn("title='CD, Album · M · Epic &lt;x&gt;'", celda)
+        self.assertIn("<span class='fmt'>M</span>", celda)
+        self.assertNotIn("title=", web.celda_edicion({**o, "formato": None, "sello": None}))
 
 
 class PruebasColaDeActualizaciones(unittest.TestCase):

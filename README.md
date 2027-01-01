@@ -4,9 +4,9 @@ CD Tracker te ayuda a encontrar CDs en **tiendas de discos independientes españ
 
 Para cada disco te muestra en qué tiendas está, qué edición es, cuánto cuesta y si les queda alguno. Cada vez que le das a **Actualizar**, vuelve a mirar todas las tiendas y pone al día los precios y el stock. Mientras busca, el botón pasa a decir **Parar**: si le das, corta la búsqueda y descarta lo que quede en cola; lo que ya se haya encontrado se queda guardado.
 
-![CD Tracker: un disco con las tiendas que lo tienen, su edición, formato y precio, del más barato al más caro](docs/captura.png)
+![CD Tracker: un disco con las tiendas que lo tienen, su edición y su precio, del más barato al más caro](docs/captura.png)
 
-*Así se ve un disco en CD Tracker: arriba el precio más barato, y debajo cada tienda que lo tiene con su edición, su formato y su precio. Las ediciones agotadas salen en gris.*
+*Así se ve un disco en CD Tracker: arriba el precio más barato, y debajo las tiendas que lo tienen, con su edición y su precio. Las ediciones agotadas salen en gris.*
 
 - **Es privado:** funciona solo en tu ordenador. No hay que crear ninguna cuenta y tus discos no se envían a ningún sitio (solo se consultan las webs de las tiendas).
 - **Es gratis** y no necesita instalar nada más que Python, un programa gratuito.
@@ -89,13 +89,12 @@ Pulsa **Actualizar** (arriba a la derecha) para volver a mirar todos tus discos 
 
 Debajo de cada disco aparece una tabla con una línea por cada tienda que lo tiene:
 - **Tienda:** dónde está.
-- **Edición:** el nombre del disco en esa tienda. Si queda sin stock, lleva la marca «agotado».
-- **Formato:** CD, 2xCD, digipack, de segunda mano y en qué estado… y a veces el sello.
+- **Edición:** el nombre del disco en esa tienda. Detrás, en una etiqueta, solo lo que la distingue de un CD normal: 2xCD, promo, de segunda mano, en qué estado está… Al pasar el ratón por encima sale el formato completo y, a veces, el sello. Si queda sin stock, lleva la marca «agotado».
 - **Precio:** los de Discogs no incluyen el envío.
 
 Haz clic en el nombre de la edición para abrir la página del disco en la tienda y comprarlo allí. También puedes pulsar el **precio grande** de la cabecera del disco: lleva a la misma oferta (la más barata con stock). CD Tracker no vende nada: solo te dice dónde está. Y si pulsas la **portada**, abre en Discogs su **mercado**: si el álbum tiene «master» (la ficha que reúne todas sus ediciones), las copias en CD a la venta de todas ellas, ordenadas de más barato a más caro; si la edición no tiene master (pasa con muchas ediciones sueltas), las copias a la venta de esa edición. CD Tracker lo averigua por su cuenta (una consulta a la API, en segundo plano); hasta que la tenga, la portada lleva a la búsqueda del álbum en Discogs, que también sirve. Los discos apartados en **«Búsquedas sin resultado»** llevan el mismo enlace en su nombre.
 
-Si la pantalla es estrecha (por ejemplo en el móvil) y la edición es muy larga, puede que la columna del precio quede fuera de la tarjeta: la tabla se desplaza en horizontal, arrastrándola con el dedo se ve el precio.
+De cada disco se ven las cinco ofertas más baratas; **«Ver N más»** enseña el resto (y el navegador se acuerda de los discos que has dejado desplegados). En el móvil, cada oferta ocupa dos líneas: la tienda y el precio arriba, y la edición debajo.
 
 Si una tienda tiene varios ejemplares del mismo disco, sale solo el más barato, con «×2», «×3»…
 
