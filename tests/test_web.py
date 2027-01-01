@@ -582,14 +582,14 @@ class PruebasWeb(unittest.TestCase):
         self.assertLess(html.index("class='actualizacion'"), html.index("class='registro' href='/registro'"))
         self.assertLess(html.index("class='registro'"), html.index("class='subir'"))
 
-    def test_las_busquedas_sin_resultado_debajo_de_la_fila_de_utilidades(self):
+    def test_las_busquedas_sin_resultado_comparten_fila_con_las_utilidades(self):
         i = db.anadir_disco(self.con, "Low", "Secret Name")
+        self.assertIn("<div class='abajo'><div class='utiles'>", web.pagina(self.con))   # sin ninguna, solo la fila
         db.apartar_sin_resultados(self.con, i)
         html = web.pagina(self.con)
-        fila = html.index("class='abajo'")
-        detalle = html.index("<details class='sin-res' id='sin-resultados'>")
-        # la fila se cierra antes del bloque: ya no va apretado dentro de ella, ocupa todo el ancho
-        self.assertLess(html.index("</div>", fila), detalle)
+        # Primero la lista y, justo detrás, la fila: el CSS (.sin-res + .utiles) la sube a su lado
+        self.assertIn("<div class='abajo'><details class='sin-res' id='sin-resultados'>", html)
+        self.assertIn("</details><div class='utiles'>", html)
 
     def test_el_boton_actualizar_no_lleva_la_hora(self):
         i = db.anadir_disco(self.con, "Low", "Secret Name")

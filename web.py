@@ -607,11 +607,16 @@ tr.ganadora td{background:var(--mejor)}tr.ganadora td.num{font-weight:600}
 .cambios li:first-child{border-top:0}
 pre.registro .mal{color:var(--bad)}
 pre.registro{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;font-size:12px;line-height:1.5;white-space:pre-wrap;word-break:break-word;overflow-x:auto}
-.abajo{display:flex;align-items:flex-start;gap:12px;margin-top:24px;flex-wrap:wrap;justify-content:flex-end}
+/* Pie: «Búsquedas sin resultado» a la izquierda y, en la misma fila, las utilidades a la derecha. Estas van
+   posicionadas aparte para que la lista, al abrirse, ocupe todo el ancho por debajo de la fila. */
+.abajo{position:relative;margin-top:24px}
+.utiles{display:flex;gap:4px 12px;flex-wrap:wrap;justify-content:flex-end}
+.sin-res + .utiles{margin-top:12px}
+@media(min-width:720px){.sin-res + .utiles{position:absolute;top:0;right:0;margin:0}.sin-res summary{width:fit-content}}
 .abajo .actualizacion{color:var(--muted);font-size:14px;white-space:nowrap}
 .abajo .registro{font-size:14px;white-space:nowrap}
 .abajo .subir{color:var(--muted);font-size:14px;white-space:nowrap;text-decoration:none}.abajo .subir:hover{color:var(--ink)}
-.sin-res{margin-top:12px;font-size:14px}.sin-res summary{cursor:pointer;color:var(--muted)}.sin-res summary:hover{color:var(--ink)}
+.sin-res{font-size:14px}.sin-res summary{cursor:pointer;color:var(--muted)}.sin-res summary:hover{color:var(--ink)}
 .sin-res .nota{color:var(--muted);font-size:13px;margin:8px 0}.sin-res ul{list-style:none;margin:0;padding:0;
 background:var(--card);border:1px solid var(--line);border-radius:12px}
 .sin-res li{display:flex;align-items:center;gap:6px;padding:8px 10px 8px 16px;border-top:1px solid var(--line)}
@@ -1734,17 +1739,13 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
         mas = (f"<button type='button' class='mas' data-n='{sobran}' onclick='alternarMas(this)' "
                f"aria-expanded='false'>Ver {sobran} más{CHEVRON_ABAJO}</button>") if sobran > 0 else ""
         h.append(f"</table>{mas}</div>{recuperar(d)}</section>")
-    # La hora exacta vuelve al pie (la etiqueta de la cabecera es relativa, con la
-    # hora exacta solo en el tooltip). Registro como enlace normal, en azul. Las
-    # búsquedas sin resultado van debajo de la fila, a lo ancho de la página otra vez.
-    h.append("<div class='abajo'>"
-             + f"<span class='actualizacion'>Última actualización: {escape(ult.replace('T', ' ')) if ult else 'nunca'}.</span>"
-             + "<a class='registro' href='/registro' title='Últimas líneas del registro de búsquedas'>Registro</a>"
-             + "<a class='subir' href='#' title='Volver arriba' "
-               "onclick=\"window.scrollTo({top:0,behavior:'smooth'});return false\">↑ Subir</a></div>")
-    sin_res = lista_sin_resultados(con)
-    if sin_res:
-        h.append(sin_res)
+    # Pie: las búsquedas sin resultado y, en la misma fila si cabe, la hora exacta (la etiqueta de la
+    # cabecera es relativa, con la hora solo en el tooltip), el registro y el salto arriba.
+    h.append(f"<div class='abajo'>{lista_sin_resultados(con)}<div class='utiles'>"
+             f"<span class='actualizacion'>Última actualización: {escape(ult.replace('T', ' ')) if ult else 'nunca'}.</span>"
+             "<a class='registro' href='/registro' title='Últimas líneas del registro de búsquedas'>Registro</a>"
+             "<a class='subir' href='#' title='Volver arriba' "
+             "onclick=\"window.scrollTo({top:0,behavior:'smooth'});return false\">↑ Subir</a></div></div>")
     if discos:
         h.append(f"<script>{JS_BUSCAR % len(discos)}</script>")
     h.append(f"<script>{JS_LIMPIAR}</script>")  # después del buscador: así ve el texto que este recupera
