@@ -547,6 +547,10 @@ display:flex;align-items:flex-start;gap:10px}.msg span{flex:1}
 .disco.sin-stock .cab .art,.disco.sin-stock .cab .tit{color:var(--bad)}
 .mejor{text-align:right}.mejor .p{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
 .mejor .s{font-size:12px;color:var(--muted)}
+/* El precio grande es un enlace a la oferta: mismo color y trazo que el texto, y
+   solo al pasar (o al foco) se subraya, para que se sepa que se puede pulsar */
+.mejor .p a{color:inherit;text-decoration:none}
+.mejor .p a:hover,.mejor .p a:focus-visible{text-decoration:underline}
 .chip{display:inline-block;font-size:12px;border-radius:99px;padding:1px 8px;margin-left:6px;vertical-align:2px}
 .chip.obj{border:1px solid var(--line);color:var(--muted)}
 /* Anchos fijos: antes, el ancho del nombre de cada tienda movía la columna Edición
@@ -592,7 +596,12 @@ pre.registro{background:var(--card);border:1px solid var(--line);border-radius:1
 background:var(--card);border:1px solid var(--line);border-radius:12px}
 .sin-res li{display:flex;align-items:center;gap:6px;padding:8px 10px 8px 16px;border-top:1px solid var(--line)}
 .sin-res li:first-child{border-top:0}.sin-res li>span{flex:1}.sin-res .art{font-weight:600}
-.sin-res .tit{color:var(--muted)}.sin-res .fecha{color:var(--off);font-size:13px}.sin-res .todos{margin-top:6px;display:flex;align-items:center;gap:6px;color:var(--muted)}
+.sin-res .tit{color:var(--muted)}.sin-res .fecha{color:var(--off);font-size:13px}
+/* El nombre del disco es un enlace a Discogs: se ve como el texto de siempre y al
+   pasar (o al foco) se subraya, igual que el precio grande de la lista */
+.sin-res .album{color:inherit;text-decoration:none}
+.sin-res .album:hover,.sin-res .album:focus-visible{text-decoration:underline}
+.sin-res .todos{margin-top:6px;display:flex;align-items:center;gap:6px;color:var(--muted)}
 .portada{width:56px;height:56px;border-radius:6px;object-fit:cover;flex:none;background:var(--line);
 box-shadow:0 1px 2px rgba(0,0,0,.15)}
 .portada.vacia{display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:600;box-shadow:none;
@@ -600,6 +609,12 @@ background:hsl(var(--ini-h,215),var(--ini-s,26%),var(--ini-fondo,90%));color:hsl
 /* Un tono apagado por artista (la clase la reparte web.tono_portada, determinista) */
 .portada.vacia.p0{--ini-h:215}.portada.vacia.p1{--ini-h:145}.portada.vacia.p2{--ini-h:42}.portada.vacia.p3{--ini-h:8}
 .portada.vacia.p4{--ini-h:255}.portada.vacia.p5{--ini-h:180}.portada.vacia.p6{--ini-h:95}.portada.vacia.p7{--ini-h:340}
+/* La portada es un enlace a Discogs: al pasar (o al foco) la imagen se apaga un
+   poco, la señal de que se puede pulsar. El enlace ciña la imagen: sin saltos de
+   línea raros (line-height:0) y con su esquina redondeada para el contorno de foco */
+.enlace-portada{display:block;flex:none;line-height:0;border-radius:6px}
+.enlace-portada .portada{transition:opacity .15s}
+.enlace-portada:hover .portada,.enlace-portada:focus-visible .portada{opacity:.8}
 button:disabled{opacity:.6;cursor:default}
 /* La barra, fija arriba mientras se recorre la lista larga (position:sticky; el
    z-index 3 la deja por debajo del fondo de la hoja de tiendas, que va a partir
@@ -1052,6 +1067,27 @@ def enlace_tienda(nombre):
             f"{escape(nombre)}</a>{marca}")
 
 
+def mercado_discogs(d):
+    """El enlace al mercado de Discogs de un álbum, para la portada y para los
+    discos de «Búsquedas sin resultado» (lo averigua web.resolver_discogs, una
+    petición por disco en segundo plano): si la edición pertenece a un master,
+    el mercado del álbum, las copias en CD a la venta de todas sus ediciones,
+    ordenadas de más barata a más cara; si la edición no tiene master (muchas
+    sueltas no lo tienen), el mercado de esa edición; mientras no se sepa nada,
+    la búsqueda del álbum en CD, que también da con él. Devuelve (url, aviso),
+    con el aviso para el tooltip del enlace."""
+    if d["id_master"]:
+        return (f"https://www.discogs.com/shop/list?master={d['id_master']}"
+                "&sort=price&sortOrder=ascending&formatName=CD",
+                "Copias en CD a la venta en Discogs")
+    if d["id_release"]:
+        return (f"https://www.discogs.com/sell/release/{d['id_release']}",
+                "Copias a la venta en Discogs")
+    q = urllib.parse.quote(f"{d['artista']} {d['titulo']}")
+    return (f"https://www.discogs.com/search/?q={q}&type=release&format=CD",
+            "Ver este disco en Discogs")
+
+
 # Los estados cortos que suelta Discogs («Mint (M)» -> «M», en tiendas/discogs.py):
 # los que se reconocen al abreviar la celda de Formato.
 _ESTADOS = {"M", "M-", "NM", "NM OR M-", "VG++", "VG+", "VG", "G+", "G", "F", "P"}
@@ -1203,8 +1239,14 @@ def lista_sin_resultados(con):
          "<p class='nota'>No se encontraron en CD en ninguna tienda y ya no se buscan al actualizar. "
          "Al volver a añadir uno se busca otra vez; si sigue sin salir nada, vuelve aquí.</p><ul>"]
     for d in filas:
-        h.append(f"<li><span><span class='art'>{escape(d['artista'])}</span> "
-                 f"<span class='tit'>– {escape(d['titulo'])}</span> "
+        # El nombre del disco lleva al mismo sitio que las portadas de la lista:
+        # el mercado de CD del álbum en Discogs (o la búsqueda, si falta el master;
+        # ver mercado_discogs). Sin ofertas no hay precio que sea enlace, así que
+        # aquí es el único camino de compra que tiene el disco.
+        url_d, aviso_d = mercado_discogs(d)
+        h.append(f"<li><span><a class='album' href='{escape(url_d)}' target='_blank' rel='noopener' "
+                 f"title='{aviso_d}' aria-label='{aviso_d}'><span class='art'>{escape(d['artista'])}</span> "
+                 f"<span class='tit'>– {escape(d['titulo'])}</span></a> "
                  f"<span class='fecha'>· {escape(d['sin_resultados'][:10])}</span></span>"
                  f"<form method='post' action='/reactivar'><input type='hidden' name='id' value='{d['id']}'>"
                  "<button class='link' title='Volver a la lista y buscarlo otra vez'>Volver a añadir</button></form>"
@@ -1504,22 +1546,35 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
             h.append("<p class='vacio'>Ningún disco tiene resultados con estos filtros.</p>")
         h.append("<p class='vacio' id='buscar-nada' hidden>Ningún disco de ese artista con estos filtros.</p>")
     for d, visibles, m in filas:
+        # La portada lleva al mercado de Discogs, que es donde el álbum se compra en
+        # CD (ver mercado_discogs). El tooltip lo cuenta, y es único: la imagen no
+        # lleva título para no taparlo.
+        url_discogs, aviso = mercado_discogs(d)
+        a_portada = (f"<a class='enlace-portada' href='{escape(url_discogs)}' "
+                     f"target='_blank' rel='noopener' title='{aviso}' aria-label='{aviso}'>")
         if db.ruta_portada(d["id"]).exists():
-            fuente = f"Portada: {d['portada_fuente']}" if d["portada_fuente"] else ""
-            portada = (f"<img class='portada' src='/portadas/{d['id']}.jpg?v={int(db.ruta_portada(d['id']).stat().st_mtime)}' alt='' loading='lazy' "
-                       f"title='{escape(fuente)}'>")
+            portada = (f"{a_portada}<img class='portada' src='/portadas/{d['id']}.jpg?v={int(db.ruta_portada(d['id']).stat().st_mtime)}' "
+                       f"alt='' loading='lazy'></a>")
         else:
             # Sin imagen: la inicial del artista, cada artista siempre con su tono
-            portada = (f"<div class='portada vacia {tono_portada(d['artista'])}' title='Sin portada'>"
-                       f"{escape((d['artista'] or '♪')[:1].upper())}</div>")
+            portada = (f"{a_portada}<div class='portada vacia {tono_portada(d['artista'])}'>"
+                       f"{escape((d['artista'] or '♪')[:1].upper())}</div></a>")
         anio = f" <span class='anio'>({d['anio']})</span>" if d["anio"] else ""
         # Con ofertas, pero todas agotadas: el nombre va en rojo
         sin_stock = bool(d["ofertas"]) and not any(o["en_stock"] for o in d["ofertas"])
+        # El precio grande es el botón de compra: lleva a la misma oferta que la Edición
+        # de la fila ganadora (la página del producto en la tienda, o el artículo de
+        # Discogs). Sin ofertas con stock, no hay a dónde ir: se queda en «—».
+        if m:
+            comprar = (f"<a class='comprar' href='{escape(m['url'])}' target='_blank' rel='noopener' "
+                       f"title='Comprar esta edición en {escape(m['tienda'])}'>{precio(m['precio'])}</a>")
+        else:
+            comprar = "—"
         h.append(f"<section id='d{d['id']}' class='disco{' sin-stock' if sin_stock else ''}' "
                  f"data-artista='{escape(normalizar(d['artista']))}'><div class='cab'>{portada}"
                  f"<div class='nombre'><span class='art'>{escape(d['artista'])}</span> "
                  f"<span class='tit'>– {escape(d['titulo'])}</span>{anio}</div>"
-                 f"<div class='mejor'><div class='p'>{precio(m['precio']) if m else '—'}</div>"
+                 f"<div class='mejor'><div class='p'>{comprar}</div>"
                  f"<div class='s'>{enlace_tienda(m['tienda']) if m else ('sin stock' if d['ofertas'] else '')}</div></div>"
                  + ("<button type='button' class='link exp' onclick='alternarDisco(this)' "
                     "title='Mostrar las tiendas de este disco' aria-expanded='false'>" + CHEVRON_DER + "</button>" if visibles else "")
@@ -2008,6 +2063,54 @@ def hora_antes(hora, minutos):
     return f"{total // 60:02d}:{total % 60:02d}"
 
 
+DISCOGS_CADA = 300          # segundos entre vueltas de búsqueda de enlaces pendientes
+DISCOGS_POR_VUELTA = 20     # como mucho por pasada (cada una cuesta una petición a Discogs)
+
+
+def resolver_discogs(con=None):
+    """Busca el enlace al mercado de Discogs de los discos que aún no lo tienen
+    guardado: es lo que permite que la portada abra directamente el mercado del
+    álbum (shop/list?master=...&formatName=CD) o, si su edición no tiene master,
+    el de la edición (sell/release/...). Una petición por disco, con la pausa
+    compartida de la API; los que no encajan (o sin token) se quedan para otra
+    vuelta. Devuelve cuántos enlaces nuevos ha guardado."""
+    if not _discogs.hay_token():
+        return 0
+    propia = con is None
+    con = con or db.conectar()
+    try:
+        nuevos = 0
+        for f in con.execute("SELECT id, artista, titulo FROM discos WHERE id_master IS NULL "
+                             "AND id_release IS NULL "
+                             f"LIMIT {DISCOGS_POR_VUELTA}"):
+            master, release = _discogs.buscar_discogs(f["artista"], f["titulo"])
+            if master:
+                db.guardar_master(con, f["id"], master)
+                nuevos += 1
+            elif release:
+                db.guardar_release(con, f["id"], release)
+                nuevos += 1
+        return nuevos
+    finally:
+        if propia:
+            con.close()
+
+
+def discogs_de_fondo():
+    """Busca los enlaces a Discogs que faltan en segundo plano, cada DISCOGS_CADA
+    segundos. Al arrancar limpia poco a poco la lista entera (si se acaba de
+    pasar a la versión con este enlace, hay una búsqueda que hacer por disco);
+    luego casi nunca queda ninguno y la vuelta es una consulta y fuera."""
+    while True:
+        try:
+            nuevos = resolver_discogs()
+            if nuevos:
+                registro.log.info("Enlaces de Discogs nuevos: %d", nuevos)
+        except Exception as e:
+            registro.log.info("AVISO buscando enlaces de Discogs: %s", e)
+        threading.Event().wait(DISCOGS_CADA)
+
+
 def actualizacion_diaria(hora, accion=None):
     """Lanza cada día, a la hora indicada ('09:00'), una actualización de todos los
     discos, como si se pulsara «Actualizar» (o, con accion, lo que se pida).
@@ -2086,6 +2189,10 @@ def servir():
     print(f"Inventarios de Discogs: se renuevan cada día a las {hora_inventarios}")
     threading.Thread(target=actualizacion_diaria, args=(hora_inventarios, lambda: actualizador.pedir_refresco(forzar=True)),
                      daemon=True).start()
+    # El enlace al mercado de Discogs de cada álbum (para la portada y los discos
+    # de «Búsquedas sin resultado»): se busca en segundo plano, una vez por disco,
+    # y se queda guardado (el master del álbum o, si no tiene, su edición).
+    threading.Thread(target=discogs_de_fondo, daemon=True).start()
     pendientes = actualizador.pedir_refresco()   # los que no tienen copia (o es antigua), ya
     if pendientes:
         print(f"Inventarios de Discogs: revisando {pendientes} vendedores")

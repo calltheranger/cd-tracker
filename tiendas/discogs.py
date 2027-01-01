@@ -97,6 +97,40 @@ def _texto_busqueda(artista, titulo):
     return " ".join(re.sub(r"[^\w'.]+", " ", f"{artista} {titulo}").split())
 
 
+def _api(ruta, params):
+    """Una petición a la API de Discogs con el token y el ritmo compartidos por
+    todos los vendedores (y por la búsqueda del enlace, ver buscar_discogs)."""
+    token = _token()
+    if not token:
+        raise RuntimeError(
+            "falta el token de Discogs: créalo en discogs.com/settings/developers "
+            f"y guárdalo en {ARCHIVO_TOKEN.name} (junto a cdtracker.py)")
+    global _ultima_peticion
+    with _ritmo:
+        espera = PAUSA - (time.monotonic() - _ultima_peticion)
+        if espera > 0:
+            time.sleep(espera)
+        _ultima_peticion = time.monotonic()
+    url = API + ruta + "?" + urllib.parse.urlencode(params)
+    req = urllib.request.Request(url, headers={
+        "User-Agent": USER_AGENT, "Accept": "application/json",
+        "Authorization": f"Discogs token={token}"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            restantes = r.headers.get("X-Discogs-Ratelimit-Remaining")
+            datos = json.load(r)
+    except urllib.error.HTTPError as e:
+        if e.code == 401:
+            raise RuntimeError("Discogs no acepta el token (¿está bien copiado en discogs_token.txt?)") from None
+        if e.code == 429:  # límite superado: esperar un minuto y repetir una vez
+            e.close()   # sin esperar con la conexión abierta
+            time.sleep(60)
+            return _api(ruta, params)
+        raise
+    if restantes is not None and int(restantes) < 3:
+        time.sleep(60)  # cerca del límite: dejar que se recupere
+    return datos
+
 class TiendaDiscogs:
     def __init__(self, nombre, vendedor):
         self.NOMBRE = nombre
@@ -146,36 +180,7 @@ class TiendaDiscogs:
             return self._por_disco
 
     def _get(self, ruta, params):
-        token = _token()
-        if not token:
-            raise RuntimeError(
-                "falta el token de Discogs: créalo en discogs.com/settings/developers "
-                f"y guárdalo en {ARCHIVO_TOKEN.name} (junto a cdtracker.py)")
-        global _ultima_peticion
-        with _ritmo:
-            espera = PAUSA - (time.monotonic() - _ultima_peticion)
-            if espera > 0:
-                time.sleep(espera)
-            _ultima_peticion = time.monotonic()
-        url = API + ruta + "?" + urllib.parse.urlencode(params)
-        req = urllib.request.Request(url, headers={
-            "User-Agent": USER_AGENT, "Accept": "application/json",
-            "Authorization": f"Discogs token={token}"})
-        try:
-            with urllib.request.urlopen(req, timeout=30) as r:
-                restantes = r.headers.get("X-Discogs-Ratelimit-Remaining")
-                datos = json.load(r)
-        except urllib.error.HTTPError as e:
-            if e.code == 401:
-                raise RuntimeError("Discogs no acepta el token (¿está bien copiado en discogs_token.txt?)") from None
-            if e.code == 429:  # límite superado: esperar un minuto y repetir una vez
-                e.close()   # sin esperar con la conexión abierta
-                time.sleep(60)
-                return self._get(ruta, params)
-            raise
-        if restantes is not None and int(restantes) < 3:
-            time.sleep(60)  # cerca del límite: dejar que se recupere
-        return datos
+        return _api(ruta, params)
 
     def _descargar(self):
         """Todos los artículos en venta del vendedor. Devuelve (artículos, páginas que tiene)."""
@@ -394,3 +399,33 @@ o72 = TiendaDiscogs("O72", "O72")
 lamusicalia = TiendaDiscogs("La Musicalia", "lamusicalia")
 auntiemo = TiendaDiscogs("Auntie Mo", "Auntie-Mo")
 akasawa = TiendaDiscogs("Akasawa", "akasawa")
+
+
+def buscar_discogs(artista, titulo):
+    """El enlace de Discogs del álbum: una búsqueda de ediciones en la API
+    (type=release) y, de los resultados, la primera cuyo artista y título encajan
+    (con coincide, la misma regla que para las ofertas). De esa edición sale el
+    enlace al mercado: si pertenece a un master, su id (el mercado del álbum,
+    las copias en CD de todas sus ediciones); si no tiene master (muchas
+    ediciones sueltas no lo tienen), el id de la propia edición (el mercado de
+    esa edición). Sirve para que la portada y los discos de «Búsquedas sin
+    resultado» abran el mercado de Discogs (web.resolver_discogs la llama una
+    vez por disco y lo guarda para siempre).
+    Devuelve (id_master, id_edicion): uno de los dos con id y el otro None; o
+    (None, None) si no hay token, si la búsqueda falla o si nada encaja — nunca
+    lanza, porque la web sigue funcionando sin él, y en ese caso el enlace lleva
+    a la búsqueda de Discogs y se volverá a intentar luego."""
+    if not hay_token():
+        return None, None
+    try:
+        datos = _api("/database/search", {"q": _texto_busqueda(artista, titulo), "type": "release", "per_page": 5})
+    except Exception:
+        return None, None
+    for r in datos.get("results") or []:
+        if r.get("type") != "release" or not r.get("id"):
+            continue
+        art, _, tit = (r.get("title") or "").partition(" - ")
+        if art and tit and coincide(artista, titulo, art.strip(), tit.strip()):
+            master = int(r["master_id"]) if r.get("master_id") else None
+            return master, (None if master else int(r["id"]))
+    return None, None

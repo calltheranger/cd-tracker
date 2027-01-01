@@ -1,7 +1,10 @@
 """Que cada tienda esté bien registrada: con su ciudad en CIUDADES y su web en
 WEBS, y la web de los vendedores de Discogs apuntando a su vendedor."""
 
+import os
 import unittest
+from pathlib import Path
+from unittest import mock
 
 from tiendas import (CIUDADES, TIENDAS, WEBS, altafidelidad, bcore, bloodymary,
                      discmedi, discogs, discoscomix, disco100, dondisco, egebotiga,
@@ -76,3 +79,66 @@ class PruebasRegistro(unittest.TestCase):
     def test_con_token_todos_los_vendedores_en_tiendas(self):
         en_tiendas = {t.NOMBRE for t in TIENDAS if isinstance(t, discogs.TiendaDiscogs)}
         self.assertEqual(en_tiendas, {v.NOMBRE for v in vendedores_discogs()})
+
+
+class PruebasBuscarDiscogs(unittest.TestCase):
+    # La respuesta de /database/search para los ejemplos del usuario: la edición de
+    # un álbum con master (del álbum se guarda su master, no la edición) y la de
+    # otro sin él (se guarda la propia edición, que es lo que tiene de mercado).
+    ANGINE = {"results": [
+        {"type": "release", "id": 9917664, "master_id": 4183758,
+         "title": "Angine de Poitrine - Vol.II"}]}
+    ELLIOTT = {"results": [
+        {"type": "release", "id": 1097379, "master_id": 0,
+         "title": "Elliott - Photorecording"}]}
+
+    def buscar(self, artista, titulo, respuesta, token="x"):
+        """Llama a buscar_discogs con la API y el token fingidos. Devuelve (master, edicion, api)."""
+        con_token = mock.patch.dict(os.environ, {"DISCOGS_TOKEN": token})
+        sin_archivo = mock.patch.object(discogs, "ARCHIVO_TOKEN", Path("/no-hay-token.txt"))
+        con_api = mock.patch.object(discogs, "_api", return_value=respuesta) \
+            if isinstance(respuesta, dict) else mock.patch.object(discogs, "_api", side_effect=respuesta)
+        with con_token, sin_archivo, con_api as api:
+            master, edicion = discogs.buscar_discogs(artista, titulo)
+        return master, edicion, api
+
+    def test_de_una_edicion_con_master_sale_el_master(self):
+        master, edicion, api = self.buscar("Angine de Poitrine", "Vol.II", self.ANGINE)
+        self.assertEqual(master, 4183758)
+        self.assertIsNone(edicion)                 # el enlace es el del álbum, no el de la edición
+        api.assert_called_once()
+        ruta, params = api.call_args.args
+        self.assertEqual(ruta, "/database/search")   # la búsqueda de ediciones es una petición
+        self.assertEqual(params["type"], "release")
+        self.assertIn("Angine de Poitrine Vol.II", params["q"])   # sin los signos que la cortan
+
+    def test_de_una_edicion_sin_master_sale_la_edicion(self):
+        # el ejemplo del usuario: «Elliott – Photorecording» no tiene master,
+        # su mercado es el de la edición (discogs.com/sell/release/1097379)
+        master, edicion, _ = self.buscar("Elliott", "Photorecording", self.ELLIOTT)
+        self.assertIsNone(master)
+        self.assertEqual(edicion, 1097379)
+
+    def test_si_nada_encaja_devuelve_nada(self):
+        respuesta = {"results": [{"type": "release", "id": 1, "master_id": 7, "title": "Otro Grupo - Otro Disco"},
+                                 {"type": "release", "id": 2, "master_id": 8, "title": "Low - Secret Name"}]}
+        master, edicion = self.buscar("Angine de Poitrine", "Vol.II", respuesta)[:2]
+        self.assertIsNone(master)
+        self.assertIsNone(edicion)   # mejor nada que el disco equivocado
+
+    def test_un_resultado_que_no_es_edicion_no_cuenta(self):
+        respuesta = {"results": [{"type": "artist", "id": 3, "title": "Angine de Poitrine"}]}
+        master, edicion, _ = self.buscar("Angine de Poitrine", "Vol.II", respuesta)
+        self.assertIsNone(master)
+        self.assertIsNone(edicion)
+
+    def test_un_fallo_de_la_api_devuelve_nada(self):
+        master, edicion, _ = self.buscar("Angine de Poitrine", "Vol.II", RuntimeError("se fue la red"))
+        self.assertIsNone(master)   # la web sigue funcionando: nunca lanza
+        self.assertIsNone(edicion)
+
+    def test_sin_token_no_hace_ninguna_peticion(self):
+        master, edicion, api = self.buscar("Low", "Secret Name", self.ANGINE, token="")
+        self.assertIsNone(master)
+        self.assertIsNone(edicion)
+        api.assert_not_called()

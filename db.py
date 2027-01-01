@@ -151,6 +151,18 @@ def conectar():
         # (podría estar en la tienda que falló) y la web lo explica así.
         con.execute("ALTER TABLE discos ADD COLUMN busqueda_incompleta TEXT")
         con.commit()
+    if "id_master" not in columnas or "id_release" not in columnas:
+        # El enlace al mercado de Discogs del álbum, que se averigua solo (una
+        # búsqueda en la API por disco, en segundo plano): si la edición pertenece
+        # a un master, su id (id_master) y la portada abre el mercado del álbum,
+        # las copias en CD de todas sus ediciones; si la edición no tiene master
+        # (muchas sueltas no lo tienen), el id de la edición (id_release) y abre
+        # el mercado de esa edición.
+        if "id_master" not in columnas:
+            con.execute("ALTER TABLE discos ADD COLUMN id_master INTEGER")
+        if "id_release" not in columnas:
+            con.execute("ALTER TABLE discos ADD COLUMN id_release INTEGER")
+        con.commit()
     if "descartada" not in {r["name"] for r in con.execute("PRAGMA table_info(ofertas)")}:
         # Ediciones que no interesan (p. ej. otro disco que coincide por el título):
         # se siguen actualizando, pero no se muestran ni cuentan para el mejor precio.
@@ -253,6 +265,20 @@ def marcar_busqueda_incompleta(con, disco_id, tiendas_fallidas):
     else:
         texto = "fallaron " + ", ".join(nombres[:-1]) + f" y {nombres[-1]}"
     con.execute("UPDATE discos SET busqueda_incompleta=? WHERE id=?", (texto, disco_id))
+    con.commit()
+
+
+def guardar_master(con, disco_id, id_master):
+    """Guarda el master de Discogs del álbum (lo averigua web.resolver_discogs,
+    una petición por disco; ver tiendas.discogs.buscar_discogs)."""
+    con.execute("UPDATE discos SET id_master=? WHERE id=?", (id_master, disco_id))
+    con.commit()
+
+
+def guardar_release(con, disco_id, id_release):
+    """Guarda el id de la edición de Discogs del álbum, para los que no tienen
+    master (ver guardar_master): la portada abre el mercado de esa edición."""
+    con.execute("UPDATE discos SET id_release=? WHERE id=?", (id_release, disco_id))
     con.commit()
 
 

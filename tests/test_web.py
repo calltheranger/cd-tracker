@@ -353,6 +353,120 @@ class PruebasWeb(unittest.TestCase):
         inicio = html.index("class='ganadora'")
         self.assertIn("12,45", html[inicio:html.index("</tr>", inicio)])   # la agotada más barata no se marca
 
+    def test_el_precio_grande_lleva_a_la_oferta_para_comprar(self):
+        def oferta(precio, tienda, stock=True):
+            db.guardar_oferta(self.con, d, {"tienda": tienda, "producto_id": "1", "nombre": "x", "url": f"https://tienda/{tienda}",
+                                            "formato": "CD", "sello": None, "precio": precio, "en_stock": stock})
+        d = db.anadir_disco(self.con, "Low", "Secret Name")
+        oferta(1245, "Tapiman")
+        oferta(850, "Revolver")                        # la ganadora: la más barata con stock
+        oferta(500, "Tremolo", stock=False)            # más barata aún, pero agotada
+        self.con.commit()
+        html = web.pagina(self.con)
+        # el precio grande de la cabecera lleva a la oferta ganadora, como la Edición de su fila
+        esperado = ("<a class='comprar' href='https://tienda/Revolver' target='_blank' rel='noopener' "
+                    "title='Comprar esta edición en Revolver'>8,50<span class='eur'> €</span></a>")
+        self.assertIn(esperado, html)
+        self.assertNotIn("href='https://tienda/Tremolo'", html)   # la agotada no se puede comprar
+        self.assertNotIn("href='https://tienda/Tapiman' target='_blank' rel='noopener' title='Comprar", html)  # ni la cara
+
+    def test_sin_stock_el_precio_grande_no_enlaza(self):
+        d = db.anadir_disco(self.con, "Low", "Secret Name")
+        db.guardar_oferta(self.con, d, {"tienda": "Tapiman", "producto_id": "1", "nombre": "x", "url": "u",
+                                        "formato": "CD", "sello": None, "precio": 850, "en_stock": False})
+        self.con.commit()
+        # con los agotados ocultos el disco no se ve ni él; hay que enseñarlos para ver la cabecera
+        html = web.pagina(self.con, prefs=web.leer_preferencias("agotados=1"))
+        self.assertIn("<div class='p'>—</div>", html)
+        self.assertNotIn("class='comprar'", html)      # sin oferta con stock, no hay a dónde ir
+
+    def test_la_portada_enlaza_a_discogs(self):
+        db.anadir_disco(self.con, "Low", "Secret Name")
+        html = web.pagina(self.con)
+        # la búsqueda de Discogs con el artista y el título, en CD (& escapado en el atributo)
+        esperado = ("<a class='enlace-portada' href='https://www.discogs.com/search/?q=Low%20Secret%20Name"
+                    "&amp;type=release&amp;format=CD' target='_blank' rel='noopener' "
+                    "title='Ver este disco en Discogs' aria-label='Ver este disco en Discogs'>")
+        self.assertIn(esperado + "<div class='portada vacia", html)
+        self.assertIn(">L</div></a>", html)            # la inicial sigue dentro del enlace
+
+    def test_la_portada_con_imagen_tambien_enlaza(self):
+        d = db.anadir_disco(self.con, "Low", "Secret Name")
+        self.con.commit()
+        ruta = db.ruta_portada(d)
+        ruta.parent.mkdir(parents=True, exist_ok=True)
+        ruta.write_bytes(b"jpg")
+        html = web.pagina(self.con)
+        esperado = ("<a class='enlace-portada' href='https://www.discogs.com/search/?q=Low%20Secret%20Name"
+                    "&amp;type=release&amp;format=CD' target='_blank' rel='noopener' "
+                    "title='Ver este disco en Discogs' aria-label='Ver este disco en Discogs'>")
+        self.assertIn(esperado + "<img class='portada'", html)
+
+    def test_la_portada_lleva_al_mercado_del_master(self):
+        d = db.anadir_disco(self.con, "Angine de Poitrine", "Vol.II")
+        db.guardar_master(self.con, d, 4183758)
+        self.con.commit()
+        html = web.pagina(self.con)
+        self.assertIn("href='https://www.discogs.com/shop/list?master=4183758"
+                      "&amp;sort=price&amp;sortOrder=ascending&amp;formatName=CD' "
+                      "target='_blank' rel='noopener' "
+                      "title='Copias en CD a la venta en Discogs' aria-label='Copias en CD a la venta en Discogs'",
+                      html)
+
+    def test_la_portada_lleva_al_mercado_de_la_edicion_sin_master(self):
+        # el ejemplo del usuario: «Elliott – Photorecording» no tiene master;
+        # su mercado en Discogs es el de la edición (sell/release/1097379)
+        d = db.anadir_disco(self.con, "Elliott", "Photorecording")
+        db.guardar_release(self.con, d, 1097379)
+        self.con.commit()
+        html = web.pagina(self.con)
+        self.assertIn("href='https://www.discogs.com/sell/release/1097379' "
+                      "target='_blank' rel='noopener' "
+                      "title='Copias a la venta en Discogs' aria-label='Copias a la venta en Discogs'",
+                      html)
+        self.assertNotIn("shop/list?master=", html)   # nada de master: no lo tiene
+
+    def test_resolver_discogs_guarda_master_o_edicion(self):
+        d = db.anadir_disco(self.con, "Low", "Secret Name")
+        otro = db.anadir_disco(self.con, "Elliott", "Photorecording")
+        tercero = db.anadir_disco(self.con, "Angine de Poitrine", "Vol.II")
+        self.con.commit()
+        hallazgos = {"Secret Name": (4183758, None),          # con master: se guarda el master
+                     "Photorecording": (None, 1097379),       # sin master: se guarda la edición
+                     "Vol.II": (None, None)}                  # sin nada claro: otra vuelta
+        with mock.patch.object(web._discogs, "hay_token", return_value=True), \
+             mock.patch.object(web._discogs, "buscar_discogs",
+                               side_effect=lambda a, t: hallazgos[t]):
+            nuevos = web.resolver_discogs(self.con)
+        self.assertEqual(nuevos, 2)
+        self.assertEqual(self.con.execute("SELECT id_master FROM discos WHERE id=?", (d,)).fetchone()[0], 4183758)
+        self.assertEqual(self.con.execute("SELECT id_release FROM discos WHERE id=?", (otro,)).fetchone()[0], 1097379)
+        # sin coincidencia clara se queda sin nada: se volverá a intentar en otra vuelta
+        fila = self.con.execute("SELECT id_master, id_release FROM discos WHERE id=?", (tercero,)).fetchone()
+        self.assertIsNone(fila["id_master"])
+        self.assertIsNone(fila["id_release"])
+
+    def test_resuelto_no_se_vuelve_a_buscar(self):
+        # con el master o la edición guardados, la vuelta siguiente ni los mira
+        con_edicion = db.anadir_disco(self.con, "Elliott", "Photorecording")
+        db.guardar_release(self.con, con_edicion, 1097379)
+        con_master = db.anadir_disco(self.con, "Angine de Poitrine", "Vol.II")
+        db.guardar_master(self.con, con_master, 4183758)
+        db.anadir_disco(self.con, "Low", "Secret Name")   # solo este tiene algo que buscar
+        self.con.commit()
+        with mock.patch.object(web._discogs, "hay_token", return_value=True), \
+             mock.patch.object(web._discogs, "buscar_discogs", return_value=(None, None)) as buscar:
+            web.resolver_discogs(self.con)
+        buscar.assert_called_once()   # solo por el disco que le faltaba el enlace
+        self.assertEqual(buscar.call_args.args, ("Low", "Secret Name"))
+
+    def test_sin_token_no_se_buscan_enlaces(self):
+        db.anadir_disco(self.con, "Low", "Secret Name")
+        self.con.commit()
+        with mock.patch.object(web._discogs, "hay_token", return_value=False), \
+             mock.patch.object(web._discogs, "buscar_discogs", side_effect=AssertionError("no debe pedirse nada")):
+            self.assertEqual(web.resolver_discogs(self.con), 0)
+
     def test_la_portada_vacia_muestra_la_inicial_con_un_tono_propio(self):
         db.anadir_disco(self.con, "Low", "Secret Name")
         html = web.pagina(self.con)
@@ -369,7 +483,8 @@ class PruebasWeb(unittest.TestCase):
                                         "formato": "CD", "sello": None, "precio": 1990, "en_stock": True})
         self.con.commit()
         html = web.pagina(self.con)
-        self.assertIn("<div class='p'>19,90<span class='eur'> €</span></div>", html)   # el precio grande
+        self.assertIn("<div class='p'><a class='comprar' href='u' target='_blank' rel='noopener' "
+                      "title='Comprar esta edición en Tapiman'>19,90<span class='eur'> €</span></a></div>", html)   # el precio grande, ahora con su enlace
         self.assertIn("<td class='num'>19,90<span class='eur'> €</span></td>", html)   # y las filas
         self.assertNotIn("19,90 €", html)                  # el € pegado a la cifra ya no se usa aquí
         self.assertIn(".eur{font-size:.75em", web.CSS)
@@ -443,6 +558,44 @@ class PruebasWeb(unittest.TestCase):
         self.assertIn(".chip-f .t-corta{display:none}", html)
         self.assertIn(".chip-f .t-corta{display:inline}", html)   # en ≤400 px la etiqueta se acorta
         self.assertIn("<details class='sin-res' id='sin-resultados'>", html)
+
+    def test_el_nombre_del_disco_sin_resultado_enlaza_a_discogs(self):
+        # sin master guardado (todavía, o porque Discogs no lo tiene): la búsqueda del álbum en CD
+        i = db.anadir_disco(self.con, "Low", "Secret Name")
+        db.apartar_sin_resultados(self.con, i)
+        self.con.commit()
+        html = web.pagina(self.con)
+        esperado = ("<a class='album' href='https://www.discogs.com/search/?q=Low%20Secret%20Name"
+                    "&amp;type=release&amp;format=CD' target='_blank' rel='noopener' "
+                    "title='Ver este disco en Discogs' aria-label='Ver este disco en Discogs'>")
+        self.assertIn(f"{esperado}<span class='art'>Low</span> "
+                      "<span class='tit'>– Secret Name</span></a>", html)
+        self.assertNotIn("class='comprar'", html)   # sin ofertas, no hay precio que sea enlace
+
+    def test_el_disco_sin_resultado_con_master_lleva_al_mercado(self):
+        i = db.anadir_disco(self.con, "Angine de Poitrine", "Vol.II")
+        db.guardar_master(self.con, i, 4183758)     # el fondo lo averiguó antes de apartarlo
+        db.apartar_sin_resultados(self.con, i)
+        self.con.commit()
+        html = web.pagina(self.con)
+        self.assertIn("href='https://www.discogs.com/shop/list?master=4183758"
+                      "&amp;sort=price&amp;sortOrder=ascending&amp;formatName=CD' "
+                      "target='_blank' rel='noopener' "
+                      "title='Copias en CD a la venta en Discogs' aria-label='Copias en CD a la venta en Discogs'",
+                      html)
+
+    def test_el_disco_sin_resultado_con_edicion_lleva_a_su_mercado(self):
+        # el ejemplo del usuario: «Elliott – Photorecording» no tiene master,
+        # su mercado es el de la edición (sell/release/1097379)
+        i = db.anadir_disco(self.con, "Elliott", "Photorecording")
+        db.guardar_release(self.con, i, 1097379)
+        db.apartar_sin_resultados(self.con, i)
+        self.con.commit()
+        html = web.pagina(self.con)
+        self.assertIn("href='https://www.discogs.com/sell/release/1097379' "
+                      "target='_blank' rel='noopener' "
+                      "title='Copias a la venta en Discogs' aria-label='Copias a la venta en Discogs'",
+                      html)
 
     def test_el_orden_es_un_control_segmentado(self):
         db.anadir_disco(self.con, "Low", "Secret Name")

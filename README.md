@@ -93,7 +93,7 @@ Debajo de cada disco aparece una tabla con una línea por cada tienda que lo tie
 - **Formato:** CD, 2xCD, digipack, de segunda mano y en qué estado… y a veces el sello.
 - **Precio:** los de Discogs no incluyen el envío.
 
-Haz clic en el nombre de la edición para abrir la página del disco en la tienda y comprarlo allí. CD Tracker no vende nada: solo te dice dónde está.
+Haz clic en el nombre de la edición para abrir la página del disco en la tienda y comprarlo allí. También puedes pulsar el **precio grande** de la cabecera del disco: lleva a la misma oferta (la más barata con stock). CD Tracker no vende nada: solo te dice dónde está. Y si pulsas la **portada**, abre en Discogs su **mercado**: si el álbum tiene «master» (la ficha que reúne todas sus ediciones), las copias en CD a la venta de todas ellas, ordenadas de más barato a más caro; si la edición no tiene master (pasa con muchas ediciones sueltas), las copias a la venta de esa edición. CD Tracker lo averigua por su cuenta (una consulta a la API, en segundo plano); hasta que la tenga, la portada lleva a la búsqueda del álbum en Discogs, que también sirve. Los discos apartados en **«Búsquedas sin resultado»** llevan el mismo enlace en su nombre.
 
 Si la pantalla es estrecha (por ejemplo en el móvil) y la edición es muy larga, puede que la columna del precio quede fuera de la tarjeta: la tabla se desplaza en horizontal, arrastrándola con el dedo se ve el precio.
 
@@ -127,6 +127,8 @@ Pulsa **«Buscar en 114 de 114 tiendas»** para ver la lista de tiendas, con su 
 Si un disco no aparece en **ninguna** tienda, sale de la lista para no buscarlo una y otra vez. Lo encontrarás al final de la página, en **«Búsquedas sin resultado»**. Desde ahí puedes:
 - **Volver a añadir** un disco (o todos) para buscarlo otra vez más adelante.
 - **Borrarlo** (✕) o **Borrar todos**.
+
+Además, el **nombre del disco es un enlace**: lleva al mismo sitio que las portadas de la lista, al mercado de Discogs — el del álbum con sus copias en CD a la venta si tiene master, o el de su edición si no lo tiene; mientras CD Tracker no lo haya averiguado, a la búsqueda del álbum. Sin ofertas no hay precio que sea enlace, así que es la manera más directa de mirar si sigue a la venta por otra parte.
 
 Para apartar un disco, la búsqueda tiene que terminar bien en todas las tiendas. Si alguna falla con él (su web no responde, devuelve un error…), el disco se queda en la lista con el aviso **«La búsqueda no se ha completado (falló …)»** y se volverá a buscar en la siguiente actualización: como no se llegó a mirar en todas, aún podría estar en la que falló.
 
@@ -284,7 +286,7 @@ El `Dockerfile` ya pone `CDTRACKER_HOST=0.0.0.0` y `CDTRACKER_DATOS=/datos`; el 
 - Al arrancar la web, si hay tiendas nuevas (en las que aún no se han buscado tus discos), se buscan solas en segundo plano, solo en esas tiendas.
 - Si una tienda falla, se reintenta una vez a los 5 s.
 - Cada tienda se visita como mínimo con 2 s entre peticiones (Vinylora, 10 s, como pide su robots.txt). Se respeta el robots.txt de cada una.
-- Vendedores de Discogs: se usa la API de Discogs con el token (en `discogs_token.txt` o en la variable de entorno `DISCOGS_TOKEN`). De los vendedores pequeños se descarga el inventario de CD entero y en los grandes se hace una búsqueda por disco, lo que suponga menos peticiones (Discogs permite 60 por minuto).
+- Vendedores de Discogs: se usa la API de Discogs con el token (en `discogs_token.txt` o en la variable de entorno `DISCOGS_TOKEN`). De los vendedores pequeños se descarga el inventario de CD entero y en los grandes se hace una búsqueda por disco, lo que suponga menos peticiones (Discogs permite 60 por minuto). Además, una vez por disco, una búsqueda en la API averigua el enlace al mercado: el «master» del álbum, o la propia edición si esta no tiene master (es el enlace que abre la portada y el nombre de los discos de «Búsquedas sin resultado»).
 
 ## Cómo se busca en cada tienda
 
