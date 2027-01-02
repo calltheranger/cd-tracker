@@ -627,9 +627,9 @@ background:var(--card);border:1px solid var(--line);border-radius:12px}
 .sin-res .album{color:inherit;text-decoration:none}
 .sin-res .album:hover,.sin-res .album:focus-visible{text-decoration:underline}
 .sin-res .todos{margin-top:6px;display:flex;align-items:center;gap:6px;color:var(--muted)}
-.portada{width:88px;height:88px;border-radius:6px;object-fit:cover;flex:none;background:var(--line);
+.portada{width:64px;height:64px;border-radius:6px;object-fit:cover;flex:none;background:var(--line);
 box-shadow:0 1px 2px rgba(0,0,0,.15)}
-.portada.vacia{display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:600;box-shadow:none;
+.portada.vacia{display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:600;box-shadow:none;
 background:hsl(var(--ini-h,215),var(--ini-s,26%),var(--ini-fondo,90%));color:hsl(var(--ini-h,215),var(--ini-s,26%),var(--ini-tinta,31%))}
 /* Un tono apagado por artista (la clase la reparte web.tono_portada, determinista) */
 .portada.vacia.p0{--ini-h:215}.portada.vacia.p1{--ini-h:145}.portada.vacia.p2{--ini-h:42}.portada.vacia.p3{--ini-h:8}
@@ -805,8 +805,7 @@ header{gap:8px;margin-bottom:14px}h1{font-size:20px;gap:6px}h1 .logo{width:24px;
 .anadir>form>button{flex:0 0 calc(50% - 4px)}
 .discografia summary{top:60px;width:calc(50% - 14px);padding:10px 0}   /* segunda fila: 10 + 42 + 8 */
 /* Cabecera de cada disco: la portada a la izquierda; a su lado, el nombre y, debajo, precio y botones */
-.portada{width:80px;height:80px}
-.cab{display:grid;grid-template-columns:80px minmax(0,1fr) auto auto auto;gap:0;padding:12px 4px 10px 12px}
+.cab{display:grid;grid-template-columns:64px minmax(0,1fr) auto auto auto;gap:0;padding:12px 4px 10px 12px}
 .cab .enlace-portada{grid-row:1/3;align-self:start}
 .cab .nombre{grid-column:2/-1;padding:0 12px}.cab .art{font-size:17px}.cab .tit{font-size:15px}
 .cab .mejor{grid-column:2;text-align:left;padding-left:12px;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}
@@ -816,7 +815,7 @@ header{gap:8px;margin-bottom:14px}h1{font-size:20px;gap:6px}h1 .logo{width:24px;
 }
 /* En los móviles más estrechos la portada cede sitio al precio */
 @media(max-width:359px){
-.portada{width:64px;height:64px}.cab{grid-template-columns:64px minmax(0,1fr) auto auto auto}
+.portada{width:56px;height:56px}.cab{grid-template-columns:56px minmax(0,1fr) auto auto auto}
 .cab .exp,.cab form button{min-width:36px}
 }
 /* En pantallas muy estrechas los chips y el conmutador no caben en una fila: se acorta la etiqueta */
