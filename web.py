@@ -2274,7 +2274,9 @@ def avisos_al_arrancar():
 def servir():
     registro.iniciar(RUTA_REGISTRO)
     limite = registro.subir_limite_ficheros()
-    registro.log.info("Arranque. Datos en %s. Límite de ficheros abiertos: %s", db.DB_PATH, limite or "desconocido")
+    version = os.environ.get("CDTRACKER_VERSION")   # solo en Docker
+    registro.log.info("Arranque%s. Datos en %s. Límite de ficheros abiertos: %s",
+                      f" de la versión {version}" if version else "", db.DB_PATH, limite or "desconocido")
     if HOST in ("0.0.0.0", "::"):
         print(f"Abre http://<dirección de este equipo>:{PUERTO} desde cualquier equipo de tu red  (Ctrl+C para parar)")
     else:

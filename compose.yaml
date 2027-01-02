@@ -1,8 +1,11 @@
-# CD Tracker en Docker. Desde esta carpeta: docker compose up -d --build
+# CD Tracker en Docker. En la carpeta del NAS solo hacen falta este archivo y «datos».
+# Instalar o actualizar, desde esta carpeta: docker compose pull && docker compose up -d
+# (o, en la aplicación Docker del NAS, volver a desplegar descargando la última imagen)
 # Luego, desde cualquier equipo de tu red: http://IP-DEL-NAS:8765
 services:
   cdtracker:
-    build: .
+    image: ghcr.io/calltheranger/cd-tracker:latest   # para volver a una versión anterior: :v12 en lugar de :latest
+    # build: .                   # con todo el código en esta carpeta, para construirla aquí en vez de descargarla
     container_name: cdtracker
     restart: unless-stopped      # arranca solo al encender el NAS
     ports:

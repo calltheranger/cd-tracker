@@ -1,5 +1,6 @@
 # No meter en la imagen datos personales ni archivos que no hacen falta
 .git
+.github/
 datos/
 cdtracker.db
 cdtracker.db-journal

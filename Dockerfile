@@ -13,6 +13,10 @@ ENV PYTHONUNBUFFERED=1 \
 WORKDIR /app
 COPY . .
 
+# Qué versión es (la pone GitHub al construirla); sale en el Registro al arrancar
+ARG VERSION=local
+ENV CDTRACKER_VERSION=$VERSION
+
 VOLUME /datos
 EXPOSE 8765
 # Ctrl+C: la web se para limpiamente

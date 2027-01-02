@@ -202,7 +202,7 @@ Los pasos son para un **UGREEN NAS (UGOS Pro)**; en otras marcas son muy parecid
 
 1. **Instala Docker en el NAS:** en el Centro de aplicaciones, busca «Docker» e instálalo.
 2. **Crea una carpeta para CD Tracker:** con la aplicación Archivos del NAS, dentro de la carpeta compartida `docker` (o la que prefieras), crea una carpeta llamada `cdtracker`.
-3. **Copia CD Tracker en ella:** descarga el ZIP de CD Tracker (botón «Code → Download ZIP» en GitHub), descomprímelo en tu ordenador y sube **el contenido** de la carpeta a `cdtracker` en el NAS. Dentro tiene que quedar, entre otros, el archivo `compose.yaml`.
+3. **Copia en ella `compose.yaml`:** es el único archivo que hace falta. [Ábrelo en GitHub](https://github.com/calltheranger/cd-tracker/blob/main/compose.yaml), pulsa el botón de descargar («Download raw file») y súbelo a `cdtracker` en el NAS. El programa en sí lo descarga Docker en el paso 5, ya preparado.
 4. **Tus datos (opcional):**
    - Dentro de `cdtracker`, crea una carpeta llamada `datos`.
    - Si ya usabas CD Tracker en tu ordenador y quieres conservar tus discos, copia a `datos` tu archivo `cdtracker.db` (y la carpeta `portadas`, si quieres conservar las portadas).
@@ -212,12 +212,12 @@ Los pasos son para un **UGREEN NAS (UGOS Pro)**; en otras marcas son muy parecid
    Tiene que quedar así:
    ```
    docker/cdtracker/
-   ├── compose.yaml          (y el resto de archivos de CD Tracker)
+   ├── compose.yaml
    └── datos/
        ├── cdtracker.db
        └── discogs_token.txt
    ```
-5. **Crea el proyecto en Docker:** abre la aplicación Docker → **Proyecto** → **Crear**. Ponle de nombre `cdtracker`, elige como ruta la carpeta `cdtracker` del paso 2 (usará su `compose.yaml`) y pulsa **Desplegar** (o «Construir y ejecutar»). La primera vez tarda uno o dos minutos.
+5. **Crea el proyecto en Docker:** abre la aplicación Docker → **Proyecto** → **Crear**. Ponle de nombre `cdtracker`, elige como ruta la carpeta `cdtracker` del paso 2 (usará su `compose.yaml`) y pulsa **Desplegar**. La primera vez tarda uno o dos minutos, mientras lo descarga.
 6. **Ábrelo:** en el navegador de cualquier equipo de tu casa, entra en `http://IP-DEL-NAS:8765`, cambiando `IP-DEL-NAS` por la dirección de tu NAS (la ves en el Panel de control del NAS → Red, y suele ser algo como `192.168.1.50`). Guárdala en marcadores.
 
 **Para comprobar que ha encontrado tus datos**, mira el **Registro** del contenedor (Docker → Contenedor → `cdtracker` → Registro). Al arrancar, CD Tracker escribe dónde están tus datos, cuántos discos tiene y si ha encontrado el token de Discogs:
@@ -231,7 +231,13 @@ Si pone «sin discos» (y ya tenías una lista) o «Token de Discogs: NO encontr
 - `CDTRACKER_ACTUALIZAR_A: "00:00"`: la hora de la actualización diaria (por defecto, a medianoche; en formato de 24 horas, p. ej. `"09:00"` para las 9 de la mañana). Déjalo vacío (`""`) para que no se actualice solo.
 - `"8765:8765"`: si el puerto 8765 ya lo usa otra cosa del NAS, cambia el **primer** número (por ejemplo `"8790:8765"`) y entra por ese puerto.
 
-**Para actualizar CD Tracker** a una versión nueva, sustituye los archivos de la carpeta `cdtracker` por los nuevos, **sin tocar la carpeta `datos`**, y vuelve a desplegar el proyecto. Tus discos están en `datos`, así que no se pierden. Conviene incluir esa carpeta en las copias de seguridad del NAS. Para mirar o analizar los datos fuera del programa, también puedes descargarlos en CSV con el botón **«Exportar»** de la web, pero esa copia no sirve para restaurar el programa: la copia de seguridad completa es la carpeta `datos`.
+**Para actualizar CD Tracker** a la última versión no hay que copiar ni borrar nada: en la aplicación Docker, **Proyecto** → `cdtracker` → **⋯** → **Configuración** → **Configuración de Compose** → **Volver a desplegar**, marca **Descargar la última imagen** («Pull the latest image») y despliega. O, por SSH, desde la carpeta `cdtracker`:
+```
+sudo docker compose pull && sudo docker compose up -d
+```
+La primera línea del **Registro** tras arrancar dice qué versión es («Arranque de la versión v12»). Si una versión te da problemas, cambia en `compose.yaml` `:latest` por la anterior (por ejemplo `:v11`; [aquí están todas](https://github.com/calltheranger/cd-tracker/pkgs/container/cd-tracker)) y vuelve a desplegar.
+
+Tus discos están en `datos`, así que no se pierden al actualizar. Conviene incluir esa carpeta en las copias de seguridad del NAS. Para mirar o analizar los datos fuera del programa, también puedes descargarlos en CSV con el botón **«Exportar»** de la web, pero esa copia no sirve para restaurar el programa: la copia de seguridad completa es la carpeta `datos`.
 
 > ⚠️ **No lo abras a internet.** CD Tracker no tiene contraseña: cualquiera que llegue a la dirección puede ver y cambiar tu lista. Dentro de tu casa no hay problema, pero no redirijas el puerto en el router ni lo publiques con el acceso remoto del NAS. Si quieres consultarlo fuera de casa, usa una VPN (por ejemplo, Tailscale, que tiene aplicación para NAS).
 
@@ -270,6 +276,8 @@ Todas son opcionales; sin ellas, CD Tracker funciona como siempre en tu ordenado
 | `CDTRACKER_ACTUALIZAR_A` | Hora de la actualización automática diaria (`09:00`) | sin actualización automática |
 | `CDTRACKER_INVENTARIOS_ANTES` | Minutos antes de la actualización diaria en que se renuevan los inventarios guardados de Discogs | `60` (sin hora de actualización: a las 23:00) |
 | `DISCOGS_TOKEN` | Token de Discogs (en lugar del archivo) | — |
+
+La imagen de Docker la construye GitHub (`.github/workflows/imagen.yml`) con cada push a `main`, solo si pasan las pruebas, y la publica en `ghcr.io/calltheranger/cd-tracker` como `latest` y `vN`. Para construirla tú, cambia `image:` por `build: .` en `compose.yaml` y usa `docker compose up -d --build`.
 
 El `Dockerfile` ya pone `CDTRACKER_HOST=0.0.0.0` y `CDTRACKER_DATOS=/datos`; el `compose.yaml` monta `./datos` en `/datos` y fija la hora de actualización y la zona horaria. Con Docker en cualquier equipo: `docker compose up -d --build`.
 
