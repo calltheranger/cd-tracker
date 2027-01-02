@@ -579,7 +579,12 @@ CSS_RETRO = """
 [data-tema=retro] body::before{content:"";display:block;height:24px;background:linear-gradient(#4a2415 25%,#b5431f 25% 50%,#e07b28 50% 75%,#edb13b 75%)}
 [data-tema=retro] :is(h1,h2,.cab .art,.mejor .p,.cifra .p){font-family:Righteous,Nunito,sans-serif;font-weight:400;letter-spacing:0}
 [data-tema=retro] h1{color:var(--accent)}
-[data-tema=retro] .mejor .p{color:var(--accent)}[data-tema=retro] .disco.sin-stock .mejor .p{color:var(--bad)}
+[data-tema=retro] .disco.sin-stock .mejor .p{color:var(--bad)}
+/* El mejor precio, en una pegatina naranja como las de las tiendas (.pegatina: solo si hay precio) */
+[data-tema=retro] .pegatina{display:inline-block;padding:9px 14px;border-radius:50%;background:#ee7a2e;color:#33160a;line-height:1.1;transform:rotate(-6deg)}
+[data-tema=retro] .pegatina .eur{color:inherit}
+[data-tema=retro] .pegatina + .s{margin-top:3px}
+@media(max-width:600px){[data-tema=retro] .pegatina{padding:7px 11px;margin:5px 0 0 -4px;font-size:18px}[data-tema=retro] .cab .mejor{align-items:center}[data-tema=retro] .pegatina + .s{margin-top:5px}}
 [data-tema=retro] :is(.disco,.anadir,.cambios,.cifra,.cambios-precio,.progreso,.grafico,.sin-res ul){border-radius:18px}
 [data-tema=retro] .cambios{border-left-width:1px}[data-tema=retro] input[type=checkbox]{accent-color:var(--accent)}
 [data-tema=retro] .portada{border-radius:12px}
@@ -1941,7 +1946,7 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
                  f"<div class='nombre'><span class='art'>{enlace_rym(d['artista'], rym)}</span> "
                  f"<span class='tit'><span class='guion'>– </span><a class='historial' href='/disco/{d['id']}' "
                  f"title='Ver el historial de precios'>{escape(d['titulo'])}</a></span>{anio}</div>"
-                 f"<div class='mejor'><div class='p'>{comprar}</div>"
+                 f"<div class='mejor'><div class='p{' pegatina' if m else ''}'>{comprar}</div>"
                  f"<div class='s'>{enlace_tienda(m['tienda']) if m else ('sin stock' if d['ofertas'] else '')}</div></div>"
                  + ("<button type='button' class='link exp' onclick='alternarDisco(this)' "
                     "title='Mostrar las tiendas de este disco' aria-expanded='false'>" + CHEVRON_DER + "</button>" if visibles else "")

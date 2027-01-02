@@ -316,6 +316,16 @@ class PruebasWeb(unittest.TestCase):
         self.assertIn(":root:not([data-tema=claro]){color-scheme:dark;--bg:#141416", html)
         self.assertNotIn("@@", html)
 
+    def test_la_pegatina_es_solo_para_los_discos_con_precio(self):
+        for titulo, en_stock in (("Barato", True), ("Agotado", False)):
+            i = db.anadir_disco(self.con, "Low", titulo)
+            db.guardar_oferta(self.con, i, {"tienda": "Tapiman", "producto_id": titulo, "nombre": titulo, "url": "https://t.es",
+                                            "formato": "CD", "sello": None, "precio": 950, "en_stock": en_stock})
+        self.con.commit()
+        html = web.pagina(self.con, prefs={**web.leer_preferencias(""), "agotados": "1"})
+        self.assertEqual(html.count("<div class='p pegatina'>"), 1)
+        self.assertEqual(html.count("<div class='p'>"), 1)
+
     def test_el_tema_retro_lleva_todos_los_colores_y_sus_fuentes(self):
         def nombres(tema):
             return set(re.findall(r"--([\w-]+):", tema))
@@ -607,7 +617,7 @@ class PruebasWeb(unittest.TestCase):
                                         "formato": "CD", "sello": None, "precio": 1990, "en_stock": True})
         self.con.commit()
         html = web.pagina(self.con)
-        self.assertIn("<div class='p'><a class='comprar' href='u' target='_blank' rel='noopener' "
+        self.assertIn("<div class='p pegatina'><a class='comprar' href='u' target='_blank' rel='noopener' "
                       "title='Comprar esta edición en Tapiman'>19,90<span class='eur'> €</span></a></div>", html)   # el precio grande, ahora con su enlace
         self.assertIn("<td class='num'>19,90<span class='eur'> €</span></td>", html)   # y las filas
         self.assertNotIn("19,90 €", html)                  # el € pegado a la cifra ya no se usa aquí
