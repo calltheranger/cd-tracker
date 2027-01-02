@@ -24,6 +24,7 @@ import db
 import musicbrainz
 import portadas
 import registro
+import salud
 from cdtracker import actualizar, agrupar_errores, duracion_txt, tiendas_sin_buscar
 from tiendas import CIUDADES, TIENDAS, WEBS, normalizar
 from tiendas import discogs as _discogs
@@ -544,6 +545,10 @@ button.link{border:none;background:none;color:var(--muted);padding:2px 6px;font-
 display:flex;align-items:flex-start;gap:10px}.msg span{flex:1}
 .msg .cerrar{flex:none;width:24px;height:24px;padding:0;border:0;border-radius:50%;background:none;color:inherit;font-size:15px;line-height:24px;cursor:pointer}
 .msg .cerrar:hover{background:rgba(0,0,0,.08)}
+.rotas{background:var(--warn-bg);color:var(--ink);border-radius:8px;padding:4px 14px;margin-bottom:16px;font-size:14px}
+.rotas summary{padding:8px 0;cursor:pointer;font-weight:600;color:var(--warn)}
+.rotas .rota{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;padding:8px 0}.rotas .rota + .rota{border-top:1px solid var(--line)}
+.rotas .rota>span{flex:1 1 300px}.rotas b{color:var(--warn)}.rotas a{white-space:nowrap}.rotas button{font-size:14px;padding:5px 12px}
 .msg{transition:opacity .4s}.msg.fuera{opacity:0}
 .disco{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:14px;overflow:hidden}
 .cab{display:flex;align-items:center;gap:16px;padding:12px 16px 12px 12px;flex-wrap:wrap}
@@ -1590,6 +1595,31 @@ def bienvenida(n_tiendas):
             "f.querySelector('.primario').focus();}</script>")
 
 
+def caja_rotas(con):
+    """Aviso de las tiendas que parecen haberse roto (ver salud.py), con su web a mano para
+    comprobarlo y «Entendido» para quitarlo. Con más de tres, plegado."""
+    filas = []
+    for r in salud.rotas(con):
+        nombre, de_discogs = r["tienda"], r["tienda"] in DE_DISCOGS
+        if r["fallidas"] >= salud.FALLIDAS_AVISO:
+            texto = (f"no ha respondido con ninguno de tus discos en las {r['fallidas']} últimas actualizaciones. "
+                     "El motivo está en el <a href='/registro'>Registro</a>.")
+        else:
+            texto = (f"encontraba {r['discos']} de tus discos y lleva {r['vacias']} actualizaciones sin encontrar ninguno "
+                     f"(iba bien el {fecha_corta(r['fecha'])}). "
+                     + ("Puede que haya retirado sus artículos de Discogs o esté de vacaciones." if de_discogs
+                        else "Puede que haya cambiado su web y CD Tracker ya no sepa leerla."))
+        ver = (f"<a href='{escape(WEBS[nombre])}' target='_blank' rel='noopener'>Abrir su web ↗</a>" if nombre in WEBS else "")
+        filas.append(f"<div class='rota'><span><b>{escape(nombre)}</b> {texto}</span>{ver}"
+                     f"<form method='post' action='/tienda_vista'><input type='hidden' name='tienda' value='{escape(nombre)}'>"
+                     f"<button aria-label='Quitar el aviso de {escape(nombre)}'>Entendido</button></form></div>")
+    if not filas:
+        return ""
+    if len(filas) > 3:
+        return f"<details class='rotas'><summary>{len(filas)} tiendas han dejado de dar resultados</summary>{''.join(filas)}</details>"
+    return f"<div class='rotas'>{''.join(filas)}</div>"
+
+
 def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
     prefs = prefs or leer_preferencias("")
     ver_agotados = prefs["agotados"] == "1"
@@ -1657,6 +1687,7 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
         h.append(caja_mensaje(mensaje, "msg"))
     if aviso:
         h.append(caja_mensaje(aviso, "aviso", segundos=3))
+    h.append(caja_rotas(con))
     # Lo que ha cambiado desde la última visita, arriba del todo: es lo primero que
     # se mira al volver. Sin discos no puede haber cambios y no se pinta nada.
     caja = caja_cambios(con, visita)
@@ -2397,6 +2428,8 @@ class Handler(BaseHTTPRequestHandler):
                     if ids:
                         db.recuperar_sin_resultados(con)
                         actualizador.pedir(ids, nuevo=True)
+            elif self.path == "/tienda_vista" and f.get("tienda"):
+                salud.dar_por_vista(con, f["tienda"])
             elif self.path == "/actualizar":
                 actualizador.pedir(int(f["id"]) if f.get("id") else None)
             elif self.path == "/parar":

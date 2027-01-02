@@ -107,6 +107,10 @@ CREATE INDEX IF NOT EXISTS idx_precios ON precios(oferta_id, fecha);
 -- Página de cada artista en Rate Your Music (ver web.resolver_rym). artista: el nombre normalizado;
 -- url es NULL si MusicBrainz no la tiene: se apunta cuándo se miró, para no preguntar cada vez.
 CREATE TABLE IF NOT EXISTS rym (artista TEXT PRIMARY KEY, url TEXT, mirado TEXT NOT NULL);
+-- Cómo va cada tienda (ver salud.py). discos: ids (JSON) de los que encontraba la última vez que fue bien,
+-- en fecha; vacias y fallidas: actualizaciones completas seguidas sin encontrar nada o sin responder.
+CREATE TABLE IF NOT EXISTS salud_tiendas (tienda TEXT PRIMARY KEY, discos TEXT NOT NULL, fecha TEXT NOT NULL,
+                                          vacias INTEGER NOT NULL, fallidas INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS tiendas_apagadas (   -- tiendas en las que no buscar (se eligen en la web)
     tienda TEXT PRIMARY KEY
 );
@@ -182,7 +186,7 @@ def conectar():
         con.commit()
     # Tiendas a las que se ha cambiado el nombre: se pasa lo guardado al nombre nuevo
     # (solo si queda algo con el nombre viejo: así no se escribe en cada conexión)
-    for tabla in ("ofertas", "tiendas_buscadas", "tiendas_apagadas"):
+    for tabla in ("ofertas", "tiendas_buscadas", "tiendas_apagadas", "salud_tiendas"):
         viejos = {r[0] for r in con.execute(f"SELECT DISTINCT tienda FROM {tabla}")} & TIENDAS_RENOMBRADAS.keys()
         for viejo in viejos:
             con.execute(f"UPDATE OR IGNORE {tabla} SET tienda=? WHERE tienda=?", (TIENDAS_RENOMBRADAS[viejo], viejo))
@@ -190,7 +194,7 @@ def conectar():
             con.commit()
     # Tiendas eliminadas del programa: se borra todo lo guardado de ellas (los precios
     # se van con las ofertas, por el borrado en cascada de la clave ajena).
-    for tabla in ("ofertas", "tiendas_buscadas", "tiendas_apagadas"):
+    for tabla in ("ofertas", "tiendas_buscadas", "tiendas_apagadas", "salud_tiendas"):
         viejas = tuple(TIENDAS_ELIMINADAS & {r[0] for r in con.execute(f"SELECT DISTINCT tienda FROM {tabla}")})
         if viejas:
             con.execute(f"DELETE FROM {tabla} WHERE tienda IN ({','.join('?' * len(viejas))})", viejas)

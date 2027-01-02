@@ -193,6 +193,9 @@ En el archivo `cdtracker.db`, dentro de la carpeta de CD Tracker. CD Tracker hac
 **La primera búsqueda tarda mucho. ¿Es normal?**
 Sí. Hay unas 100 tiendas y CD Tracker las visita con calma para no molestarlas; algunas, como Vinylora o Tremolo, son especialmente lentas. Con unos pocos discos tarda unos minutos.
 
+**Arriba pone que una tienda «encontraba 5 de tus discos y lleva 2 actualizaciones sin encontrar ninguno».**
+Seguramente la tienda ha cambiado su web y CD Tracker ya no sabe leerla (si es un vendedor de Discogs, puede haber retirado sus artículos o estar de vacaciones). Abre su web con el enlace del aviso y busca uno de esos discos: si está, la tienda necesita un arreglo en CD Tracker. Mientras tanto sus discos salen como agotados, aunque puede que no lo estén. El aviso se quita solo cuando vuelve a encontrar algo, o con **«Entendido»**. Sale si tenía al menos 3 de tus discos, o si falla con todos en 3 actualizaciones seguidas.
+
 **Arriba sale un aviso con el nombre de una tienda y un error.**
 Esa tienda no respondió (puede estar caída o en mantenimiento). CD Tracker lo reintenta una vez y, si sigue fallando, lo avisa. Los demás resultados se guardan igual; prueba a actualizar más tarde. Puedes cerrar el mensaje con su ✕.
 

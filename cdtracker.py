@@ -16,6 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import db
 import portadas
+import salud
 from tiendas import TIENDAS
 
 
@@ -165,6 +166,13 @@ def actualizar(con, solo_disco=None, log=print, progreso=None, tiendas=None, apa
         # Si se paró a mitad, no: al arrancar la web se terminarán de buscar las que falten.
         fallos = {t.NOMBRE: sum(e.startswith(f"{t.NOMBRE} / ") for e in errores) for t in tiendas}
         db.marcar_tiendas_buscadas(con, [n for n, f in fallos.items() if f < len(discos)])
+        if completa:   # ¿alguna que daba resultados ha dejado de darlos?
+            resultados = {t.NOMBRE: {} for t in tiendas}
+            for d, busquedas in zip(discos, pendientes):
+                for t, f in busquedas:
+                    resultados[t.NOMBRE][d["id"]] = None if f.exception() else len(f.result())
+            for tienda in salud.anotar(con, resultados):
+                log(f"  AVISO {tienda} daba resultados y ha dejado de darlos: puede que haya cambiado su web")
     return errores
 
 
