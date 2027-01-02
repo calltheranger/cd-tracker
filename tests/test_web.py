@@ -619,9 +619,16 @@ class PruebasWeb(unittest.TestCase):
         self.assertNotIn("class='pie'", html)   # el pie como párrafo propio ya no existe
         fila = html.index("class='abajo'")
         self.assertLess(fila, html.index("class='actualizacion'"))
-        self.assertIn("Última actualización: nunca.", html)
-        self.assertLess(html.index("class='actualizacion'"), html.index("class='registro' href='/registro'"))
-        self.assertLess(html.index("class='registro'"), html.index("class='subir'"))
+        self.assertIn("Actualizado: nunca</span>", html)
+        self.assertLess(html.index("class='actualizacion'"), html.index("class='subir'"))
+        self.assertNotIn("href='/registro'", html)   # ahora es un botón de la cabecera
+
+    def test_el_pie_dice_cuanto_hace_y_la_hora_exacta_en_el_tooltip(self):
+        i = db.anadir_disco(self.con, "Low", "Secret Name")
+        ult = (datetime.now() - timedelta(hours=3, minutes=5)).isoformat(timespec="seconds")
+        self.con.execute("UPDATE discos SET ultima_busqueda=? WHERE id=?", (ult, i))
+        self.con.commit()
+        self.assertIn(f"Actualizado: <time datetime='{ult}' title='{ult.replace('T', ' ')}'>hace 3 h</time>", web.pagina(self.con))
 
     def test_las_busquedas_sin_resultado_comparten_fila_con_las_utilidades(self):
         i = db.anadir_disco(self.con, "Low", "Secret Name")
@@ -642,14 +649,14 @@ class PruebasWeb(unittest.TestCase):
         self.assertRegex(html, r"<button class='actualizar' "
                                r"title='Última actualización: hace 3 h \([^']*\)'>Actualizar</button>")
         self.assertNotIn("class='cuando'", html)        # nada de tiempo dentro del botón
-        self.assertEqual(html.count("hace 3 h"), 1)     # solo en el tooltip
+        self.assertEqual(html.count("hace 3 h"), 2)     # solo en el tooltip y en el pie
 
     def test_sin_busquedas_el_boton_no_lleva_frescura(self):
         db.anadir_disco(self.con, "Low", "Secret Name")
         html = web.pagina(self.con)
         self.assertIn("<button class='actualizar'>Actualizar</button>", html)
         self.assertNotIn("class='cuando'", html)        # la clase ya no existe en ninguna parte
-        self.assertIn("Última actualización: nunca.", html)   # el pie sí dice la verdad
+        self.assertIn("Actualizado: nunca</span>", html)   # el pie sí dice la verdad
 
     def test_exportar_es_un_icono_con_etiqueta_para_lectores(self):
         db.anadir_disco(self.con, "Low", "Secret Name")
@@ -657,7 +664,8 @@ class PruebasWeb(unittest.TestCase):
         self.assertIn("aria-label='Exportar en CSV'", html)
         self.assertNotIn(">Exportar</button>", html)
         self.assertIn("<svg viewBox='0 0 24 24'", html)
-        self.assertLess(html.index("action='/exportar'"), html.index("action='/actualizar'"))
+        self.assertLess(html.index("action='/exportar'"), html.index("action='/registro'"))
+        self.assertLess(html.index("action='/registro'"), html.index("action='/actualizar'"))
 
     def test_enlace_a_busquedas_sin_resultado(self):
         db.anadir_disco(self.con, "Low", "Things We Lost in the Fire")

@@ -305,6 +305,26 @@ def hace_txt(ult, ahora=None):
     return "hace más de un mes"
 
 
+# El «hace 3 h» del pie (y del tooltip de «Actualizar») sigue contando con la página abierta. Parte de los
+# segundos que han pasado según el servidor, así no importa si el reloj del móvil va mal. Los textos, como hace_txt.
+JS_HACE = """
+(function () {
+  var t = document.querySelector('.actualizacion time'), b = document.querySelector('button.actualizar'), desde = Date.now() - %d * 1000;
+  function texto() {
+    var m = Math.floor((Date.now() - desde) / 60000), h = Math.floor(m / 60), d = Math.floor(h / 24);
+    return m < 1 ? 'ahora mismo' : m < 60 ? 'hace ' + m + ' min' : h < 24 ? 'hace ' + h + ' h'
+         : d < 30 ? 'hace ' + d + ' día' + (d > 1 ? 's' : '') : 'hace más de un mes';
+  }
+  function pintar() {
+    t.textContent = texto();
+    if (b) b.title = 'Última actualización: ' + texto() + ' (' + t.title + ')';
+  }
+  setInterval(pintar, 30000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) pintar(); });
+})();
+"""
+
+
 def tiempo_txt(segundos):
     """12 -> '0:12', 135 -> '2:15', 3725 -> '1:02:05' (igual que en JS_PROGRESO)."""
     s = int(max(segundos, 0))
@@ -483,6 +503,9 @@ JS_TEMA = """
 BOTON_TEMA = "<button type='button' id='tema' class='tema' onclick='cambiarTema()' title='Cambiar a tema oscuro'>☾</button>"
 # Exportar como símbolo (flecha descargando a una bandeja): queda igual que el
 # botón del tema, deja el valor «Exportar» para el tooltip y el lector de pantalla.
+ICONO_REGISTRO = ("<svg viewBox='0 0 24 24' width='16' height='16' fill='none' stroke='currentColor' "
+                  "stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>"
+                  "<path d='M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01'/></svg>")
 ICONO_EXPORTAR = ("<svg viewBox='0 0 24 24' width='16' height='16' fill='none' stroke='currentColor' "
                   "stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>"
                   "<path d='M12 15V3'/><path d='M7 10l5 5 5-5'/>"
@@ -645,7 +668,6 @@ pre.registro{background:var(--card);border:1px solid var(--line);border-radius:1
 .sin-res + .utiles{margin-top:12px}
 @media(min-width:720px){.sin-res + .utiles{position:absolute;top:0;right:0;margin:0}.sin-res summary{width:fit-content}}
 .abajo .actualizacion{color:var(--muted);font-size:14px;white-space:nowrap}
-.abajo .registro{font-size:14px;white-space:nowrap}
 .abajo .subir{color:var(--muted);font-size:14px;white-space:nowrap;text-decoration:none}.abajo .subir:hover{color:var(--ink)}
 .sin-res{font-size:14px}.sin-res summary{cursor:pointer;color:var(--muted)}.sin-res summary:hover{color:var(--ink)}
 .sin-res .nota{color:var(--muted);font-size:13px;margin:8px 0}.sin-res ul{list-style:none;margin:0;padding:0;
@@ -854,6 +876,11 @@ header{gap:8px;margin-bottom:14px}h1{font-size:20px;gap:6px}h1 .logo{width:24px;
 .chip-f .t-corta{display:inline}
 .chip-f .t-larga{display:none}
 h1{font-size:18px}.acciones{gap:6px}button.actualizar{padding:6px 9px}
+}
+/* Con cuatro botones, la cabecera solo cabe en una línea en los móviles de 360-380 px si se aprieta un poco */
+@media(max-width:385px){
+header{gap:4px}h1{font-size:17px;gap:4px}h1 .logo{width:20px;height:20px}.acciones{gap:4px}
+.acciones button{padding:6px 7px;font-size:14px}button.icono,button.tema{min-width:32px;min-height:34px}
 }
 """.replace("@@OSCURO@@", OSCURO)
 # Chevrones finos (hacia la derecha: cerrado; hacia abajo: abierto), como los de los bloques de Claude
@@ -1671,6 +1698,8 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
              f"<div class='acciones'>{BOTON_TEMA}"
              f"<form method='get' action='/exportar'><button class='icono' aria-label='Exportar en CSV' "
              f"title='Descargar la lista de discos y el historial de precios en CSV'>{ICONO_EXPORTAR}</button></form>"
+             f"<form method='get' action='/registro'><button class='icono' aria-label='Registro' "
+             f"title='Registro: lo que ha hecho CD Tracker en las últimas búsquedas'>{ICONO_REGISTRO}</button></form>"
              f"{boton}</div></header>")
     if est["en_curso"]:
         # Las dos líneas las pone lineas_progreso; de ahí en adelante el texto, la
@@ -1805,15 +1834,17 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
         mas = (f"<button type='button' class='mas' data-n='{sobran}' onclick='alternarMas(this)' "
                f"aria-expanded='false'>Ver {sobran} más{CHEVRON_ABAJO}</button>") if sobran > 0 else ""
         h.append(f"</table>{mas}</div>{recuperar(d)}</section>")
-    # Pie: las búsquedas sin resultado y, en la misma fila si cabe, la hora exacta (la etiqueta de la
-    # cabecera es relativa, con la hora solo en el tooltip), el registro y el salto arriba.
+    # Pie: las búsquedas sin resultado y, en la misma fila si cabe, cuánto hace de la última
+    # actualización (la hora exacta, en el tooltip) y el salto arriba.
+    hace = (f"<time datetime='{escape(ult)}' title='{escape(ult.replace('T', ' '))}'>{fresco}</time>" if ult else "nunca")
     h.append(f"<div class='abajo'>{lista_sin_resultados(con)}<div class='utiles'>"
-             f"<span class='actualizacion'>Última actualización: {escape(ult.replace('T', ' ')) if ult else 'nunca'}.</span>"
-             "<a class='registro' href='/registro' title='Últimas líneas del registro de búsquedas'>Registro</a>"
+             f"<span class='actualizacion'>Actualizado: {hace}</span>"
              "<a class='subir' href='#' title='Volver arriba' "
              "onclick=\"window.scrollTo({top:0,behavior:'smooth'});return false\">↑ Subir</a></div></div>")
     if discos:
         h.append(f"<script>{JS_BUSCAR % len(discos)}</script>")
+    if ult:
+        h.append(f"<script>{JS_HACE % max(0, round((datetime.now() - datetime.fromisoformat(ult)).total_seconds()))}</script>")
     h.append(f"<script>{JS_LIMPIAR}</script>")  # después del buscador: así ve el texto que este recupera
     h.append(f"<script>{JS_TIENDAS}</script>")  # la hoja de tiendas; sin selector no hace nada
     h.append("</main></body></html>")
