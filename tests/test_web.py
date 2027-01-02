@@ -287,7 +287,7 @@ class PruebasWeb(unittest.TestCase):
             quieta = web.pagina(self.con)
             act._estado.update(en_curso=True, inicio=web.time.time())
             buscando = web.pagina(self.con)
-        self.assertIn("<button class='actualizar'>Actualizar</button>", quieta)
+        self.assertIn("<button class='actualizar' aria-label='Actualizar'><span>Actualizar</span>", quieta)
         self.assertIn("<button class='parar' ", buscando)
         for html in (vacia, quieta, buscando):
             fuera_de_la_hoja = re.sub(r"<details class='buscar-en'>.*?</details>", "", html, flags=re.S)
@@ -387,11 +387,10 @@ class PruebasWeb(unittest.TestCase):
                                               "formato": "CD", "sello": None, "precio": 1000, "en_stock": False})
         self.con.commit()
         html = web.pagina(self.con)
-        self.assertIn("2 discos", html)   # la cuenta, discreta, junto a los chips
+        self.assertIn("Discos <span class='badge'>2</span>", html)   # la cuenta, discreta, junto a los chips
         self.assertNotIn("en seguimiento", html)
         self.assertNotIn("· 1 mostrado", html)
         self.assertRegex(html, r"id='ver-detalle'[^>]*aria-pressed='true'")   # la detallada, marcada de inicio
-        self.assertIn("(total === 1 ? ' disco' : ' discos')", html)   # el script usa el mismo texto
 
     def test_cada_tienda_enseña_cuantos_discos_tiene_de_los_que_sigues(self):
         def oferta(disco, tienda, stock=True, producto="1"):
@@ -654,15 +653,15 @@ class PruebasWeb(unittest.TestCase):
         self.con.commit()
         html = web.pagina(self.con)
         # el botón dice solo «Actualizar»; la frescura se cuenta al pasar el ratón
-        self.assertRegex(html, r"<button class='actualizar' "
-                               r"title='Última actualización: hace 3 h \([^']*\)'>Actualizar</button>")
+        self.assertRegex(html, r"<button class='actualizar' aria-label='Actualizar' "
+                               r"title='Última actualización: hace 3 h \([^']*\)'><span>Actualizar</span>")
         self.assertNotIn("class='cuando'", html)        # nada de tiempo dentro del botón
         self.assertEqual(html.count("hace 3 h"), 2)     # solo en el tooltip y en el pie
 
     def test_sin_busquedas_el_boton_no_lleva_frescura(self):
         db.anadir_disco(self.con, "Low", "Secret Name")
         html = web.pagina(self.con)
-        self.assertIn("<button class='actualizar'>Actualizar</button>", html)
+        self.assertIn("<button class='actualizar' aria-label='Actualizar'><span>Actualizar</span>", html)
         self.assertNotIn("class='cuando'", html)        # la clase ya no existe en ninguna parte
         self.assertIn("Actualizado: </span>nunca</span>", html)   # el pie sí dice la verdad
 

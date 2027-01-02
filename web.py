@@ -529,6 +529,9 @@ BOTON_TEMA = "<button type='button' id='tema' class='tema' onclick='cambiarTema(
 ICONO_REGISTRO = ("<svg viewBox='0 0 24 24' width='16' height='16' fill='none' stroke='currentColor' "
                   "stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>"
                   "<path d='M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01'/></svg>")
+ICONO_ACTUALIZAR = ("<svg viewBox='0 0 24 24' width='16' height='16' fill='none' stroke='currentColor' "
+                  "stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>"
+                  "<path d='M21 3v6h-6M20.5 15a9 9 0 1 1-2.1-9.4L21 9'/></svg>")
 ICONO_RELOJ = ("<svg viewBox='0 0 24 24' width='16' height='16' fill='none' stroke='currentColor' "
                   "stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>"
                   "<circle cx='12' cy='12' r='9'/><path d='M12 7v5l3 2'/></svg>")
@@ -749,6 +752,7 @@ display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px;padding:7px 14px 10p
 button.tema{padding:5px 9px;line-height:1;font-size:17px}
 button.icono{padding:5px 8px;line-height:1}
 button.icono svg{display:block}
+button.actualizar svg{display:none}
 .vista{display:flex;justify-content:space-between;align-items:center;gap:10px 18px;flex-wrap:wrap;
 font-size:14px;margin:-6px 2px 14px}
 .vista .orden,.vista .filtros{display:flex;align-items:center;gap:4px 16px;flex-wrap:wrap}
@@ -845,7 +849,8 @@ html.contraido .disco:not(.abierto) table,html.contraido .disco:not(.abierto) .m
 /* Chips de filtro: «Agotados» enciende al enseñar las agotadas; «Sin resultado» salta a su lista */
 .chip-f{display:inline-flex;align-items:center;gap:7px;padding:6px 13px;border:1px solid var(--line);border-radius:99px;background:var(--card);color:var(--ink);font-size:14px;text-decoration:none;white-space:nowrap}
 .chip-f:hover{border-color:var(--accent);text-decoration:none;color:var(--ink)}
-.chip-f .badge{background:var(--line);color:var(--ink);border-radius:99px;font-size:12px;line-height:1;padding:3px 7px;font-variant-numeric:tabular-nums}
+.badge{display:inline-block;background:var(--line);color:var(--ink);border-radius:99px;font-size:12px;line-height:1;padding:3px 7px;font-variant-numeric:tabular-nums}
+.vista .n .badge,.sin-res summary .badge{margin-left:3px}
 .chip-f.encendida{background:var(--accent);border-color:var(--accent);color:var(--bg)}
 .chip-f.encendida .badge{background:rgba(0,0,0,.16);color:inherit}
 .chip-f.apagada{color:var(--muted);cursor:default}
@@ -913,13 +918,21 @@ header{gap:8px;margin-bottom:14px}h1{font-size:20px;gap:6px}h1 .logo{width:24px;
 @media(max-width:400px){
 .chip-f .t-corta{display:inline}
 .chip-f .t-larga{display:none}
-h1{font-size:18px}.acciones{gap:6px}button.actualizar{padding:6px 9px}
+h1{font-size:18px}.acciones{gap:6px}
 }
-/* Con cuatro botones, la cabecera solo cabe en una línea en los móviles de 360-380 px si se aprieta un poco */
+/* En el móvil, «Actualizar» es la flecha (la misma que la de cada disco) y «Parar», un cuadrado: con cinco botones no cabe la palabra */
+@media(max-width:480px){
+button.actualizar{padding:5px 8px;line-height:1;border-color:var(--accent);color:var(--accent)}
+button.actualizar span{display:none}button.actualizar svg{display:block}
+.acciones button.parar{font-size:0}button.parar::before{content:'';width:12px;height:12px;border-radius:2px;background:currentColor}   /* ■ */
+.acciones button{min-width:36px;min-height:36px;display:flex;align-items:center;justify-content:center}
+}
+@media(max-width:385px){.chip-f .flecha{display:none}.chip-f{padding:9px 8px;gap:5px}.vista .filtros{gap:6px}}
 @media(max-width:385px){
 header{gap:4px}h1{font-size:17px;gap:4px}h1 .logo{width:20px;height:20px}.acciones{gap:4px}
-.acciones button{padding:6px 7px;font-size:14px}button.icono,button.tema{min-width:32px;min-height:34px}
+.acciones button{padding:5px 6px;font-size:14px;min-width:34px;min-height:36px}
 }
+@media(max-width:350px){h1{font-size:15px}h1 .logo{display:none}}
 """.replace("@@OSCURO@@", OSCURO)
 # Chevrones finos (hacia la derecha: cerrado; hacia abajo: abierto), como los de los bloques de Claude
 CHEVRON_DER = ("<svg viewBox='0 0 16 16' width='12' height='12' aria-hidden='true'><path d='M6 3.5 10.5 8 6 12.5' fill='none' "
@@ -1034,8 +1047,8 @@ JS_BUSCAR = """
 (function () {
   // Filtra en el navegador, mientras se escribe, por artista (sin tildes ni mayúsculas).
   // Se guarda en sessionStorage para que no se pierda al recargar (p. ej. al acabar una actualización).
-  var caja = document.getElementById('buscar-artista'), total = %d;
-  var discos = document.querySelectorAll('section.disco'), cont = document.getElementById('mostrados');
+  var caja = document.getElementById('buscar-artista');
+  var discos = document.querySelectorAll('section.disco');
   var nada = document.getElementById('buscar-nada');
   function norm(t) {
     return t.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
@@ -1048,7 +1061,6 @@ JS_BUSCAR = """
       var ver = !q || (' ' + d.dataset.artista).indexOf(' ' + q) >= 0;   // desde el principio de una palabra
       d.hidden = !ver; if (ver) n++;
     });
-    cont.textContent = total + (total === 1 ? ' disco' : ' discos');
     nada.hidden = !(q && n === 0);
   }
   caja.addEventListener('input', filtrar);
@@ -1432,7 +1444,7 @@ def barra_vista(prefs, n_agotados, mostrados="", n_sin_resultado=0):
              "<button type='button' id='ver-compacto' aria-pressed='false' onclick='fijarVista(true)' "
              "title='Vista compacta: solo la cabecera de cada disco'>" + ICONO_COMPACTO + "</button></div>")
     return (f"<nav class='vista'><div class='seg' role='group' aria-label='Orden de la lista'>{orden}</div>"
-            f"<div class='filtros'><span class='n' id='mostrados'>{mostrados}</span>{agotados}{sin_res}{vista}</div></nav>")
+            f"<div class='filtros'><span class='n'>{mostrados}</span>{agotados}{sin_res}{vista}</div></nav>")
 
 
 def lista_sin_resultados(con):
@@ -1440,7 +1452,7 @@ def lista_sin_resultados(con):
     filas = db.discos_sin_resultados(con)
     if not filas:
         return ""
-    h = [f"<details class='sin-res' id='sin-resultados'><summary>Discos sin resultado ({len(filas)})</summary>"
+    h = [f"<details class='sin-res' id='sin-resultados'><summary>Discos sin resultado <span class='badge'>{len(filas)}</span></summary>"
          "<p class='nota'>No se encontraron en CD en ninguna tienda y ya no se buscan al actualizar. "
          "Al volver a añadir uno se busca otra vez; si sigue sin salir nada, vuelve aquí.</p><ul>"]
     for d in filas:
@@ -1793,10 +1805,10 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
         titulo = (f" title='Última actualización: {fresco} "
                   f"({escape(ult.replace('T', ' '))})'") if fresco else ""
         boton = (f"<form method='post' action='/actualizar'>"
-                 f"<button class='actualizar'{titulo}>Actualizar</button></form>")
+                 f"<button class='actualizar' aria-label='Actualizar'{titulo}><span>Actualizar</span>{ICONO_ACTUALIZAR}</button></form>")
         if not discos and not sin_resultado:
             boton = ""   # con la lista vacía no hay nada que actualizar
-    mostrados = f"{len(discos)} disco" if len(discos) == 1 else f"{len(discos)} discos"
+    mostrados = f"{'Disco' if len(discos) == 1 else 'Discos'} <span class='badge'>{len(discos)}</span>"
     h.append(f"<header><h1>{LOGO}<a href='{URL_PROYECTO}' target='_blank' rel='noopener' "
              "title='CD Tracker en GitHub' style='color:inherit;text-decoration:none'>CD Tracker</a>"
              "</h1>"
@@ -1805,6 +1817,8 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
              f"title='Descargar la lista de discos y el historial de precios en CSV'>{ICONO_EXPORTAR}</button></form>"
              f"<form method='get' action='/registro'><button class='icono' aria-label='Registro' "
              f"title='Registro: lo que ha hecho CD Tracker en las últimas búsquedas'>{ICONO_REGISTRO}</button></form>"
+             f"<form method='get' action='/telegram'><button class='icono' aria-label='Telegram' "
+             f"title='Telegram: recibir cada día un mensaje con los cambios'>{ICONO_ENVIAR}</button></form>"
              f"{boton}</div></header>")
     if est["en_curso"]:
         # Las dos líneas las pone lineas_progreso; de ahí en adelante el texto, la
@@ -1940,17 +1954,15 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
                f"aria-expanded='false'>Ver {sobran} más{CHEVRON_ABAJO}</button>") if sobran > 0 else ""
         h.append(f"</table>{mas}</div>{recuperar(d)}</section>")
     # Pie, todo en una fila: los discos sin resultado y, a la derecha, cuánto hace de la última
-    # actualización (un reloj y «18 h»; la frase entera y la hora, en el tooltip), Telegram y el salto arriba.
+    # actualización (un reloj y «18 h»; la frase entera y la hora, en el tooltip) y el salto arriba.
     hace = f"<time datetime='{escape(ult)}'>{hace_corto(ult)}</time>" if ult else "nunca"
     detalle = f"Actualizado {fresco} ({ult.replace('T', ' ')})" if ult else "Todavía no se ha actualizado nunca"
     h.append(f"<div class='abajo'>{lista_sin_resultados(con)}<div class='utiles'>"
              f"<span class='actualizacion' title='{escape(detalle)}'>{ICONO_RELOJ}<span class='oculto'>Actualizado: </span>{hace}</span>"
-             "<a class='icono' href='/telegram' title='Telegram: recibir cada día los cambios' "
-             f"aria-label='Mensaje diario por Telegram'>{ICONO_ENVIAR}</a>"
              "<a class='icono subir' href='#' title='Volver arriba' aria-label='Volver arriba' "
              f"onclick=\"window.scrollTo({{top:0,behavior:'smooth'}});return false\">{ICONO_ARRIBA}</a></div></div>")
     if discos:
-        h.append(f"<script>{JS_BUSCAR % len(discos)}</script>")
+        h.append(f"<script>{JS_BUSCAR}</script>")
     if ult:
         h.append(f"<script>{JS_HACE % max(0, round((datetime.now() - datetime.fromisoformat(ult)).total_seconds()))}</script>")
     h.append(f"<script>{JS_LIMPIAR}</script>")  # después del buscador: así ve el texto que este recupera

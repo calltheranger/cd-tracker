@@ -129,7 +129,7 @@ Si tienes CD Tracker siempre encendido (p. ej. en un NAS, con la actualización 
 
 Si tienes la actualización automática activada (ver el apartado 7), CD Tracker puede mandarte **un mensaje al día por Telegram**, al acabar, con todos los cambios desde el mensaje anterior. Cada disco enlaza con la oferta en su tienda. De 23:00 a 9:00 llega sin sonido, y si no ha cambiado nada, lo dice.
 
-Pulsa **Telegram**, al final de la página, y sigue los pasos:
+Pulsa el botón del **avión de papel**, arriba a la derecha, y sigue los pasos:
 1. En Telegram, escribe a **@BotFather**, mándale `/newbot` y sigue sus instrucciones para crear tu bot. Es gratis.
 2. Pega el **token** que te da en un archivo llamado `telegram_token.txt`, junto a `cdtracker.db` (en el NAS, en la carpeta `datos`). Es personal: no lo compartas.
 3. Recarga la página, abre tu bot con el enlace, pulsa **Iniciar** y, de vuelta en CD Tracker, **Conectar**.
