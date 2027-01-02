@@ -47,6 +47,34 @@ class PruebasPortadaPrimero(unittest.TestCase):
         self.assertEqual(errores, [])
         self.assertTrue(ap.call_args_list[0].kwargs.get("previa"))
 
+    def test_un_fallo_al_guardar_no_para_la_actualizacion_entera(self):
+        import sqlite3
+        uno, dos = db.anadir_disco(self.con, "Low", "Secret Name"), db.anadir_disco(self.con, "Pond", "Pond")
+
+        class Tienda:
+            NOMBRE = "A"
+
+            def buscar(self, artista, titulo):
+                return [{"tienda": "A", "producto_id": titulo, "nombre": titulo, "url": "u", "precio": 1000, "en_stock": True}]
+        tienda, guardar = Tienda(), db.guardar_oferta
+        cdtracker._candados.setdefault(id(tienda), threading.Lock())
+
+        def falla_el_primero(con, disco_id, o):
+            if disco_id == uno:
+                raise sqlite3.OperationalError("database is locked")
+            return guardar(con, disco_id, o)
+        with mock.patch.object(cdtracker, "TIENDAS", [tienda]), \
+                mock.patch.object(db, "guardar_oferta", side_effect=falla_el_primero), \
+                mock.patch.object(portadas, "actualizar_portada", return_value=None), \
+                mock.patch.object(portadas, "actualizar_anio", return_value=None):
+            errores = cdtracker.actualizar(self.con, log=lambda *_: None)
+        self.assertEqual([r[0] for r in self.con.execute("SELECT disco_id FROM ofertas")], [dos])
+        self.assertEqual(len(errores), 1)
+        self.assertIn("no se han podido guardar sus resultados", errores[0])
+        fila = self.con.execute("SELECT sin_resultados, busqueda_incompleta FROM discos WHERE id=?", (uno,)).fetchone()
+        self.assertIsNone(fila["sin_resultados"])       # no se da por no encontrado
+        self.assertIsNotNone(fila["busqueda_incompleta"])
+
     def test_con_un_disco_la_barra_avanza_tienda_a_tienda(self):
         db.anadir_disco(self.con, "Black Uhuru", "Sinsemilla")
 

@@ -287,6 +287,13 @@ def _guardar_disco(con, d, busquedas, errores, log, avance=None, parar=None):
         except sqlite3.IntegrityError:
             con.rollback()  # borrado justo entre la comprobación y el guardado
             return
+        except sqlite3.OperationalError as e:
+            # Base ocupada, disco lleno…: se pierde lo de esta tienda, no la actualización entera
+            con.rollback()
+            errores.append(ErrorTienda(tienda.NOMBRE, f"{d['artista']} – {d['titulo']}",
+                                       f"no se han podido guardar sus resultados ({e})"))
+            log(f"  ERROR {errores[-1]}")
+            continue
         log(f"{d['artista']} – {d['titulo']} @ {tienda.NOMBRE}: {len(ofertas)} resultado(s)")
     con.execute("UPDATE discos SET ultima_busqueda=? WHERE id=?", (db.ahora(), d["id"]))
     con.commit()

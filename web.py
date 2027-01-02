@@ -2479,9 +2479,11 @@ def resolver_discogs(con=None):
     con = con or db.conectar()
     try:
         nuevos = 0
+        # fetchall: con la lectura abierta durante las peticiones (en plena actualización, minutos),
+        # nadie más podría guardar en la base («database is locked»)
         for f in con.execute("SELECT id, artista, titulo FROM discos WHERE id_master IS NULL "
                              "AND id_release IS NULL "
-                             f"LIMIT {DISCOGS_POR_VUELTA}"):
+                             f"LIMIT {DISCOGS_POR_VUELTA}").fetchall():
             master, release = _discogs.buscar_discogs(f["artista"], f["titulo"])
             if master:
                 db.guardar_master(con, f["id"], master)

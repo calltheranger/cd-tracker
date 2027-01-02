@@ -555,6 +555,26 @@ class PruebasWeb(unittest.TestCase):
         buscar.assert_called_once()   # solo por el disco que le faltaba el enlace
         self.assertEqual(buscar.call_args.args, ("Low", "Secret Name"))
 
+    def test_buscar_enlaces_no_bloquea_la_base_mientras_espera_a_discogs(self):
+        # La lectura de los discos quedaba abierta durante las peticiones, y una actualización
+        # en marcha no podía guardar: «database is locked», y se quedaba a medias.
+        import sqlite3
+        for titulo in ("Secret Name", "Trust", "Hey What"):
+            db.anadir_disco(self.con, "Low", titulo)
+        self.con.commit()
+
+        def mientras_tanto(artista, titulo):
+            otra = sqlite3.connect(db.DB_PATH, timeout=0.2)   # la actualización, guardando
+            try:
+                otra.execute("UPDATE discos SET ultima_busqueda='hoy'")
+                otra.commit()
+            finally:
+                otra.close()
+            return 1, None
+        with mock.patch.object(web._discogs, "hay_token", return_value=True), \
+             mock.patch.object(web._discogs, "buscar_discogs", side_effect=mientras_tanto):
+            self.assertEqual(web.resolver_discogs(self.con), 3)
+
     def test_sin_token_no_se_buscan_enlaces(self):
         db.anadir_disco(self.con, "Low", "Secret Name")
         self.con.commit()
