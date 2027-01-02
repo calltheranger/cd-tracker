@@ -2485,8 +2485,21 @@ DISCOGS_POR_VUELTA = 20     # como mucho por pasada (cada una cuesta una petici�
 
 
 RYM_CADA = 60                # segundos entre vueltas
+RYM_ESPERAS = (2, 5, 15, 30)   # minutos, tras cada vuelta fallida seguida; luego, siempre el último
 RYM_POR_VUELTA = 20          # artistas por vuelta (hasta 3 peticiones a MusicBrainz cada uno)
 RYM_REINTENTO = timedelta(days=30)   # si MusicBrainz no tenía la página, cuándo volver a mirar
+
+
+def pendientes_rym(con):
+    """Artistas de los que falta averiguar la página: {nombre normalizado: uno de sus discos}."""
+    vistos, pendientes = db.enlaces_rym(con), {}
+    caduca = (datetime.now() - RYM_REINTENTO).isoformat()
+    for d in con.execute("SELECT artista, titulo, mbid FROM discos ORDER BY mbid IS NULL, id").fetchall():
+        clave = normalizar(d["artista"])
+        url, mirado = vistos.get(clave, (None, ""))
+        if clave and not url and mirado < caduca:
+            pendientes.setdefault(clave, d)
+    return pendientes
 
 
 def resolver_rym(con=None):
@@ -2497,13 +2510,7 @@ def resolver_rym(con=None):
     propia = con is None
     con = con or db.conectar()
     try:
-        vistos, pendientes = db.enlaces_rym(con), {}
-        caduca = (datetime.now() - RYM_REINTENTO).isoformat()
-        for d in con.execute("SELECT artista, titulo, mbid FROM discos ORDER BY mbid IS NULL, id").fetchall():
-            clave = normalizar(d["artista"])
-            url, mirado = vistos.get(clave, (None, ""))
-            if clave and not url and mirado < caduca:
-                pendientes.setdefault(clave, d)
+        pendientes = pendientes_rym(con)
         nuevos = 0
         for clave, d in list(pendientes.items())[:RYM_POR_VUELTA]:
             try:
@@ -2525,16 +2532,53 @@ def resolver_rym(con=None):
             con.close()
 
 
-def rym_de_fondo():
-    """Como discogs_de_fondo, para las páginas de Rate Your Music."""
-    while True:
+class VueltasRym:
+    """Las vueltas de resolver_rym. Si MusicBrainz falla (suele ser un 503: está saturado), se espera
+    cada vez más antes de insistir, y se cuenta una sola vez en el registro, no en cada intento."""
+
+    def __init__(self):
+        self.fallos = 0          # vueltas seguidas que han fallado sin averiguar nada
+        self.avisado = False
+
+    @staticmethod
+    def _faltan():
+        con = db.conectar()
+        try:
+            return len(pendientes_rym(con))
+        finally:
+            con.close()
+
+    def vuelta(self):
+        """Da una vuelta y devuelve los segundos que hay que esperar hasta la siguiente."""
+        antes = self._faltan()
         try:
             nuevos = resolver_rym()
-            if nuevos:
-                registro.log.info("Enlaces de Rate Your Music nuevos: %d", nuevos)
-        except Exception as e:   # sin red, MusicBrainz cargado…: a la siguiente vuelta
+        except Exception as e:
+            faltan = self._faltan()
+            # Lo averiguado antes del fallo está guardado: si ha avanzado algo, no hace falta esperar más
+            self.fallos = 1 if faltan < antes else self.fallos + 1
+            if not self.avisado:
+                registro.log.info("Enlaces de Rate Your Music: %s. Faltan %d artista(s); se seguirá intentando, "
+                                  "cada vez más espaciado", e, faltan)
+                self.avisado = True
+            return 60 * RYM_ESPERAS[min(self.fallos, len(RYM_ESPERAS)) - 1]
+        if self.avisado or nuevos:
+            registro.log.info("Enlaces de Rate Your Music nuevos: %d. Faltan %d artista(s)%s", nuevos, self._faltan(),
+                              "; MusicBrainz vuelve a responder" if self.avisado else "")
+        self.fallos, self.avisado = 0, False
+        return RYM_CADA
+
+
+def rym_de_fondo():
+    """Como discogs_de_fondo, para las páginas de Rate Your Music."""
+    vueltas = VueltasRym()
+    while True:
+        try:
+            espera = vueltas.vuelta()
+        except Exception as e:   # la base ocupada…: que el hilo no se muera
             registro.log.info("AVISO buscando enlaces de Rate Your Music: %s", e)
-        threading.Event().wait(RYM_CADA)
+            espera = RYM_CADA
+        threading.Event().wait(espera)
 
 
 def resolver_discogs(con=None):

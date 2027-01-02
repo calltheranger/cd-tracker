@@ -72,6 +72,27 @@ class PruebasRym(unittest.TestCase):
         db.anadir_disco(self.con, "AC/DC", "Back in Black", mbid=ALBUM)
         self.assertEqual(self.resolver({**RESPUESTAS, "release-group/otro": musicbrainz.ErrorMusicBrainz("404", 404)}), 1)
 
+    def test_si_musicbrainz_esta_saturado_se_espera_cada_vez_mas_y_se_cuenta_una_vez(self):
+        for n in range(3):
+            db.anadir_disco(self.con, f"Artista {n}", "Disco")
+        vueltas, saturado = web.VueltasRym(), musicbrainz.ErrorMusicBrainz("MusicBrainz respondió 503", 503)
+        with self.assertLogs("cdtracker", level="INFO") as registrado:
+            with mock.patch.object(web, "resolver_rym", side_effect=saturado):
+                self.assertEqual([vueltas.vuelta() // 60 for _ in range(6)], [2, 5, 15, 30, 30, 30])
+            self.assertEqual(len(registrado.output), 1)
+            self.assertIn("respondió 503. Faltan 3 artista(s)", registrado.output[0])
+
+            def avanza_y_falla():
+                db.guardar_rym(self.con, "artista 0", None)
+                raise saturado
+            with mock.patch.object(web, "resolver_rym", side_effect=avanza_y_falla):
+                self.assertEqual(vueltas.vuelta(), 120)        # ha averiguado uno: vuelve a insistir antes
+            with mock.patch.object(web, "resolver_rym", return_value=0):
+                self.assertEqual(vueltas.vuelta(), web.RYM_CADA)
+                self.assertEqual(vueltas.vuelta(), web.RYM_CADA)
+        self.assertEqual(len(registrado.output), 2)
+        self.assertIn("Faltan 2 artista(s); MusicBrainz vuelve a responder", registrado.output[1])
+
     def test_solo_valen_paginas_de_artista_de_rym(self):
         for recurso, esperado in (("https://rateyourmusic.com/artist/the-cure", "https://rateyourmusic.com/artist/the-cure"),
                                   ("https://rateyourmusic.com/release/album/x/y", None),
