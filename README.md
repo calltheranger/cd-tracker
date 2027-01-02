@@ -98,6 +98,10 @@ De cada disco se ven las cinco ofertas más baratas; **«Ver N más»** enseña 
 
 Si una tienda tiene varios ejemplares del mismo disco, sale solo el más barato, con «×2», «×3»…
 
+### Historial de precios
+
+Haz clic en el **título de un disco** para abrir su página: cuánto cuesta ahora, **el precio más bajo que ha tenido** (dónde y cuándo), un gráfico con la evolución de su mejor precio y la lista de cambios. El historial empieza el día que añadiste el disco.
+
 ### Botones de cada disco
 
 - **↻** busca de nuevo solo ese disco.

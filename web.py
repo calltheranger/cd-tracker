@@ -595,6 +595,30 @@ tr.ganadora td{background:var(--mejor)}tr.ganadora td.num{font-weight:600}
 .bienvenida .prueba{margin-top:22px;font-size:14px}
 .bienvenida .ejemplos{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:10px}
 .bienvenida .ejemplos button{border-radius:99px;font-size:14px;padding:8px 14px}
+/* Página de un disco (/disco/N): mínimo, gráfico y cambios del mejor precio */
+.ficha{display:flex;align-items:center;gap:16px;margin:0 0 20px}.ficha h2{margin:0;font-size:22px;line-height:1.25}.ficha .sub{color:var(--muted);font-size:16px}
+.cifras{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.cifra{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.cifra .que{color:var(--muted);font-size:13px}.cifra .p{font-size:28px;font-weight:600;line-height:1.3}
+.cifra .p .eur{font-size:18px;font-weight:400;color:var(--muted)}.cifra .nota{font-size:14px;color:var(--muted);overflow-wrap:anywhere}
+.veredicto{margin:0 2px 20px}.veredicto.minimo{color:var(--ok);font-weight:600}
+.grafico{margin:0 0 20px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.grafico figcaption{font-weight:600;margin-bottom:16px}.grafico .nota{margin:10px 0 0;font-size:13px;color:var(--muted)}
+.trazado{position:relative;height:220px;margin:0 8px 0 50px;touch-action:pan-y}
+.trazado svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.trazado .rejilla{position:absolute;left:0;right:0;border-top:1px solid var(--line)}
+.trazado .rejilla span{position:absolute;right:100%;top:-9px;padding-right:8px;font-size:12px;line-height:18px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.trazado .punto{position:absolute;box-sizing:border-box;width:12px;height:12px;margin:-6px;border-radius:50%;background:var(--accent);border:2px solid var(--card)}
+.trazado .punto.min{background:var(--ok)}
+.trazado .rotulo{position:absolute;margin-top:9px;font-size:12px;line-height:16px;font-weight:600;white-space:nowrap}
+.trazado .guia{position:absolute;top:0;bottom:0;border-left:1px solid var(--muted);pointer-events:none}
+.trazado .globo{position:absolute;top:0;z-index:1;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);box-shadow:0 4px 12px rgba(0,0,0,.12);
+font-size:13px;line-height:1.4;white-space:nowrap;pointer-events:none}.trazado .globo b{display:block;font-size:15px}
+.fechas{display:flex;justify-content:space-between;margin:8px 8px 0 50px;font-size:12px;color:var(--muted)}
+.cambios-precio{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:12px}
+.cambios-precio table{table-layout:auto}.cambios-precio table th:nth-child(n){width:auto}
+.cambios-precio .baja{color:var(--ok)}.cambios-precio .sube{color:var(--bad)}.cambios-precio td:first-child{white-space:nowrap}
+@media(max-width:600px){.cambios-precio td,.cambios-precio th{padding:8px 10px}.cifra{padding:12px}.cifra .p{font-size:24px}}
 .descargas{display:flex;gap:12px;flex-wrap:wrap;margin:16px 0}
 .descargas a{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;text-decoration:none;cursor:pointer}
 .descargas a:hover{border-color:var(--accent)}
@@ -668,8 +692,8 @@ font-size:14px;margin:-6px 2px 14px}
 /* Con la lista filtrada por una tienda: cuál es, cuántos discos tiene y cómo quitar el filtro */
 .solo-tienda{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;margin:0 2px 12px;padding:8px 14px;border-radius:10px;background:var(--mejor);font-size:14px}
 .solo-tienda a{margin-left:auto;white-space:nowrap;padding:3px 0}
-a.tienda{white-space:nowrap;color:inherit;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
-a.tienda:hover{color:var(--accent);text-decoration-color:currentColor}
+a.tienda{white-space:nowrap}a.tienda,a.historial{color:inherit;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+a.tienda:hover,a.historial:hover{color:var(--accent);text-decoration-color:currentColor}
 [hidden]{display:none!important}
 /* La chapa «Discogs», reducida a un iconito con forma de disco: el texto se esconde
    (font-size:0), ::after pinta el símbolo y el title del span sigue explicando
@@ -1691,7 +1715,8 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
         h.append(f"<section id='d{d['id']}' class='disco{' sin-stock' if sin_stock else ''}' "
                  f"data-artista='{escape(normalizar(d['artista']))}'><div class='cab'>{portada}"
                  f"<div class='nombre'><span class='art'>{escape(d['artista'])}</span> "
-                 f"<span class='tit'><span class='guion'>– </span>{escape(d['titulo'])}</span>{anio}</div>"
+                 f"<span class='tit'><span class='guion'>– </span><a class='historial' href='/disco/{d['id']}' "
+                 f"title='Ver el historial de precios'>{escape(d['titulo'])}</a></span>{anio}</div>"
                  f"<div class='mejor'><div class='p'>{comprar}</div>"
                  f"<div class='s'>{enlace_tienda(m['tienda']) if m else ('sin stock' if d['ofertas'] else '')}</div></div>"
                  + ("<button type='button' class='link exp' onclick='alternarDisco(this)' "
@@ -1753,12 +1778,12 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
 CLASES_EXTRA = (("ep", "EPs"), ("directo", "Directos"), ("recopilatorio", "Recopilatorios"))
 
 
-def _pagina_simple(cuerpo, titulo="CD Tracker · Buscar por artista"):
+def _pagina_simple(cuerpo, titulo="CD Tracker · Buscar por artista", volver="/"):
     return ("<!doctype html><html lang='es'><head><meta charset='utf-8'>"
             "<meta name='viewport' content='width=device-width,initial-scale=1'>"
             f"<title>{escape(titulo)}</title>{LINKS_ICONOS}{ESTILO}</head><body><main>"
             f"<header><h1>{LOGO}<a href='/' style='color:inherit;text-decoration:none'>CD Tracker</a></h1><div class='acciones'>{BOTON_TEMA}</div></header>"
-            f"<p class='volver'><a href='/'>← Volver a mi lista</a></p>"
+            f"<p class='volver'><a href='{volver}'>← Volver a mi lista</a></p>"
             f"{cuerpo}</main></body></html>")
 
 
@@ -1909,6 +1934,189 @@ def csv_historial(con):
     return ("\ufeff" + salida.getvalue()).encode("utf-8")
 
 
+PAUSA_ENTRE_BUSQUEDAS = 30 * 60   # segundos; lo guardado con menos separación es de la misma búsqueda
+MESES = "ene feb mar abr may jun jul ago sep oct nov dic".split()
+
+
+def fecha_corta(t):
+    """'2026-12-05T10:00:00' -> '5 dic 2026'."""
+    f = datetime.fromisoformat(t)
+    return f"{f.day} {MESES[f.month - 1]} {f.year}"
+
+
+def historial_mejor_precio(con, disco_id):
+    """Cómo ha ido el mejor precio con stock de un disco. Devuelve (puntos, mínimo, actual):
+      puntos: [(fecha, oferta o None)], uno por cada vez que cambió; None es agotado en todas.
+      mínimo: la oferta con stock más barata que ha habido nunca (la primera vez), o None.
+      actual: la oferta más barata con stock ahora mismo, o None.
+    Cada oferta es un dict con precio, tienda, url, formato y fecha.
+
+    Las tiendas responden una a una, así que durante una búsqueda el mejor precio baja a
+    escalones que no son cambios de verdad: de cada búsqueda cuenta solo cómo queda al acabar.
+    Como en la lista, no entran las ediciones descartadas ni las tiendas apagadas."""
+    apagadas = db.tiendas_apagadas(con)
+    filas = [dict(r) for r in con.execute(
+        "SELECT o.id AS oid, o.tienda, o.url, o.formato, p.fecha, p.precio, p.en_stock "
+        "FROM precios p JOIN ofertas o ON o.id = p.oferta_id "
+        "WHERE o.disco_id = ? AND o.descartada = 0 ORDER BY p.fecha, p.rowid", (disco_id,))
+        if r["tienda"] not in apagadas]
+    puntos, estado, mejor, inicio = [], {}, None, None
+    for i, r in enumerate(filas):
+        estado[r["oid"]] = r
+        inicio = inicio or r["fecha"]
+        if i + 1 < len(filas):
+            hasta_la_siguiente = datetime.fromisoformat(filas[i + 1]["fecha"]) - datetime.fromisoformat(r["fecha"])
+            if hasta_la_siguiente.total_seconds() < PAUSA_ENTRE_BUSQUEDAS:
+                continue   # la misma búsqueda sigue
+        mejor = min((o for o in estado.values() if o["en_stock"]), key=lambda o: o["precio"], default=None)
+        if not puntos or (mejor and mejor["precio"]) != (puntos[-1][1] and puntos[-1][1]["precio"]):
+            puntos.append((inicio, mejor))
+        inicio = None
+    minimo = min((r for r in filas if r["en_stock"]), key=lambda r: (r["precio"], r["fecha"]), default=None)
+    return puntos, minimo, mejor
+
+
+def _marcas_eje(bajo, alto):
+    """Precios redondos (en céntimos) para el eje: entre 2 y 5, que abarquen de bajo a alto."""
+    for paso in (50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000):
+        primera, ultima = bajo // paso * paso, -(-alto // paso) * paso
+        if primera == ultima:
+            primera, ultima = max(0, primera - paso), ultima + paso
+        if (ultima - primera) / paso <= 4:
+            break
+    return list(range(primera, ultima + 1, paso))
+
+
+JS_GRAFICO = """
+(function () {
+  var t = document.getElementById('trazado'), p = JSON.parse(t.dataset.puntos);
+  var guia = t.querySelector('.guia'), globo = t.querySelector('.globo');
+  function ver(ev) {
+    var r = t.getBoundingClientRect(), x = Math.min(100, Math.max(0, (ev.clientX - r.left) / r.width * 100)), i = 0;
+    while (i + 1 < p.length && p[i + 1].x <= x) i++;
+    guia.hidden = globo.hidden = false;
+    guia.style.left = x + '%';
+    globo.querySelector('b').textContent = p[i].precio;
+    globo.querySelector('span').textContent = p[i].detalle;
+    globo.style.left = Math.min(Math.max(0, r.width * x / 100 + 10), r.width - globo.offsetWidth) + 'px';
+  }
+  function quitar() { guia.hidden = globo.hidden = true; }
+  t.addEventListener('pointermove', ver);
+  t.addEventListener('pointerdown', ver);
+  t.addEventListener('pointerleave', quitar);
+})();
+"""
+
+
+def grafico_precio(puntos, minimo, fin):
+    """El mejor precio a lo largo del tiempo, en escalones (vale hasta que cambia). Las líneas van en un
+    SVG que se estira al ancho que haya; los textos, en HTML encima, para que no se deformen."""
+    t0 = datetime.fromisoformat(puntos[0][0]).timestamp()
+    t1 = max(datetime.fromisoformat(fin).timestamp(), t0 + 1)
+    x = lambda f: round((datetime.fromisoformat(f).timestamp() - t0) / (t1 - t0) * 100, 2)
+    precios = [o["precio"] for _, o in puntos if o] + [minimo["precio"]]
+    marcas = _marcas_eje(min(precios), max(precios))
+    paso = marcas[1] - marcas[0]
+    if (min(precios) - marcas[0]) / (marcas[-1] - marcas[0]) < .15 and marcas[0] >= paso:
+        marcas.insert(0, marcas[0] - paso)   # sitio para el rótulo «mín.», que va debajo de su punto
+    y = lambda c: round((marcas[-1] - c) / (marcas[-1] - marcas[0]) * 100, 2)
+
+    linea, franjas, previo = "", "", None
+    for i, (f, o) in enumerate(puntos):
+        desde, hasta = x(f), x(puntos[i + 1][0]) if i + 1 < len(puntos) else 100
+        if o:
+            linea += f"{'V' if previo else f'M{desde} '}{y(o['precio'])}H{hasta}"
+        else:
+            franjas += f"<rect x='{desde}' y='0' width='{round(hasta - desde, 2)}' height='100' fill='var(--line)' opacity='.6'/>"
+        previo = o
+    rejilla = "".join(f"<div class='rejilla' style='top:{y(m)}%'><span>{euros(m).replace(',00', '')}</span></div>"
+                      for m in marcas)
+    xm, ym = x(minimo["fecha"]), y(minimo["precio"])
+    lado = f"right:{round(100 - xm, 2)}%" if xm > 50 else f"left:{xm}%"
+    ultimo = puntos[-1][1]
+    final = (f"<i class='punto' style='left:100%;top:{y(ultimo['precio'])}%'></i>"
+             if ultimo and ultimo["precio"] != minimo["precio"] else "")
+    datos_js = json.dumps([{"x": x(f), "precio": euros(o["precio"]) if o else "Agotado",
+                            "detalle": (f"{o['tienda']} · " if o else "") + f"desde el {fecha_corta(f)}"} for f, o in puntos],
+                          ensure_ascii=False)
+    aviso = "<p class='nota'>En gris, cuando estaba agotado en todas las tiendas.</p>" if franjas else ""
+    return ("<figure class='grafico'><figcaption>Mejor precio con stock</figcaption>"
+            f"<div class='trazado' id='trazado' data-puntos='{escape(datos_js)}'>{rejilla}"
+            f"<svg viewBox='0 0 100 100' preserveAspectRatio='none' aria-hidden='true'>{franjas}"
+            f"<path d='{linea}' fill='none' stroke='var(--accent)' stroke-width='2' stroke-linejoin='round' vector-effect='non-scaling-stroke'/></svg>"
+            f"{final}<i class='punto min' style='left:{xm}%;top:{ym}%'></i>"
+            f"<span class='rotulo' style='{lado};top:{ym}%'>mín. {euros(minimo['precio'])}</span>"
+            "<div class='guia' hidden></div><div class='globo' hidden><b></b><span></span></div></div>"
+            f"<div class='fechas'><span>{fecha_corta(datetime.fromtimestamp(t0).isoformat())}</span>"
+            f"<span>{fecha_corta(datetime.fromtimestamp(t1).isoformat())}</span></div>{aviso}</figure>"
+            f"<script>{JS_GRAFICO}</script>")
+
+
+MAX_CAMBIOS = 30
+
+
+def pagina_disco(con, disco_id):
+    """Historial de precios de un disco: el precio de ahora, el más bajo que ha tenido, el
+    gráfico y la lista de cambios. None si el disco no existe."""
+    d = con.execute("SELECT * FROM discos WHERE id = ?", (disco_id,)).fetchone()
+    if not d:
+        return None
+    titulo = f"{d['artista']} – {d['titulo']}"
+    portada = (f"<img class='portada' src='/portadas/{d['id']}.jpg?v={int(db.ruta_portada(d['id']).stat().st_mtime)}' alt=''>"
+               if db.ruta_portada(d["id"]).exists() else "")
+    anio = f" ({d['anio']})" if d["anio"] else ""
+    h = [f"<div class='ficha'>{portada}<div><h2>{escape(d['artista'])}</h2>"
+         f"<div class='sub'>{escape(d['titulo'])}{anio}</div></div></div>"]
+    puntos, minimo, ahora = historial_mejor_precio(con, disco_id)
+    if not minimo:
+        h.append("<p class='vacio'>Todavía no hay precios guardados de este disco: no se ha visto con stock en ninguna tienda.</p>")
+        return _pagina_simple("".join(h), titulo=f"{titulo} · CD Tracker", volver=f"/#d{d['id']}")
+
+    def donde(o):
+        marca = " <span class='origen' title='Vendedor de Discogs'>Discogs</span>" if o["tienda"] in DE_DISCOGS else ""
+        etiquetas = "".join(f" <span class='fmt'>{escape(e)}</span>" for e in etiquetas_formato(o["formato"]))
+        return f"{marca}{etiquetas}"
+    if ahora:
+        cifra = (f"<div class='p'>{precio(ahora['precio'])}</div><div class='nota'><a href='{escape(ahora['url'])}' target='_blank' "
+                 f"rel='noopener' title='Abrir esta edición en la tienda'>{escape(ahora['tienda'])}</a>{donde(ahora)}</div>")
+    else:
+        cifra = f"<div class='p'>Agotado</div><div class='nota'>desde el {fecha_corta(puntos[-1][0])}</div>"
+    h.append(f"<div class='cifras'><div class='cifra'><div class='que'>Ahora</div>{cifra}</div>"
+             f"<div class='cifra'><div class='que'>Más bajo hasta ahora</div><div class='p'>{precio(minimo['precio'])}</div>"
+             f"<div class='nota'>{escape(minimo['tienda'])}{donde(minimo)} · {fecha_corta(minimo['fecha'])}</div></div></div>")
+    solo_un_precio = len(puntos) == 1
+    if solo_un_precio:
+        h.append(f"<p class='veredicto'>No ha cambiado desde que se encontró, el {fecha_corta(puntos[0][0])}.</p>")
+    elif ahora and ahora["precio"] == minimo["precio"]:
+        h.append("<p class='veredicto minimo'>Está en su precio más bajo.</p>")
+    elif ahora:
+        h.append(f"<p class='veredicto'>Ahora cuesta {euros(ahora['precio'] - minimo['precio'])} más que en su mejor momento.</p>")
+    fin = max(d["ultima_busqueda"] or "", puntos[-1][0])
+    if solo_un_precio and datetime.fromisoformat(fin) - datetime.fromisoformat(puntos[0][0]) < timedelta(days=1):
+        h.append("<p class='vacio'>El gráfico saldrá cuando haya al menos un día de historial.</p>")
+    else:
+        h.append(grafico_precio(puntos, minimo, fin))
+
+    if not solo_un_precio:
+        filas = []
+        for i in range(len(puntos) - 1, -1, -1):
+            f, o = puntos[i]
+            antes = puntos[i - 1][1] if i else None
+            dif = ""
+            if o and antes:
+                baja = o["precio"] < antes["precio"]
+                dif = f"<span class='{'baja' if baja else 'sube'}'>{'▼' if baja else '▲'} {euros(abs(o['precio'] - antes['precio']))}</span>"
+            filas.append(f"<tr><td>{fecha_corta(f)}</td><td>{escape(o['tienda']) if o else 'Agotado en todas'}</td>"
+                         f"<td class='num'>{precio(o['precio']) if o else '—'}</td><td class='num'>{dif}</td></tr>")
+        h.append("<div class='cambios-precio'><table><tr><th>Fecha</th><th>Tienda</th><th class='num'>Precio</th>"
+                 f"<th class='num'>Cambio</th></tr>{''.join(filas[:MAX_CAMBIOS])}</table></div>")
+        if len(filas) > MAX_CAMBIOS:
+            h.append(f"<p class='vacio'>Los {MAX_CAMBIOS} últimos de {len(filas)} cambios. Todos están en <a href='/exportar'>Exportar</a>.</p>")
+    h.append("<p class='vacio'>Cuenta el precio más barato con stock en tus tiendas activas, sin las ediciones que has descartado. "
+             "Los precios de Discogs no incluyen el envío.</p>")
+    return _pagina_simple("".join(h), titulo=f"{titulo} · CD Tracker", volver=f"/#d{d['id']}")
+
+
 def pagina_exportar(con):
     n_discos = con.execute("SELECT count(*) FROM discos WHERE sin_resultados IS NULL").fetchone()[0]
     n_ofertas = con.execute("SELECT count(*) FROM ofertas").fetchone()[0]
@@ -2050,6 +2258,16 @@ class Handler(BaseHTTPRequestHandler):
         q = urllib.parse.parse_qs(u.query)
         if u.path == "/registro":
             return self._html(pagina_registro())
+        m = re.fullmatch(r"/disco/(\d{1,15})", u.path)
+        if m:
+            con = db.conectar()
+            try:
+                html = pagina_disco(con, int(m[1]))
+            finally:
+                con.close()
+            if html is None:
+                return self._html(_pagina_simple("<p class='vacio'>Ese disco ya no está en tu lista.</p>", titulo="CD Tracker"), 404)
+            return self._html(html)
         if u.path == "/exportar":
             con = db.conectar()
             try:
