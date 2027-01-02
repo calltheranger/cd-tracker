@@ -25,6 +25,7 @@ import musicbrainz
 import portadas
 import registro
 import salud
+import telegram
 from cdtracker import actualizar, agrupar_errores, duracion_txt, tiendas_sin_buscar
 from tiendas import CIUDADES, TIENDAS, WEBS, normalizar
 from tiendas import discogs as _discogs
@@ -77,6 +78,7 @@ class Actualizador:
         self._cola = []
         self._hilo = None
         self._parar = threading.Event()   # lo pide el botón «Parar» de la web
+        self._avisar = False   # la actualización de todos que está en cola es la diaria: al acabar, mensaje
         self._nuevos = set()   # discos recién añadidos: se muestra «Buscando…»
         self._estado = {"en_curso": False, "hechos": 0, "total": 0, "actual": None,
                         "errores": [], "apartados": [], "terminado": None, "solo_tiendas": None,
@@ -98,6 +100,12 @@ class Actualizador:
                     self._cola.insert(i, disco_id)
             self._arrancar()
 
+    def pedir_diaria(self):
+        """La actualización diaria: la de todos los discos y, al acabar, el mensaje con los cambios."""
+        with self._lock:
+            self._avisar = True
+        self.pedir()
+
     def pedir_tiendas(self, tiendas):
         with self._lock:
             if None not in self._cola:
@@ -115,6 +123,7 @@ class Actualizador:
                 return False
             self._parar.set()
             self._cola = []
+            self._avisar = False
             return True
 
     def pedir_refresco(self, forzar=False):
@@ -232,6 +241,9 @@ class Actualizador:
                 trabajo = self._cola.pop(0)
                 if self._parar.is_set():   # parado mientras esto estaba en cola: se descarta
                     continue
+                avisar = trabajo is None and self._avisar
+                if avisar:
+                    self._avisar = False
                 refresco = trabajo if isinstance(trabajo, Refresco) else None
                 solo = trabajo if isinstance(trabajo, list) else (refresco.tiendas if refresco else None)
                 self._estado["solo_tiendas"] = ", ".join(t.NOMBRE for t in solo) if solo else None
@@ -266,6 +278,8 @@ class Actualizador:
             with self._lock:
                 self._estado["errores"] += errores
                 self._estado["apartados"] += apartados
+            if avisar and not self._parar.is_set():   # parada a medias: lo que falte se cuenta mañana
+                threading.Thread(target=mandar_cambios, daemon=True).start()   # aparte: puede tener que insistir
 
 
 actualizador = Actualizador()
@@ -651,6 +665,7 @@ font-size:13px;line-height:1.4;white-space:nowrap;pointer-events:none}.trazado .
 @media(max-width:600px){.cambios-precio td,.cambios-precio th{padding:8px 10px}.cifra{padding:12px}.cifra .p{font-size:24px}}
 .descargas{display:flex;gap:12px;flex-wrap:wrap;margin:16px 0}
 .descargas a{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;text-decoration:none;cursor:pointer}
+.pasos{margin:0 0 4px;padding:0 16px 0 36px;font-size:14px;line-height:1.6}.pasos li{margin-bottom:8px}.pasos code{overflow-wrap:anywhere}
 .descargas a:hover{border-color:var(--accent)}
 .cambios{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:12px;padding:10px 16px;margin-bottom:14px;font-size:14px}
 .cambios p{margin:0}
@@ -1485,8 +1500,8 @@ def cambios_desde(con, corte):
     Devuelve un dict con:
       cambios: lista de (disco, clase, mejor_antes, mejor_ahora); la clase es «barato»,
         «vuelve», «agotado» o «caro»; mejor_antes es el mejor precio con stock que
-        había, y mejor_ahora una tupla (precio, tienda).
-      nuevas: lista de (disco, tienda, precio) de las ediciones que han aparecido
+        había, y mejor_ahora una tupla (precio, tienda, url).
+      nuevas: lista de (disco, tienda, precio, url) de las ediciones que han aparecido
         desde entonces (con stock).
 
     No cuentan las ediciones descartadas ni las tiendas apagadas, ni los discos
@@ -1499,11 +1514,11 @@ def cambios_desde(con, corte):
     # anterior al corte (lo que se sabía entonces) y la última (lo que hay ahora).
     ofertas = {}
     for r in con.execute(
-            "SELECT o.id AS oid, o.disco_id, o.tienda, o.descartada, p.fecha, p.precio, p.en_stock "
+            "SELECT o.id AS oid, o.disco_id, o.tienda, o.url, o.descartada, p.fecha, p.precio, p.en_stock "
             "FROM ofertas o JOIN precios p ON p.oferta_id = o.id ORDER BY o.id, p.fecha, p.rowid"):
         e = ofertas.get(r["oid"])
         if e is None:
-            ofertas[r["oid"]] = e = {"disco_id": r["disco_id"], "tienda": r["tienda"],
+            ofertas[r["oid"]] = e = {"disco_id": r["disco_id"], "tienda": r["tienda"], "url": r["url"],
                                      "descartada": r["descartada"], "primera": r["fecha"],
                                      "antes": None, "ahora": None}
         if r["fecha"] < corte:
@@ -1521,7 +1536,7 @@ def cambios_desde(con, corte):
             continue
         en_stock_antes = [e["antes"][0] for e in lote if e["antes"] and e["antes"][1]]
         agotadas_conocidas = any(e["antes"] and not e["antes"][1] for e in lote)
-        en_stock_ahora = [(e["ahora"][0], e["tienda"]) for e in lote if e["ahora"][1]]
+        en_stock_ahora = [(e["ahora"][0], e["tienda"], e["url"]) for e in lote if e["ahora"][1]]
         mejor_antes = min(en_stock_antes) if en_stock_antes else None
         mejor_ahora = min(en_stock_ahora) if en_stock_ahora else None
         if mejor_ahora is not None and mejor_antes is None and agotadas_conocidas:
@@ -1535,7 +1550,7 @@ def cambios_desde(con, corte):
                             mejor_antes, mejor_ahora))
         for e in lote:
             if e["primera"] >= corte and e["ahora"][1]:
-                nuevas.append((disco, e["tienda"], e["ahora"][0]))
+                nuevas.append((disco, e["tienda"], e["ahora"][0], e["url"]))
     orden = {"barato": 0, "vuelve": 1, "agotado": 2, "caro": 3}
     cambios.sort(key=lambda c: (orden[c[1]], c[0]["artista"].casefold(), c[0]["titulo"].casefold()))
     nuevas.sort(key=lambda n: (n[0]["artista"].casefold(), n[0]["titulo"].casefold(), n[1]))
@@ -1545,6 +1560,24 @@ def cambios_desde(con, corte):
 def _cuenta(n, uno, varios):
     """1 -> '1 disco más barato'; 3 -> '3 discos más baratos'."""
     return f"{n} {uno}" if n == 1 else f"{n} {varios}"
+
+
+def resumen_cambios(c):
+    """«2 discos más baratos, 1 edición nueva», a partir de lo que da cambios_desde."""
+    n = {clase: sum(1 for x in c["cambios"] if x[1] == clase)
+         for clase in ("barato", "vuelve", "agotado", "caro")}
+    partes = []
+    if n["barato"]:
+        partes.append(_cuenta(n["barato"], "disco más barato", "discos más baratos"))
+    if n["vuelve"]:
+        partes.append(_cuenta(n["vuelve"], "disco vuelve a tener stock", "discos vuelven a tener stock"))
+    if n["agotado"]:
+        partes.append(_cuenta(n["agotado"], "disco se ha agotado", "discos se han agotado"))
+    if n["caro"]:
+        partes.append(_cuenta(n["caro"], "disco más caro", "discos más caros"))
+    if c["nuevas"]:
+        partes.append(_cuenta(len(c["nuevas"]), "edición nueva", "ediciones nuevas"))
+    return ", ".join(partes)
 
 
 def caja_cambios(con, visita=None):
@@ -1568,19 +1601,6 @@ def caja_cambios(con, visita=None):
     c = cambios_desde(con, corte)
     if not c["cambios"] and not c["nuevas"]:
         return ""
-    n = {clase: sum(1 for x in c["cambios"] if x[1] == clase)
-         for clase in ("barato", "vuelve", "agotado", "caro")}
-    partes = []
-    if n["barato"]:
-        partes.append(_cuenta(n["barato"], "disco más barato", "discos más baratos"))
-    if n["vuelve"]:
-        partes.append(_cuenta(n["vuelve"], "disco vuelve a tener stock", "discos vuelven a tener stock"))
-    if n["agotado"]:
-        partes.append(_cuenta(n["agotado"], "disco se ha agotado", "discos se han agotado"))
-    if n["caro"]:
-        partes.append(_cuenta(n["caro"], "disco más caro", "discos más caros"))
-    if c["nuevas"]:
-        partes.append(_cuenta(len(c["nuevas"]), "edición nueva", "ediciones nuevas"))
     inicio = "Cambios de hoy: " if primera else f"Cambios desde tu última visita ({cuando_txt(corte)}): "
     items = []
     for disco, clase, antes, ahora in c["cambios"]:
@@ -1592,7 +1612,7 @@ def caja_cambios(con, visita=None):
             items.append(f"{enlace}: vuelve a tener stock desde {euros(ahora[0])} en {enlace_tienda(ahora[1])}")
         else:
             items.append(f"{enlace}: se ha agotado")
-    for disco, tienda, precio in c["nuevas"]:
+    for disco, tienda, precio, _ in c["nuevas"]:
         nombre = f"{disco['artista']} – {disco['titulo']}"
         items.append(f"<a href='#d{disco['id']}'>{escape(nombre)}</a>: edición nueva en "
                      f"{enlace_tienda(tienda)} ({euros(precio)})")
@@ -1600,8 +1620,70 @@ def caja_cambios(con, visita=None):
         sobran = len(items) - MAX_CAMBIOS_LISTA
         items = items[:MAX_CAMBIOS_LISTA] + [f"… y {sobran} cambio{'s' if sobran != 1 else ''} más."]
     lista = "".join(f"<li>{i}</li>" for i in items)
-    return (f"<div class='cambios'><p>{escape(inicio)}{escape(', '.join(partes))}.</p>"
+    return (f"<div class='cambios'><p>{escape(inicio)}{escape(resumen_cambios(c))}.</p>"
             f"<details><summary>Ver la lista de cambios</summary><ul>{lista}</ul></details></div>")
+
+
+APARTADOS_MENSAJE = (("barato", "📉 Más baratos"), ("vuelve", "🔄 Vuelven a tener stock"), ("agotado", "❌ Agotados"),
+                     ("caro", "📈 Más caros"))
+
+
+def mensaje_cambios(c, corte):
+    """Los cambios (de cambios_desde) para Telegram: las mismas cuentas que la caja de la web y la
+    lista entera, por apartados. Cada disco enlaza con la oferta en su tienda. Devuelve las líneas."""
+    def nombre(disco, url=""):
+        texto = escape(f"{disco['artista']} – {disco['titulo']}")
+        return f'<a href="{escape(url)}">{texto}</a>' if url.startswith(("http://", "https://")) else f"<b>{texto}</b>"
+
+    titulo = f"💿 <b>CD Tracker</b> · cambios desde {cuando_txt(corte)}"
+    if not c["cambios"] and not c["nuevas"]:
+        return [titulo, "", "Sin cambios."]
+    lineas = [titulo, resumen_cambios(c) + "."]
+    for clase, apartado in APARTADOS_MENSAJE:
+        lote = [x for x in c["cambios"] if x[1] == clase]
+        if lote:
+            lineas += ["", f"<b>{apartado}</b>"]
+        for disco, _, antes, ahora in lote:
+            if clase == "agotado":
+                lineas.append(f"• {nombre(disco)} (costaba {euros(antes)})")
+            elif clase == "vuelve":
+                lineas.append(f"• {nombre(disco, ahora[2])}: desde {euros(ahora[0])} en {escape(ahora[1])}")
+            else:
+                lineas.append(f"• {nombre(disco, ahora[2])}: de {euros(antes)} a {euros(ahora[0])} en {escape(ahora[1])}")
+    if c["nuevas"]:
+        lineas += ["", "<b>🆕 Ediciones nuevas</b>"]
+        lineas += [f"• {nombre(disco, url)}: {euros(precio)} en {escape(tienda)}" for disco, tienda, precio, url in c["nuevas"]]
+    return lineas
+
+
+def de_noche(ahora=None):
+    """De 23:00 a 9:00 los mensajes llegan sin sonido: la actualización suele ser de madrugada."""
+    hora = (ahora or datetime.now()).hour
+    return hora >= 23 or hora < 9
+
+
+def mandar_cambios():
+    """El mensaje diario: lo que ha cambiado desde el anterior. Si no se puede enviar, no se da por
+    contado y esos cambios van en el del día siguiente. Nunca lanza: lo que falle, al registro."""
+    try:
+        con = db.conectar()
+        try:
+            chat = telegram.enlazado(con)
+            if not chat:
+                return
+            hasta = db.ahora()
+            cambios = cambios_desde(con, chat["hasta"])
+        finally:
+            con.close()   # enviar puede tardar: que no quede la base abierta mientras
+        telegram.enviar(chat["chat"], mensaje_cambios(cambios, chat["hasta"]), silencio=de_noche())
+        con = db.conectar()
+        try:
+            telegram.apuntar_enviado(con, hasta)
+        finally:
+            con.close()
+        registro.log.info("Cambios enviados por Telegram: %s", resumen_cambios(cambios) or "ninguno")
+    except Exception as e:
+        registro.log.warning("No se pudo enviar el mensaje de Telegram: %s. Sus cambios irán en el siguiente", e)
 
 
 EJEMPLOS = (("Television", "Marquee Moon"), ("The Cure", "Disintegration"), ("Paco de Lucía", "Almoraima"))
@@ -1839,6 +1921,7 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
     hace = (f"<time datetime='{escape(ult)}' title='{escape(ult.replace('T', ' '))}'>{fresco}</time>" if ult else "nunca")
     h.append(f"<div class='abajo'>{lista_sin_resultados(con)}<div class='utiles'>"
              f"<span class='actualizacion'>Actualizado: {hace}</span>"
+             "<a class='subir' href='/telegram' title='Recibir cada día los cambios por Telegram'>Telegram</a>"
              "<a class='subir' href='#' title='Volver arriba' "
              "onclick=\"window.scrollTo({top:0,behavior:'smooth'});return false\">↑ Subir</a></div></div>")
     if discos:
@@ -2219,6 +2302,67 @@ def pagina_exportar(con):
     return _pagina_simple(cuerpo, titulo="CD Tracker · Exportar")
 
 
+def _boton_telegram(accion, texto, clase=""):
+    return (f"<form method='post' action='/telegram'><input type='hidden' name='accion' value='{accion}'>"
+            f"<button class='{clase}'>{texto}</button></form>")
+
+
+def pagina_telegram(con, mensaje=""):
+    """Los tres estados del aviso por Telegram: sin bot, con bot sin enlazar, y enlazado."""
+    h = ["<h2>Telegram</h2>", "<p class='vacio'>Un mensaje al día, al acabar la actualización automática, con todo "
+         "lo que ha cambiado: discos más baratos o más caros, los que vuelven o se agotan y las ediciones nuevas.</p>"]
+    if mensaje:
+        h.append(caja_mensaje(mensaje, "msg"))
+    hora = os.environ.get("CDTRACKER_ACTUALIZAR_A", "").strip()
+    chat = telegram.enlazado(con)
+    if not telegram.token():
+        h.append("<ol class='pasos'><li>En Telegram, abre <a href='https://t.me/BotFather' target='_blank' rel='noopener'>@BotFather</a> "
+                 "y mándale <code>/newbot</code>. Te pedirá un nombre (por ejemplo, <i>CD Tracker</i>) y un usuario que acabe en <i>bot</i>.</li>"
+                 "<li>Te dará un <b>token</b>, parecido a <code>123456789:AAE…</code>. Cópialo: es una contraseña, no lo compartas.</li>"
+                 f"<li>Pégalo en un archivo de texto llamado <code>telegram_token.txt</code> y guárdalo en la carpeta de tus datos, "
+                 f"junto a <code>cdtracker.db</code> (<code>{escape(str(telegram.ruta_token()))}</code>; en el NAS, la carpeta <code>datos</code>).</li>"
+                 "<li>Vuelve aquí y recarga la página. No hace falta reiniciar nada.</li></ol>")
+    elif chat:
+        h.append(f"<p class='vacio'>✓ Conectado con <b>{escape(chat['nombre'])}</b>. El próximo mensaje contará los cambios "
+                 f"desde {cuando_txt(chat['hasta'])}.</p><div class='descargas'>"
+                 f"{_boton_telegram('prueba', 'Enviar prueba', 'primario')}{_boton_telegram('desconectar', 'Desconectar')}</div>")
+        if not hora:
+            h.append("<p class='vacio'>⚠ La actualización automática está desactivada, así que no se enviará nada: el mensaje "
+                     "sale al acabar esa actualización (<code>CDTRACKER_ACTUALIZAR_A</code>).</p>")
+    else:
+        try:
+            bot = telegram.nombre_bot()
+        except telegram.ErrorTelegram as e:
+            h.append(f"<p class='vacio'>⚠ No se puede usar el bot: {escape(str(e))}. Revisa "
+                     f"<code>{escape(str(telegram.ruta_token()))}</code> y recarga la página.</p>")
+        else:
+            h.append(f"<ol class='pasos'><li>Abre <a href='https://t.me/{escape(bot)}?start={telegram.codigo()}' target='_blank' "
+                     f"rel='noopener'>@{escape(bot)}</a> y pulsa <b>Iniciar</b>. (O mándale este código: <code>{telegram.codigo()}</code>)</li>"
+                     "<li>Vuelve aquí y pulsa <b>Conectar</b>.</li></ol>"
+                     f"<div class='descargas'>{_boton_telegram('conectar', 'Conectar', 'primario')}</div>")
+    return _pagina_simple("".join(h), titulo="CD Tracker · Telegram")
+
+
+def accion_telegram(con, accion):
+    """Lo que hacen los botones de /telegram. Devuelve el mensaje para la página."""
+    try:
+        if accion == "conectar":
+            nombre = telegram.enlazar(con, datetime.now().replace(hour=0, minute=0, second=0).isoformat(timespec="seconds"))
+            return (f"Conectado con {nombre}. Prueba a enviar un mensaje." if nombre
+                    else "Aún no ha llegado tu código. Abre el bot con el enlace, pulsa «Iniciar» y vuelve a probar.")
+        if accion == "desconectar":
+            telegram.desenlazar(con)
+            return "Desconectado: ya no se enviarán mensajes."
+        chat = telegram.enlazado(con)
+        if accion == "prueba" and chat:
+            lineas = mensaje_cambios(cambios_desde(con, chat["hasta"]), chat["hasta"])
+            telegram.enviar(chat["chat"], ["<i>Mensaje de prueba</i>", *lineas], reintentos=())
+            return "Prueba enviada: mira Telegram."
+    except telegram.ErrorTelegram as e:
+        return f"No ha funcionado: {e}."
+    return ""
+
+
 class Servidor(ThreadingHTTPServer):
     def handle_error(self, request, client_address):
         """Un fallo al atender una página va al registro (con el número de ficheros abiertos), no solo a la consola."""
@@ -2305,10 +2449,10 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(datos)
 
-    def _volver(self, mensaje="", disco_id=None):
+    def _volver(self, mensaje="", disco_id=None, pagina="/"):
         self.send_response(303)
         # Con disco_id se vuelve a ese disco en la página, no arriba del todo
-        self.send_header("Location", "/" + ("?msg=" + urllib.parse.quote(mensaje) if mensaje else "")
+        self.send_header("Location", pagina + ("?msg=" + urllib.parse.quote(mensaje) if mensaje else "")
                          + (f"#d{disco_id}" if disco_id else ""))
         self.end_headers()
 
@@ -2350,6 +2494,12 @@ class Handler(BaseHTTPRequestHandler):
             if html is None:
                 return self._html(_pagina_simple("<p class='vacio'>Ese disco ya no está en tu lista.</p>", titulo="CD Tracker"), 404)
             return self._html(html)
+        if u.path == "/telegram":
+            con = db.conectar()
+            try:
+                return self._html(pagina_telegram(con, q.get("msg", [""])[0]))
+            finally:
+                con.close()
         if u.path == "/exportar":
             con = db.conectar()
             try:
@@ -2461,6 +2611,8 @@ class Handler(BaseHTTPRequestHandler):
                         actualizador.pedir(ids, nuevo=True)
             elif self.path == "/tienda_vista" and f.get("tienda"):
                 salud.dar_por_vista(con, f["tienda"])
+            elif self.path == "/telegram":
+                return self._volver(accion_telegram(con, f.get("accion")), pagina="/telegram")
             elif self.path == "/actualizar":
                 actualizador.pedir(int(f["id"]) if f.get("id") else None)
             elif self.path == "/parar":
@@ -2631,7 +2783,7 @@ def actualizacion_diaria(hora, accion=None):
     """Lanza cada día, a la hora indicada ('09:00'), una actualización de todos los
     discos, como si se pulsara «Actualizar» (o, con accion, lo que se pida).
     Para equipos encendidos siempre (un NAS)."""
-    accion = accion or actualizador.pedir
+    accion = accion or actualizador.pedir_diaria
     from datetime import datetime
     h, m = (int(x) for x in hora.split(":"))
     hecha = None   # fecha de la última actualización lanzada

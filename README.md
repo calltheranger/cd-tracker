@@ -8,7 +8,7 @@ Para cada disco te muestra en qué tiendas está, qué edición es, cuánto cues
 
 *Así se ve un disco en CD Tracker: arriba el precio más barato, y debajo las tiendas que lo tienen, con su edición y su precio. Las ediciones agotadas salen en gris.*
 
-- **Es privado:** funciona solo en tu ordenador. No hay que crear ninguna cuenta y tus discos no se envían a ningún sitio (solo se consultan las webs de las tiendas).
+- **Es privado:** funciona solo en tu ordenador. No hay que crear ninguna cuenta y tus discos no se envían a ningún sitio (solo se consultan las webs de las tiendas), salvo que tú actives el mensaje diario por Telegram.
 - **Es gratis** y no necesita instalar nada más que Python, un programa gratuito.
 - **Es respetuoso con las tiendas:** las visita con calma (como mínimo 2 segundos entre visitas a cada tienda) y respeta lo que cada una permite.
 
@@ -125,6 +125,17 @@ Encima de la lista sale una línea con lo que ha cambiado desde la última vez q
 
 Si tienes CD Tracker siempre encendido (p. ej. en un NAS, con la actualización automática de la noche), al abrirlo por la mañana la línea te resume lo que ha cambiado mientras no mirabas.
 
+### Mensaje diario por Telegram (opcional)
+
+Si tienes la actualización automática activada (ver el apartado 7), CD Tracker puede mandarte **un mensaje al día por Telegram**, al acabar, con todos los cambios desde el mensaje anterior. Cada disco enlaza con la oferta en su tienda. De 23:00 a 9:00 llega sin sonido, y si no ha cambiado nada, lo dice.
+
+Pulsa **Telegram**, al final de la página, y sigue los pasos:
+1. En Telegram, escribe a **@BotFather**, mándale `/newbot` y sigue sus instrucciones para crear tu bot. Es gratis.
+2. Pega el **token** que te da en un archivo llamado `telegram_token.txt`, junto a `cdtracker.db` (en el NAS, en la carpeta `datos`). Es personal: no lo compartas.
+3. Recarga la página, abre tu bot con el enlace, pulsa **Iniciar** y, de vuelta en CD Tracker, **Conectar**.
+
+Con **Enviar prueba** ves al momento cómo queda. Si un día no se puede enviar, sus cambios van en el mensaje del día siguiente. El contenido de los mensajes pasa por los servidores de Telegram.
+
 ### Elegir en qué tiendas buscar
 
 Pulsa **«Buscar en 114 de 114 tiendas»** para ver la lista de tiendas, con su ciudad y un enlace **↗** a su web. Desmarca las que no te interesen y pulsa **Guardar**: dejarán de buscarse y de mostrarse. Si vuelves a marcar una, se busca en ella enseguida.
@@ -174,7 +185,7 @@ Si tienes una lista larga, en vez de añadirlos uno a uno puedes importarlos des
 
 ### Copias de seguridad
 
-Cada noche, antes de renovar los inventarios y actualizar, CD Tracker guarda una copia de tus datos en la carpeta `copias`, junto a `cdtracker.db` (en el NAS, `datos/copias`), y conserva las **7 últimas**, una por día. Si un día no estaba encendido a esa hora, la hace al arrancar. Llevan tus discos, los precios con todo su historial y los ajustes. No llevan las portadas ni los inventarios de Discogs (se vuelven a descargar solos), ni tu `discogs_token.txt`: guárdalo aparte.
+Cada noche, antes de renovar los inventarios y actualizar, CD Tracker guarda una copia de tus datos en la carpeta `copias`, junto a `cdtracker.db` (en el NAS, `datos/copias`), y conserva las **7 últimas**, una por día. Si un día no estaba encendido a esa hora, la hace al arrancar. Llevan tus discos, los precios con todo su historial y los ajustes. No llevan las portadas ni los inventarios de Discogs (se vuelven a descargar solos), ni tu `discogs_token.txt` o `telegram_token.txt`: guárdalos aparte.
 
 **Para restaurar una copia:**
 1. Para CD Tracker (en el NAS, detén el proyecto en la aplicación Docker).

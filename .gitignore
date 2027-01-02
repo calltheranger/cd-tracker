@@ -3,6 +3,7 @@ cdtracker.db
 cdtracker.db-journal
 discos.txt
 discogs_token.txt
+telegram_token.txt
 portadas/
 copias/
 *.log

@@ -111,6 +111,9 @@ CREATE TABLE IF NOT EXISTS rym (artista TEXT PRIMARY KEY, url TEXT, mirado TEXT 
 -- en fecha; vacias y fallidas: actualizaciones completas seguidas sin encontrar nada o sin responder.
 CREATE TABLE IF NOT EXISTS salud_tiendas (tienda TEXT PRIMARY KEY, discos TEXT NOT NULL, fecha TEXT NOT NULL,
                                           vacias INTEGER NOT NULL, fallidas INTEGER NOT NULL);
+-- Chat de Telegram enlazado (ver telegram.py), como mucho uno. bot: el id del bot; hasta: hasta cuándo se han
+-- contado ya los cambios (los del siguiente mensaje son los de después).
+CREATE TABLE IF NOT EXISTS telegram (bot TEXT PRIMARY KEY, chat TEXT NOT NULL, nombre TEXT NOT NULL, hasta TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS tiendas_apagadas (   -- tiendas en las que no buscar (se eligen en la web)
     tienda TEXT PRIMARY KEY
 );
