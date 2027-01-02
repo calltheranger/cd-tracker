@@ -244,7 +244,7 @@ class PruebasWeb(unittest.TestCase):
                        for v in (int(c[i:i + 2], 16) / 255 for i in (0, 2, 4)))
             return .2126 * r + .7152 * g + .0722 * b
         claro = web.CSS[web.CSS.index(":root{"):web.CSS.index("@media")]
-        for tema in (claro, web.OSCURO):
+        for tema in (claro, web.OSCURO, web.RETRO):
             color = dict(re.findall(r"--([\w-]+):(#[0-9a-f]+)", tema))
             for texto in ("muted", "off", "bad", "accent"):
                 for fondo in ("bg", "card"):
@@ -314,7 +314,17 @@ class PruebasWeb(unittest.TestCase):
         self.assertIn("id='tema'", html)
         self.assertIn(":root[data-tema=oscuro]{color-scheme:dark;--bg:#141416", html)
         self.assertIn(":root:not([data-tema=claro]){color-scheme:dark;--bg:#141416", html)
-        self.assertNotIn("@@OSCURO@@", html)
+        self.assertNotIn("@@", html)
+
+    def test_el_tema_retro_lleva_todos_los_colores_y_sus_fuentes(self):
+        def nombres(tema):
+            return set(re.findall(r"--([\w-]+):", tema))
+        self.assertEqual(nombres(web.RETRO), nombres(web.OSCURO))   # si falta uno, sale el del claro o el oscuro
+        self.assertIn(f":root[data-tema=retro]{{{web.RETRO}}}", web.CSS)
+        for ruta in re.findall(r"url\((/fuentes/[^)]+)\)", web.CSS):
+            archivo, tipo = web.ICONOS[ruta]
+            self.assertEqual(tipo, "font/woff2")
+            self.assertEqual(archivo.read_bytes()[:4], b"wOF2")
 
     def test_conmutador_de_vista_detallada_y_compacta(self):
         # Dos iconos en lugar del «Contraer ›»: se ven las dos opciones y cuál está puesta

@@ -491,30 +491,40 @@ LOGO = (
 # partir de estos). favicon.svg sale del mismo dibujo; .ico y .png se generaron
 # una vez con Pillow y están en iconos/.
 CARPETA_ICONOS = Path(__file__).resolve().parent / "iconos"
+CARPETA_FUENTES = Path(__file__).resolve().parent / "fuentes"   # las del tema retro (licencia OFL, al lado de cada una)
 ICONOS = {
     "/favicon.ico": ("favicon.ico", "image/x-icon"),
     "/iconos/favicon.svg": (None, "image/svg+xml"),
     "/iconos/icono-180.png": ("icono-180.png", "image/png"),
     "/iconos/icono-512.png": ("icono-512.png", "image/png"),
+    "/fuentes/righteous.woff2": (CARPETA_FUENTES / "righteous.woff2", "font/woff2"),
+    "/fuentes/nunito.woff2": (CARPETA_FUENTES / "nunito.woff2", "font/woff2"),
 }
 FAVICON_SVG = (LOGO.replace(" class='logo'", " xmlns='http://www.w3.org/2000/svg'")
                .replace(" aria-hidden='true'", "").replace(" fill='var(--bg)'", " fill='none'"))
-# Tema claro/oscuro: lo elegido se recuerda en el navegador; sin elegir, se sigue al sistema.
+# Tema claro, oscuro o retro: lo elegido se recuerda en el navegador; sin elegir, se sigue al sistema.
+# El botón va dando la vuelta (el del sistema, el contrario, el retro) y enseña el que viene: así, del
+# retro se vuelve siempre de un toque al diseño de cada día.
 # Va en la cabecera para que no parpadee el tema equivocado al cargar.
 JS_TEMA = """
 (function () {
   var raiz = document.documentElement, sistema = window.matchMedia('(prefers-color-scheme: dark)');
-  try { var t = localStorage.getItem('tema'); if (t === 'claro' || t === 'oscuro') raiz.dataset.tema = t; } catch (e) {}
-  function oscuro() { return raiz.dataset.tema ? raiz.dataset.tema === 'oscuro' : sistema.matches; }
+  var DIBUJO = { claro: '☀', oscuro: '☾', retro: '✿' };
+  var NOMBRE = { claro: 'tema claro', oscuro: 'tema oscuro', retro: 'diseño retro' };
+  try { var t = localStorage.getItem('tema'); if (DIBUJO.hasOwnProperty(t)) raiz.dataset.tema = t; } catch (e) {}
+  function siguiente() {
+    var vuelta = sistema.matches ? ['oscuro', 'claro', 'retro'] : ['claro', 'oscuro', 'retro'];
+    return vuelta[(vuelta.indexOf(raiz.dataset.tema || vuelta[0]) + 1) % 3];
+  }
   function pintar() {
-    var b = document.getElementById('tema');
+    var b = document.getElementById('tema'), s = siguiente();
     if (!b) return;
-    b.textContent = oscuro() ? '☀' : '☾';
-    b.title = oscuro() ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro';
+    b.textContent = DIBUJO[s];
+    b.title = 'Cambiar a ' + NOMBRE[s];
     b.setAttribute('aria-label', b.title);
   }
   window.cambiarTema = function () {
-    var nuevo = oscuro() ? 'claro' : 'oscuro';
+    var nuevo = siguiente();
     raiz.dataset.tema = nuevo;
     try { localStorage.setItem('tema', nuevo); } catch (e) {}
     pintar();
@@ -555,6 +565,27 @@ LINKS_ICONOS = ("<link rel='icon' href='/favicon.ico' sizes='48x48'>"
 OSCURO = ("color-scheme:dark;--bg:#141416;--card:#1e1e21;--ink:#ececee;--muted:#9a9aa0;--line:#2e2e33;--accent:#8fb3ec;"
           "--ok:#6fd3a0;--bad:#f0877e;--ok-bg:#163326;--warn:#f0b866;--warn-bg:#3a2a10;--mejor:rgba(143,179,236,.10);--off:#95959c;"
           "--ini-s:15%;--ini-fondo:21%;--ini-tinta:79%;--seg:#26262b;--seg-act:#3c3c44")
+
+# Tema retro, años setenta: crema, naranja y marrón, con franjas arriba y letra redonda. Solo cambia el
+# aspecto: los tamaños y la colocación son los de siempre. Va al final de la hoja, para ganar a lo demás.
+RETRO = ("color-scheme:light;--bg:#f6e7c8;--card:#fff7e6;--ink:#4a2415;--muted:#7a4f38;--line:#e8cf9c;--accent:#a83c1a;"
+         "--ok:#3d6420;--bad:#a80f35;--ok-bg:#e3e6b4;--warn:#7d4300;--warn-bg:#fbdc96;--mejor:#fae0a4;--off:#7d5640;"
+         "--ini-s:36%;--ini-fondo:76%;--ini-tinta:24%;--seg:#edd5a2;--seg-act:#fff7e6")
+CSS_RETRO = """
+@font-face{font-family:Righteous;src:url(/fuentes/righteous.woff2) format('woff2');font-display:swap}
+@font-face{font-family:Nunito;src:url(/fuentes/nunito.woff2) format('woff2');font-weight:200 900;font-display:swap}
+:root[data-tema=retro]{@@RETRO@@}
+[data-tema=retro] body{font-family:Nunito,ui-rounded,system-ui,sans-serif;font-weight:500}
+[data-tema=retro] body::before{content:"";display:block;height:24px;background:linear-gradient(#4a2415 25%,#b5431f 25% 50%,#e07b28 50% 75%,#edb13b 75%)}
+[data-tema=retro] :is(h1,h2,.cab .art,.mejor .p,.cifra .p){font-family:Righteous,Nunito,sans-serif;font-weight:400;letter-spacing:0}
+[data-tema=retro] h1{color:var(--accent)}
+[data-tema=retro] .mejor .p{color:var(--accent)}[data-tema=retro] .disco.sin-stock .mejor .p{color:var(--bad)}
+[data-tema=retro] :is(.disco,.anadir,.cambios,.cifra,.cambios-precio,.progreso,.grafico,.sin-res ul){border-radius:18px}
+[data-tema=retro] .cambios{border-left-width:1px}[data-tema=retro] input[type=checkbox]{accent-color:var(--accent)}
+[data-tema=retro] .portada{border-radius:12px}
+[data-tema=retro] :is(.acciones button,.anadir input,.anadir form>button,.buscar input,.buscar-en>summary,.descargas a,.descargas button,.abajo a.icono){border-radius:99px}
+[data-tema=retro] .seg,[data-tema=retro] .seg :is(a,.activo,button){border-radius:99px}
+"""
 
 CSS = """
 :root{color-scheme:light;--bg:#f6f5f2;--card:#fff;--ink:#1d1d1f;--muted:#6b6b70;--line:#e4e2dd;--accent:#2f5d9e;
@@ -933,7 +964,7 @@ header{gap:4px}h1{font-size:17px;gap:4px}h1 .logo{width:20px;height:20px}.accion
 .acciones button{padding:5px 6px;font-size:14px;min-width:34px;min-height:36px}
 }
 @media(max-width:350px){h1{font-size:15px}h1 .logo{display:none}}
-""".replace("@@OSCURO@@", OSCURO)
+""".replace("@@OSCURO@@", OSCURO) + CSS_RETRO.replace("@@RETRO@@", RETRO)
 # Chevrones finos (hacia la derecha: cerrado; hacia abajo: abierto), como los de los bloques de Claude
 CHEVRON_DER = ("<svg viewBox='0 0 16 16' width='12' height='12' aria-hidden='true'><path d='M6 3.5 10.5 8 6 12.5' fill='none' "
                "stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/></svg>")

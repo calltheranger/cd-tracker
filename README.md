@@ -119,6 +119,10 @@ Haz clic en el **nombre del artista** para abrir su página en Rate Your Music (
 - **Mostrar / Ocultar agotados:** enseña u oculta las ediciones que ya no tienen stock.
 - Haz clic en el **nombre de una tienda** (en la columna «Tienda») para ver solo los discos que tiene. También sirve la **cuenta** de cada tienda en el panel **Tiendas**: si pone «5/10», al pulsarla ves esos 5 discos. Encima de la lista sale qué tienda estás viendo y **«✕ Ver todas»** para volver. CD Tracker recuerda el filtro hasta que lo quitas.
 
+### Tema claro, oscuro o retro
+
+El primer botón de arriba cambia el aspecto: **claro** (☀), **oscuro** (☾) y **retro** (✿), al estilo de los años setenta. El dibujo es el del tema al que pasas al pulsarlo. Cada navegador recuerda el suyo; mientras no elijas, sigue al sistema. Desde el retro, un toque te devuelve al diseño normal. Las fuentes del retro ([Righteous](fuentes/righteous-OFL.txt) y [Nunito](fuentes/nunito-OFL.txt)) son libres, con licencia OFL, y van incluidas.
+
 ### Qué ha cambiado desde tu última visita
 
 Encima de la lista sale una línea con lo que ha cambiado desde la última vez que abriste CD Tracker (o, la primera vez, desde el principio del día): **discos más baratos**, discos que **vuelven a tener stock**, discos que **se han agotado**, discos **más caros** y **ediciones nuevas** que han aparecido en las tiendas. Solo se ve cuando hay algo que contar. Al pulsar **«Ver la lista de cambios»** se despliega uno a uno, con enlaces que llevan a cada disco.
