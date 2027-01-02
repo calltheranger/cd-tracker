@@ -102,6 +102,10 @@ Si una tienda tiene varios ejemplares del mismo disco, sale solo el más barato,
 
 Haz clic en el **título de un disco** para abrir su página: cuánto cuesta ahora, **el precio más bajo que ha tenido** (dónde y cuándo), un gráfico con la evolución de su mejor precio y la lista de cambios. El historial empieza el día que añadiste el disco.
 
+### Página del artista en Rate Your Music
+
+Haz clic en el **nombre del artista** para abrir su página en Rate Your Music (RYM). CD Tracker averigua la dirección en MusicBrainz, en segundo plano, al poco de añadir el disco. Mientras no la tenga, o si MusicBrainz no la conoce, el enlace abre la búsqueda de ese artista en RYM.
+
 ### Botones de cada disco
 
 - **↻** busca de nuevo solo ese disco.

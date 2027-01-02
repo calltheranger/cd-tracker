@@ -5,6 +5,7 @@ identificable. Toda la app pasa por `pedir`, así el límite se respeta aunque
 varias cosas consulten a la vez (actualización de portadas y búsqueda web).
 """
 import json
+import re
 import threading
 import time
 import urllib.error
@@ -125,6 +126,26 @@ def candidato_claro(candidatos):
     if any(c is not claros[0] and normalizar(c["nombre"]) == nombre for c in candidatos):
         return None
     return claros[0]
+
+
+_RYM = re.compile(r"https?://(?:www\.)?rateyourmusic\.com/artist/([^\s/?#'\"<>]+)/?", re.I)
+
+
+def artista_del_album(mbid):
+    """Id del artista de un álbum ('release group'); el primero, si son varios. O None."""
+    creditos = pedir(f"release-group/{mbid}", {"inc": "artist-credits"}).get("artist-credit") or []
+    return next((c["artist"]["id"] for c in creditos if (c.get("artist") or {}).get("id")), None)
+
+
+def enlace_rym(mbid):
+    """Página del artista en Rate Your Music según MusicBrainz, o None si no la tiene apuntada.
+    No se puede deducir del nombre: RYM usa unas veces guiones («the-cure») y otras guiones
+    bajos («ac_dc»), y numera los artistas que se llaman igual."""
+    for r in pedir(f"artist/{mbid}", {"inc": "url-rels"}).get("relations") or []:
+        encontrado = _RYM.fullmatch((r.get("url") or {}).get("resource") or "")
+        if encontrado and not r.get("ended"):
+            return f"https://rateyourmusic.com/artist/{encontrado[1]}"
+    return None
 
 
 def artista(mbid):

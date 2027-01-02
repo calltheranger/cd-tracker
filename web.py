@@ -21,6 +21,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import db
 import musicbrainz
+import portadas
 import registro
 from cdtracker import actualizar, agrupar_errores, duracion_txt, tiendas_sin_buscar
 from tiendas import CIUDADES, TIENDAS, WEBS, normalizar
@@ -692,8 +693,8 @@ font-size:14px;margin:-6px 2px 14px}
 /* Con la lista filtrada por una tienda: cuál es, cuántos discos tiene y cómo quitar el filtro */
 .solo-tienda{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;margin:0 2px 12px;padding:8px 14px;border-radius:10px;background:var(--mejor);font-size:14px}
 .solo-tienda a{margin-left:auto;white-space:nowrap;padding:3px 0}
-a.tienda{white-space:nowrap}a.tienda,a.historial{color:inherit;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
-a.tienda:hover,a.historial:hover{color:var(--accent);text-decoration-color:currentColor}
+a.tienda{white-space:nowrap}a.tienda,a.historial,a.rym{color:inherit;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+a.tienda:hover,a.historial:hover,a.rym:hover{color:var(--accent);text-decoration-color:currentColor}
 [hidden]{display:none!important}
 /* La chapa «Discogs», reducida a un iconito con forma de disco: el texto se esconde
    (font-size:0), ::after pinta el símbolo y el title del span sigue explicando
@@ -1175,6 +1176,17 @@ def enlace_tienda(nombre):
         return escape(nombre) + marca
     return (f"<a class='tienda' href='/?tienda={clave}' title='Ver solo los discos de {escape(nombre)}'>"
             f"{escape(nombre)}</a>{marca}")
+
+
+def enlace_rym(artista, enlaces):
+    """El nombre del artista, enlazado a su página de Rate Your Music; mientras no se
+    sepa cuál es (o si MusicBrainz no la tiene), a la búsqueda de artistas de RYM."""
+    url = enlaces.get(normalizar(artista), (None, None))[0]
+    aviso = "Ver el artista en Rate Your Music"
+    if not url:
+        url = "https://rateyourmusic.com/search?" + urllib.parse.urlencode({"searchterm": artista, "searchtype": "a"})
+        aviso = "Buscar el artista en Rate Your Music"
+    return f"<a class='rym' href='{escape(url)}' target='_blank' rel='noopener' title='{aviso}'>{escape(artista)}</a>"
 
 
 def mercado_discogs(d):
@@ -1687,6 +1699,7 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
         if not filas:
             h.append("<p class='vacio'>Ningún disco tiene resultados con estos filtros.</p>")
         h.append("<p class='vacio' id='buscar-nada' hidden>Ningún disco de ese artista con estos filtros.</p>")
+    rym = db.enlaces_rym(con)
     for d, visibles, m in filas:
         # La portada lleva al mercado de Discogs, que es donde el álbum se compra en
         # CD (ver mercado_discogs). El tooltip lo cuenta, y es único: la imagen no
@@ -1714,7 +1727,7 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
             comprar = "—"
         h.append(f"<section id='d{d['id']}' class='disco{' sin-stock' if sin_stock else ''}' "
                  f"data-artista='{escape(normalizar(d['artista']))}'><div class='cab'>{portada}"
-                 f"<div class='nombre'><span class='art'>{escape(d['artista'])}</span> "
+                 f"<div class='nombre'><span class='art'>{enlace_rym(d['artista'], rym)}</span> "
                  f"<span class='tit'><span class='guion'>– </span><a class='historial' href='/disco/{d['id']}' "
                  f"title='Ver el historial de precios'>{escape(d['titulo'])}</a></span>{anio}</div>"
                  f"<div class='mejor'><div class='p'>{comprar}</div>"
@@ -2065,7 +2078,7 @@ def pagina_disco(con, disco_id):
     portada = (f"<img class='portada' src='/portadas/{d['id']}.jpg?v={int(db.ruta_portada(d['id']).stat().st_mtime)}' alt=''>"
                if db.ruta_portada(d["id"]).exists() else "")
     anio = f" ({d['anio']})" if d["anio"] else ""
-    h = [f"<div class='ficha'>{portada}<div><h2>{escape(d['artista'])}</h2>"
+    h = [f"<div class='ficha'>{portada}<div><h2>{enlace_rym(d['artista'], db.enlaces_rym(con))}</h2>"
          f"<div class='sub'>{escape(d['titulo'])}{anio}</div></div></div>"]
     puntos, minimo, ahora = historial_mejor_precio(con, disco_id)
     if not minimo:
@@ -2400,6 +2413,59 @@ DISCOGS_CADA = 300          # segundos entre vueltas de búsqueda de enlaces pen
 DISCOGS_POR_VUELTA = 20     # como mucho por pasada (cada una cuesta una petición a Discogs)
 
 
+RYM_CADA = 60                # segundos entre vueltas
+RYM_POR_VUELTA = 20          # artistas por vuelta (hasta 3 peticiones a MusicBrainz cada uno)
+RYM_REINTENTO = timedelta(days=30)   # si MusicBrainz no tenía la página, cuándo volver a mirar
+
+
+def resolver_rym(con=None):
+    """Averigua en MusicBrainz la página de Rate Your Music de los artistas que aún no la
+    tienen guardada. Se llega al artista por su álbum, para no confundirlo con otro que se
+    llame igual; si el álbum no está, por el nombre, solo si no hay dudas. A RYM no se le pide
+    nada. Devuelve cuántas páginas nuevas ha guardado."""
+    propia = con is None
+    con = con or db.conectar()
+    try:
+        vistos, pendientes = db.enlaces_rym(con), {}
+        caduca = (datetime.now() - RYM_REINTENTO).isoformat()
+        for d in con.execute("SELECT artista, titulo, mbid FROM discos ORDER BY mbid IS NULL, id").fetchall():
+            clave = normalizar(d["artista"])
+            url, mirado = vistos.get(clave, (None, ""))
+            if clave and not url and mirado < caduca:
+                pendientes.setdefault(clave, d)
+        nuevos = 0
+        for clave, d in list(pendientes.items())[:RYM_POR_VUELTA]:
+            try:
+                album = d["mbid"] or portadas.id_album(d["artista"], d["titulo"])
+                artista = musicbrainz.artista_del_album(album) if album else None
+                if not artista:
+                    claro = musicbrainz.candidato_claro(musicbrainz.buscar_artistas(d["artista"]))
+                    artista = claro["mbid"] if claro else None
+                url = musicbrainz.enlace_rym(artista) if artista else None
+            except musicbrainz.ErrorMusicBrainz as e:
+                if e.codigo not in (400, 404):
+                    raise        # sin red o saturado: a la siguiente vuelta
+                url = None       # un id que ya no existe: que no frene a los demás
+            db.guardar_rym(con, clave, url)
+            nuevos += url is not None
+        return nuevos
+    finally:
+        if propia:
+            con.close()
+
+
+def rym_de_fondo():
+    """Como discogs_de_fondo, para las páginas de Rate Your Music."""
+    while True:
+        try:
+            nuevos = resolver_rym()
+            if nuevos:
+                registro.log.info("Enlaces de Rate Your Music nuevos: %d", nuevos)
+        except Exception as e:   # sin red, MusicBrainz cargado…: a la siguiente vuelta
+            registro.log.info("AVISO buscando enlaces de Rate Your Music: %s", e)
+        threading.Event().wait(RYM_CADA)
+
+
 def resolver_discogs(con=None):
     """Busca el enlace al mercado de Discogs de los discos que aún no lo tienen
     guardado: es lo que permite que la portada abra directamente el mercado del
@@ -2528,6 +2594,7 @@ def servir():
     # de «Búsquedas sin resultado»): se busca en segundo plano, una vez por disco,
     # y se queda guardado (el master del álbum o, si no tiene, su edición).
     threading.Thread(target=discogs_de_fondo, daemon=True).start()
+    threading.Thread(target=rym_de_fondo, daemon=True).start()   # y la página de cada artista en RYM
     pendientes = actualizador.pedir_refresco()   # los que no tienen copia (o es antigua), ya
     if pendientes:
         print(f"Inventarios de Discogs: revisando {pendientes} vendedores")

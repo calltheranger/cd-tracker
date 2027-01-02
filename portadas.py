@@ -50,6 +50,11 @@ def _musicbrainz(artista, titulo):
     return guardado[1]
 
 
+def id_album(artista, titulo):
+    """Id del álbum ('release group') en MusicBrainz, o None."""
+    return _musicbrainz(artista, titulo)[0]
+
+
 def _consultar_musicbrainz(artista, titulo):
     q = f"artist:{musicbrainz.frase(artista)} AND releasegroup:{musicbrainz.frase(titulo)}"
     datos = musicbrainz.pedir("release-group", {"query": q, "limit": 10})

@@ -104,6 +104,9 @@ CREATE TABLE IF NOT EXISTS precios (
     en_stock  INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_precios ON precios(oferta_id, fecha);
+-- Página de cada artista en Rate Your Music (ver web.resolver_rym). artista: el nombre normalizado;
+-- url es NULL si MusicBrainz no la tiene: se apunta cuándo se miró, para no preguntar cada vez.
+CREATE TABLE IF NOT EXISTS rym (artista TEXT PRIMARY KEY, url TEXT, mirado TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS tiendas_apagadas (   -- tiendas en las que no buscar (se eligen en la web)
     tienda TEXT PRIMARY KEY
 );
@@ -267,6 +270,16 @@ def marcar_busqueda_incompleta(con, disco_id, tiendas_fallidas):
     else:
         texto = "fallaron " + ", ".join(nombres[:-1]) + f" y {nombres[-1]}"
     con.execute("UPDATE discos SET busqueda_incompleta=? WHERE id=?", (texto, disco_id))
+    con.commit()
+
+
+def enlaces_rym(con):
+    """{artista normalizado: (url o None, cuándo se miró)}"""
+    return {r["artista"]: (r["url"], r["mirado"]) for r in con.execute("SELECT * FROM rym")}
+
+
+def guardar_rym(con, artista, url):
+    con.execute("INSERT OR REPLACE INTO rym VALUES (?,?,?)", (artista, url, ahora()))
     con.commit()
 
 
