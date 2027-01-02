@@ -343,7 +343,7 @@ def recuperar_descartadas(con, disco_id):
 
 
 def borrar_sin_resultados(con):
-    """Borra del todo los discos de «Búsquedas sin resultado» (con sus portadas)."""
+    """Borra del todo los discos de «Discos sin resultado» (con sus portadas)."""
     for (i,) in con.execute("SELECT id FROM discos WHERE sin_resultados IS NOT NULL").fetchall():
         borrar_disco(con, i)
 

@@ -70,7 +70,7 @@ class Actualizador:
     """Hace las actualizaciones en segundo plano, una detrás de otra, para que
     la web responda al momento. Los trabajos son None (todos los discos), el
     id de un disco (al añadirlo o al pulsar ↻), una tupla de ids (varios discos:
-    los que se vuelven a añadir desde «Búsquedas sin resultado») o una lista de
+    los que se vuelven a añadir desde «Discos sin resultado») o una lista de
     tiendas (todos los discos, pero solo en esas tiendas: las recién añadidas)."""
 
     def __init__(self):
@@ -319,19 +319,28 @@ def hace_txt(ult, ahora=None):
     return "hace más de un mes"
 
 
-# El «hace 3 h» del pie (y del tooltip de «Actualizar») sigue contando con la página abierta. Parte de los
-# segundos que han pasado según el servidor, así no importa si el reloj del móvil va mal. Los textos, como hace_txt.
+def hace_corto(ult, ahora=None):
+    """hace_txt para el pie, donde el sitio es justo: '18 h', '2 días', 'ahora', '+1 mes'."""
+    texto = hace_txt(ult, ahora)
+    return {"ahora mismo": "ahora", "hace más de un mes": "+1 mes"}.get(texto, texto.removeprefix("hace "))
+
+
+# El «3 h» del pie (y del tooltip de «Actualizar») sigue contando con la página abierta. Parte de los
+# segundos que han pasado según el servidor, así no importa si el reloj del móvil va mal. Los textos, como hace_txt y hace_corto.
 JS_HACE = """
 (function () {
-  var t = document.querySelector('.actualizacion time'), b = document.querySelector('button.actualizar'), desde = Date.now() - %d * 1000;
+  var p = document.querySelector('.actualizacion'), t = p.querySelector('time'), b = document.querySelector('button.actualizar'), desde = Date.now() - %d * 1000,
+      hora = t.dateTime.replace('T', ' ');
   function texto() {
     var m = Math.floor((Date.now() - desde) / 60000), h = Math.floor(m / 60), d = Math.floor(h / 24);
     return m < 1 ? 'ahora mismo' : m < 60 ? 'hace ' + m + ' min' : h < 24 ? 'hace ' + h + ' h'
          : d < 30 ? 'hace ' + d + ' día' + (d > 1 ? 's' : '') : 'hace más de un mes';
   }
   function pintar() {
-    t.textContent = texto();
-    if (b) b.title = 'Última actualización: ' + texto() + ' (' + t.title + ')';
+    var x = texto();
+    t.textContent = x === 'ahora mismo' ? 'ahora' : x === 'hace más de un mes' ? '+1 mes' : x.replace('hace ', '');
+    p.title = 'Actualizado ' + x + ' (' + hora + ')';
+    if (b) b.title = 'Última actualización: ' + x + ' (' + hora + ')';
   }
   setInterval(pintar, 30000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) pintar(); });
@@ -520,6 +529,15 @@ BOTON_TEMA = "<button type='button' id='tema' class='tema' onclick='cambiarTema(
 ICONO_REGISTRO = ("<svg viewBox='0 0 24 24' width='16' height='16' fill='none' stroke='currentColor' "
                   "stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>"
                   "<path d='M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01'/></svg>")
+ICONO_RELOJ = ("<svg viewBox='0 0 24 24' width='16' height='16' fill='none' stroke='currentColor' "
+                  "stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>"
+                  "<circle cx='12' cy='12' r='9'/><path d='M12 7v5l3 2'/></svg>")
+ICONO_ENVIAR = ("<svg viewBox='0 0 24 24' width='16' height='16' fill='none' stroke='currentColor' "
+                  "stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>"
+                  "<path d='M22 2L11 13M22 2l-7 20-4-9-9-4z'/></svg>")
+ICONO_ARRIBA = ("<svg viewBox='0 0 24 24' width='16' height='16' fill='none' stroke='currentColor' "
+                  "stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>"
+                  "<path d='M12 19V5M5 12l7-7 7 7'/></svg>")
 ICONO_EXPORTAR = ("<svg viewBox='0 0 24 24' width='16' height='16' fill='none' stroke='currentColor' "
                   "stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>"
                   "<path d='M12 15V3'/><path d='M7 10l5 5 5-5'/>"
@@ -676,20 +694,25 @@ font-size:13px;line-height:1.4;white-space:nowrap;pointer-events:none}.trazado .
 .cambios li:first-child{border-top:0}
 pre.registro .mal{color:var(--bad)}
 pre.registro{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;font-size:12px;line-height:1.5;white-space:pre-wrap;word-break:break-word;overflow-x:auto}
-/* Pie: «Búsquedas sin resultado» a la izquierda y, en la misma fila, las utilidades a la derecha. Estas van
-   posicionadas aparte para que la lista, al abrirse, ocupe todo el ancho por debajo de la fila. */
+/* Pie: una sola fila (dos en móviles muy estrechos). «Discos sin resultado» a la izquierda y las utilidades a la derecha; estas
+   van fuera del <details> (si no, se esconderían al plegarlo), colocadas a la altura de su título. */
 .abajo{position:relative;margin-top:24px}
-.utiles{display:flex;gap:4px 12px;flex-wrap:wrap;justify-content:flex-end}
-.sin-res + .utiles{margin-top:12px}
-@media(min-width:720px){.sin-res + .utiles{position:absolute;top:0;right:0;margin:0}.sin-res summary{width:fit-content}}
-.abajo .actualizacion{color:var(--muted);font-size:14px;white-space:nowrap}
-.abajo .subir{color:var(--muted);font-size:14px;white-space:nowrap;text-decoration:none}.abajo .subir:hover{color:var(--ink)}
+.utiles{display:flex;gap:8px;align-items:center;justify-content:flex-end;min-height:34px}
+.sin-res + .utiles{position:absolute;top:0;right:0}
+.sin-res summary{line-height:34px;width:fit-content;white-space:nowrap}
+.abajo .actualizacion{display:inline-flex;align-items:center;gap:5px;color:var(--muted);font-size:14px;white-space:nowrap;margin-right:4px}
+.abajo .actualizacion svg{width:14px;height:14px}
+.abajo a.icono{display:flex;align-items:center;justify-content:center;width:34px;height:34px;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--muted)}
+.abajo a.icono:hover,.abajo a.icono:focus-visible{border-color:var(--accent);color:var(--ink)}
+.oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:380px){.utiles{gap:6px}.sin-res summary,.abajo .actualizacion{font-size:13px}.abajo .actualizacion{margin-right:0;gap:4px}}
+@media(max-width:350px){.sin-res + .utiles{position:static;margin-top:4px}}
 .sin-res{font-size:14px}.sin-res summary{cursor:pointer;color:var(--muted)}.sin-res summary:hover{color:var(--ink)}
 .sin-res .nota{color:var(--muted);font-size:13px;margin:8px 0}.sin-res ul{list-style:none;margin:0;padding:0;
 background:var(--card);border:1px solid var(--line);border-radius:12px}
 .sin-res li{display:flex;align-items:center;gap:6px;padding:8px 10px 8px 16px;border-top:1px solid var(--line)}
 .sin-res li:first-child{border-top:0}.sin-res li>span{flex:1}.sin-res .art{font-weight:600}
-.sin-res .tit{color:var(--muted)}.sin-res .fecha{color:var(--off);font-size:13px}
+.sin-res .tit{color:var(--muted)}.sin-res .fecha{color:var(--off);white-space:nowrap;font-size:13px}
 /* El nombre del disco es un enlace a Discogs: se ve como el texto de siempre y al
    pasar (o al foco) se subraya, igual que el precio grande de la lista */
 .sin-res .album{color:inherit;text-decoration:none}
@@ -1063,7 +1086,7 @@ JS_PROGRESO = """
         var q = [];
         if (e.errores.length) q.push('msg=' + encodeURIComponent(e.errores.join('\\n')));
         if (e.apartados.length)
-          q.push('aviso=' + encodeURIComponent('Sin ningún resultado; pasa a «Búsquedas sin resultado»: '
+          q.push('aviso=' + encodeURIComponent('Sin ningún resultado; pasa a «Discos sin resultado»: '
                                                + e.apartados.join(', ')));
         location.href = '/' + (q.length ? '?' + q.join('&') : '');
         return;
@@ -1239,7 +1262,7 @@ def enlace_rym(artista, enlaces):
 
 def mercado_discogs(d):
     """El enlace al mercado de Discogs de un álbum, para la portada y para los
-    discos de «Búsquedas sin resultado» (lo averigua web.resolver_discogs, una
+    discos de «Discos sin resultado» (lo averigua web.resolver_discogs, una
     petición por disco en segundo plano): si la edición pertenece a un master,
     el mercado del álbum, las copias en CD a la venta de todas sus ediciones,
     ordenadas de más barata a más cara; si la edición no tiene master (muchas
@@ -1398,7 +1421,7 @@ def barra_vista(prefs, n_agotados, mostrados="", n_sin_resultado=0):
     else:
         agotados = ("<span class='chip-f apagada' title='Ninguna edición agotada ahora mismo'>"
                     "Agotados <span class='badge'>0</span></span>")
-    sin_res = (f"<a class='chip-f' href='#sin-resultados' title='Ir a las búsquedas sin resultado: {n_sin_resultado} disco(s) que no se encontraron en ninguna tienda' "
+    sin_res = (f"<a class='chip-f' href='#sin-resultados' title='Ir a los discos sin resultado: {n_sin_resultado} que no se encontraron en ninguna tienda' "
                f"onclick=\"document.getElementById('sin-resultados').open=true\">"
                f"<span class='t-larga'>Sin resultado</span><span class='t-corta'>Sin res.</span> "
                f"<span class='badge'>{n_sin_resultado}</span><span class='flecha'>{FLECHA_ABAJO}</span></a>") if n_sin_resultado else ""
@@ -1417,7 +1440,7 @@ def lista_sin_resultados(con):
     filas = db.discos_sin_resultados(con)
     if not filas:
         return ""
-    h = [f"<details class='sin-res' id='sin-resultados'><summary>Búsquedas sin resultado ({len(filas)})</summary>"
+    h = [f"<details class='sin-res' id='sin-resultados'><summary>Discos sin resultado ({len(filas)})</summary>"
          "<p class='nota'>No se encontraron en CD en ninguna tienda y ya no se buscan al actualizar. "
          "Al volver a añadir uno se busca otra vez; si sigue sin salir nada, vuelve aquí.</p><ul>"]
     for d in filas:
@@ -1827,7 +1850,7 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
         h.append(f"<div class='buscar'>{panel_tiendas(apagadas, encontrados, total)}</div>")
         if sin_resultado:   # sí sigue discos, pero ninguno se ha encontrado: están abajo, apartados
             h.append("<p class='vacio'>Ninguno de tus discos se ha encontrado en CD por ahora. "
-                     "Están abajo, en «Búsquedas sin resultado».</p>")
+                     "Están abajo, en «Discos sin resultado».</p>")
         else:
             h.append(bienvenida(len(TIENDAS) - len(apagadas)))
     else:
@@ -1916,14 +1939,16 @@ def pagina(con, mensaje="", prefs=None, aviso="", visita=None):
         mas = (f"<button type='button' class='mas' data-n='{sobran}' onclick='alternarMas(this)' "
                f"aria-expanded='false'>Ver {sobran} más{CHEVRON_ABAJO}</button>") if sobran > 0 else ""
         h.append(f"</table>{mas}</div>{recuperar(d)}</section>")
-    # Pie: las búsquedas sin resultado y, en la misma fila si cabe, cuánto hace de la última
-    # actualización (la hora exacta, en el tooltip) y el salto arriba.
-    hace = (f"<time datetime='{escape(ult)}' title='{escape(ult.replace('T', ' '))}'>{fresco}</time>" if ult else "nunca")
+    # Pie, todo en una fila: los discos sin resultado y, a la derecha, cuánto hace de la última
+    # actualización (un reloj y «18 h»; la frase entera y la hora, en el tooltip), Telegram y el salto arriba.
+    hace = f"<time datetime='{escape(ult)}'>{hace_corto(ult)}</time>" if ult else "nunca"
+    detalle = f"Actualizado {fresco} ({ult.replace('T', ' ')})" if ult else "Todavía no se ha actualizado nunca"
     h.append(f"<div class='abajo'>{lista_sin_resultados(con)}<div class='utiles'>"
-             f"<span class='actualizacion'>Actualizado: {hace}</span>"
-             "<a class='subir' href='/telegram' title='Recibir cada día los cambios por Telegram'>Telegram</a>"
-             "<a class='subir' href='#' title='Volver arriba' "
-             "onclick=\"window.scrollTo({top:0,behavior:'smooth'});return false\">↑ Subir</a></div></div>")
+             f"<span class='actualizacion' title='{escape(detalle)}'>{ICONO_RELOJ}<span class='oculto'>Actualizado: </span>{hace}</span>"
+             "<a class='icono' href='/telegram' title='Telegram: recibir cada día los cambios' "
+             f"aria-label='Mensaje diario por Telegram'>{ICONO_ENVIAR}</a>"
+             "<a class='icono subir' href='#' title='Volver arriba' aria-label='Volver arriba' "
+             f"onclick=\"window.scrollTo({{top:0,behavior:'smooth'}});return false\">{ICONO_ARRIBA}</a></div></div>")
     if discos:
         h.append(f"<script>{JS_BUSCAR % len(discos)}</script>")
     if ult:
@@ -2865,7 +2890,7 @@ def servir():
     print(f"Copias de seguridad: cada día a las {hora_copia}, en {copias.carpeta()}")
     threading.Thread(target=actualizacion_diaria, args=(hora_copia, copias.hacer_y_registrar), daemon=True).start()
     # El enlace al mercado de Discogs de cada álbum (para la portada y los discos
-    # de «Búsquedas sin resultado»): se busca en segundo plano, una vez por disco,
+    # de «Discos sin resultado»): se busca en segundo plano, una vez por disco,
     # y se queda guardado (el master del álbum o, si no tiene, su edición).
     threading.Thread(target=discogs_de_fondo, daemon=True).start()
     threading.Thread(target=rym_de_fondo, daemon=True).start()   # y la página de cada artista en RYM

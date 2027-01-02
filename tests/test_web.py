@@ -168,7 +168,7 @@ class PruebasWeb(unittest.TestCase):
         self.assertEqual(self.pedidos, [(tuple(f["id"] for f in filas), True)])
 
     def test_boton_de_subir_al_final_de_la_pagina(self):
-        self.assertIn("class='subir'", web.pagina(self.con))
+        self.assertIn("class='icono subir'", web.pagina(self.con))
 
     def test_la_pagina_muestra_el_temporizador_mientras_busca(self):
         db.anadir_disco(self.con, "Low", "Secret Name")
@@ -233,7 +233,7 @@ class PruebasWeb(unittest.TestCase):
         db.apartar_sin_resultados(self.con, i)   # sigue uno, aunque no se haya encontrado
         apartado = web.pagina(self.con)
         self.assertNotIn("Sigue tu primer disco", apartado)
-        self.assertIn("Están abajo, en «Búsquedas sin resultado»", apartado)
+        self.assertIn("Están abajo, en «Discos sin resultado»", apartado)
 
     def test_los_textos_apagados_se_leen(self):
         """Contraste de 4,5:1 o más (WCAG AA) de los grises sobre los fondos en los que van."""
@@ -619,8 +619,8 @@ class PruebasWeb(unittest.TestCase):
         self.assertNotIn("class='pie'", html)   # el pie como párrafo propio ya no existe
         fila = html.index("class='abajo'")
         self.assertLess(fila, html.index("class='actualizacion'"))
-        self.assertIn("Actualizado: nunca</span>", html)
-        self.assertLess(html.index("class='actualizacion'"), html.index("class='subir'"))
+        self.assertIn("Actualizado: </span>nunca</span>", html)
+        self.assertLess(html.index("class='actualizacion'"), html.index("class='icono subir'"))
         self.assertNotIn("href='/registro'", html)   # ahora es un botón de la cabecera
 
     def test_el_pie_dice_cuanto_hace_y_la_hora_exacta_en_el_tooltip(self):
@@ -628,7 +628,15 @@ class PruebasWeb(unittest.TestCase):
         ult = (datetime.now() - timedelta(hours=3, minutes=5)).isoformat(timespec="seconds")
         self.con.execute("UPDATE discos SET ultima_busqueda=? WHERE id=?", (ult, i))
         self.con.commit()
-        self.assertIn(f"Actualizado: <time datetime='{ult}' title='{ult.replace('T', ' ')}'>hace 3 h</time>", web.pagina(self.con))
+        self.assertIn(f"Actualizado: </span><time datetime='{ult}'>3 h</time>", web.pagina(self.con))
+        self.assertIn(f"title='Actualizado hace 3 h ({ult.replace('T', ' ')})'", web.pagina(self.con))
+
+    def test_el_tiempo_del_pie_va_abreviado(self):
+        ahora = datetime(2027, 1, 2, 12, 0)
+        casos = {timedelta(seconds=5): "ahora", timedelta(minutes=12): "12 min", timedelta(hours=18): "18 h",
+                 timedelta(days=1): "1 día", timedelta(days=45): "+1 mes"}
+        for hace, texto in casos.items():
+            self.assertEqual(web.hace_corto((ahora - hace).isoformat(), ahora), texto)
 
     def test_las_busquedas_sin_resultado_comparten_fila_con_las_utilidades(self):
         i = db.anadir_disco(self.con, "Low", "Secret Name")
@@ -656,7 +664,7 @@ class PruebasWeb(unittest.TestCase):
         html = web.pagina(self.con)
         self.assertIn("<button class='actualizar'>Actualizar</button>", html)
         self.assertNotIn("class='cuando'", html)        # la clase ya no existe en ninguna parte
-        self.assertIn("Actualizado: nunca</span>", html)   # el pie sí dice la verdad
+        self.assertIn("Actualizado: </span>nunca</span>", html)   # el pie sí dice la verdad
 
     def test_exportar_es_un_icono_con_etiqueta_para_lectores(self):
         db.anadir_disco(self.con, "Low", "Secret Name")

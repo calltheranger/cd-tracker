@@ -92,7 +92,7 @@ Debajo de cada disco aparece una tabla con una línea por cada tienda que lo tie
 - **Edición:** el nombre del disco en esa tienda. Detrás, en una etiqueta, solo lo que la distingue de un CD normal: 2xCD, promo, de segunda mano, en qué estado está… Al pasar el ratón por encima sale el formato completo y, a veces, el sello. Si queda sin stock, lleva la marca «agotado».
 - **Precio:** los de Discogs no incluyen el envío.
 
-Haz clic en el nombre de la edición para abrir la página del disco en la tienda y comprarlo allí. También puedes pulsar el **precio grande** de la cabecera del disco: lleva a la misma oferta (la más barata con stock). CD Tracker no vende nada: solo te dice dónde está. Y si pulsas la **portada**, abre en Discogs su **mercado**: si el álbum tiene «master» (la ficha que reúne todas sus ediciones), las copias en CD a la venta de todas ellas, ordenadas de más barato a más caro; si la edición no tiene master (pasa con muchas ediciones sueltas), las copias a la venta de esa edición. CD Tracker lo averigua por su cuenta (una consulta a la API, en segundo plano); hasta que la tenga, la portada lleva a la búsqueda del álbum en Discogs, que también sirve. Los discos apartados en **«Búsquedas sin resultado»** llevan el mismo enlace en su nombre.
+Haz clic en el nombre de la edición para abrir la página del disco en la tienda y comprarlo allí. También puedes pulsar el **precio grande** de la cabecera del disco: lleva a la misma oferta (la más barata con stock). CD Tracker no vende nada: solo te dice dónde está. Y si pulsas la **portada**, abre en Discogs su **mercado**: si el álbum tiene «master» (la ficha que reúne todas sus ediciones), las copias en CD a la venta de todas ellas, ordenadas de más barato a más caro; si la edición no tiene master (pasa con muchas ediciones sueltas), las copias a la venta de esa edición. CD Tracker lo averigua por su cuenta (una consulta a la API, en segundo plano); hasta que la tenga, la portada lleva a la búsqueda del álbum en Discogs, que también sirve. Los discos apartados en **«Discos sin resultado»** llevan el mismo enlace en su nombre.
 
 De cada disco se ven las cinco ofertas más baratas; **«Ver N más»** enseña el resto (y el navegador se acuerda de los discos que has dejado desplegados). En el móvil, cada oferta ocupa dos líneas: la tienda y el precio arriba, y la edición debajo.
 
@@ -140,9 +140,9 @@ Con **Enviar prueba** ves al momento cómo queda. Si un día no se puede enviar,
 
 Pulsa **«Buscar en 114 de 114 tiendas»** para ver la lista de tiendas, con su ciudad y un enlace **↗** a su web. Desmarca las que no te interesen y pulsa **Guardar**: dejarán de buscarse y de mostrarse. Si vuelves a marcar una, se busca en ella enseguida.
 
-### Búsquedas sin resultado
+### Discos sin resultado
 
-Si un disco no aparece en **ninguna** tienda, sale de la lista para no buscarlo una y otra vez. Lo encontrarás al final de la página, en **«Búsquedas sin resultado»**. Desde ahí puedes:
+Si un disco no aparece en **ninguna** tienda, sale de la lista para no buscarlo una y otra vez. Lo encontrarás al final de la página, en **«Discos sin resultado»**. Desde ahí puedes:
 - **Volver a añadir** un disco (o todos) para buscarlo otra vez más adelante.
 - **Borrarlo** (✕) o **Borrar todos**.
 
@@ -322,12 +322,12 @@ El `Dockerfile` ya pone `CDTRACKER_HOST=0.0.0.0` y `CDTRACKER_DATOS=/datos`; el 
 - La línea «Cambios desde tu última visita» de la página principal no guarda nada en la base: compara el historial de precios con la fecha que cada navegador recuerda en una cookie (`visita`, que se pone al abrir la página). Si el navegador no la trae, se compara con el principio del día, y nunca más atrás de tres meses.
 - Los iconos de la pestaña y los marcadores están en `iconos/`.
 - Las tiendas desmarcadas en la web no se buscan (tampoco con `actualizar` desde la terminal) y sus resultados no se muestran.
-- Un disco que, buscado en todas las tiendas sin que ninguna falle, no da ningún resultado pasa a «Búsquedas sin resultado» y deja de buscarse. Los discos que tuvieron resultados y ahora están agotados siguen en la lista.
+- Un disco que, buscado en todas las tiendas sin que ninguna falle, no da ningún resultado pasa a «Discos sin resultado» y deja de buscarse. Los discos que tuvieron resultados y ahora están agotados siguen en la lista.
 - Si una tienda falla con un disco, la búsqueda de ese disco no se da por terminada: no se aparta (podría estar en la tienda que falló) y en la web sale «La búsqueda no se ha completado (falló …): se volverá a buscar».
 - Al arrancar la web, si hay tiendas nuevas (en las que aún no se han buscado tus discos), se buscan solas en segundo plano, solo en esas tiendas.
 - Si una tienda falla, se reintenta una vez a los 5 s.
 - Cada tienda se visita como mínimo con 2 s entre peticiones (Vinylora, 10 s, como pide su robots.txt). Se respeta el robots.txt de cada una.
-- Vendedores de Discogs: se usa la API de Discogs con el token (en `discogs_token.txt` o en la variable de entorno `DISCOGS_TOKEN`). De los vendedores pequeños se descarga el inventario de CD entero y en los grandes se hace una búsqueda por disco, lo que suponga menos peticiones (Discogs permite 60 por minuto). Además, una vez por disco, una búsqueda en la API averigua el enlace al mercado: el «master» del álbum, o la propia edición si esta no tiene master (es el enlace que abre la portada y el nombre de los discos de «Búsquedas sin resultado»).
+- Vendedores de Discogs: se usa la API de Discogs con el token (en `discogs_token.txt` o en la variable de entorno `DISCOGS_TOKEN`). De los vendedores pequeños se descarga el inventario de CD entero y en los grandes se hace una búsqueda por disco, lo que suponga menos peticiones (Discogs permite 60 por minuto). Además, una vez por disco, una búsqueda en la API averigua el enlace al mercado: el «master» del álbum, o la propia edición si esta no tiene master (es el enlace que abre la portada y el nombre de los discos de «Discos sin resultado»).
 
 ## Cómo se busca en cada tienda
 
