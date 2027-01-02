@@ -172,12 +172,23 @@ Si tienes una lista larga, en vez de añadirlos uno a uno puedes importarlos des
 3. Con CD Tracker cerrado, escribe en la terminal `py cdtracker.py importar discos.txt` (en Mac y Linux, `python3` en lugar de `py`).
 4. Abre CD Tracker y pulsa **Actualizar**.
 
+### Copias de seguridad
+
+Cada noche, antes de renovar los inventarios y actualizar, CD Tracker guarda una copia de tus datos en la carpeta `copias`, junto a `cdtracker.db` (en el NAS, `datos/copias`), y conserva las **7 últimas**, una por día. Si un día no estaba encendido a esa hora, la hace al arrancar. Llevan tus discos, los precios con todo su historial y los ajustes. No llevan las portadas ni los inventarios de Discogs (se vuelven a descargar solos), ni tu `discogs_token.txt`: guárdalo aparte.
+
+**Para restaurar una copia:**
+1. Para CD Tracker (en el NAS, detén el proyecto en la aplicación Docker).
+2. Copia el archivo del día que quieras (por ejemplo `cdtracker-2027-01-02.db`) fuera de `copias`, junto a `cdtracker.db`. Cambia de nombre el `cdtracker.db` actual, por si acaso, y llama `cdtracker.db` a la copia. Si hay un `cdtracker.db-journal`, bórralo.
+3. Vuelve a arrancarlo.
+
+Las copias están en el mismo disco que los datos: sirven si algo se estropea o borras discos sin querer, pero no si falla el disco. Para eso, haz que la copia de seguridad del NAS incluya la carpeta `copias`, o guárdalas en otro disco o en un USB: en `compose.yaml`, quita el `#` de las dos líneas de las copias y pon la ruta de esa otra carpeta.
+
 ---
 
 ## 6. Preguntas frecuentes
 
 **¿Dónde se guardan mis discos?**
-En el archivo `cdtracker.db`, dentro de la carpeta de CD Tracker. Para hacer una copia de seguridad, copia ese archivo. Si un día descargas una versión nueva de CD Tracker, copia `cdtracker.db` (y `discogs_token.txt`, si lo tienes) a la carpeta nueva para conservar tus discos.
+En el archivo `cdtracker.db`, dentro de la carpeta de CD Tracker. CD Tracker hace cada día una **copia de seguridad** por su cuenta (ver [Copias de seguridad](#copias-de-seguridad)). Si un día descargas una versión nueva de CD Tracker, copia `cdtracker.db` (y `discogs_token.txt`, si lo tienes) a la carpeta nueva para conservar tus discos.
 
 **La primera búsqueda tarda mucho. ¿Es normal?**
 Sí. Hay unas 100 tiendas y CD Tracker las visita con calma para no molestarlas; algunas, como Vinylora o Tremolo, son especialmente lentas. Con unos pocos discos tarda unos minutos.
@@ -245,7 +256,7 @@ sudo docker compose pull && sudo docker compose up -d
 ```
 La primera línea del **Registro** tras arrancar dice qué versión es («Arranque de la versión v12»). Si una versión te da problemas, cambia en `compose.yaml` `:latest` por la anterior (por ejemplo `:v11`; [aquí están todas](https://github.com/calltheranger/cd-tracker/pkgs/container/cd-tracker)) y vuelve a desplegar.
 
-Tus discos están en `datos`, así que no se pierden al actualizar. Conviene incluir esa carpeta en las copias de seguridad del NAS. Para mirar o analizar los datos fuera del programa, también puedes descargarlos en CSV con el botón **«Exportar»** de la web, pero esa copia no sirve para restaurar el programa: la copia de seguridad completa es la carpeta `datos`.
+Tus discos están en `datos`, así que no se pierden al actualizar. Dentro, en `copias`, está la copia de seguridad de cada día (ver [Copias de seguridad](#copias-de-seguridad)); conviene incluir esa carpeta en las copias del propio NAS, por si falla el disco. Para mirar o analizar los datos fuera del programa, también puedes descargarlos en CSV con el botón **«Exportar»** de la web, pero esa copia no sirve para restaurar el programa: la copia de seguridad completa es la carpeta `datos`.
 
 > ⚠️ **No lo abras a internet.** CD Tracker no tiene contraseña: cualquiera que llegue a la dirección puede ver y cambiar tu lista. Dentro de tu casa no hay problema, pero no redirijas el puerto en el router ni lo publiques con el acceso remoto del NAS. Si quieres consultarlo fuera de casa, usa una VPN (por ejemplo, Tailscale, que tiene aplicación para NAS).
 
@@ -282,6 +293,7 @@ Todas son opcionales; sin ellas, CD Tracker funciona como siempre en tu ordenado
 | `CDTRACKER_PUERTO` | Puerto de la web | `8765` |
 | `CDTRACKER_DATOS` | Carpeta de la base de datos, las portadas y `discogs_token.txt` | la carpeta del programa |
 | `CDTRACKER_ACTUALIZAR_A` | Hora de la actualización automática diaria (`09:00`) | sin actualización automática |
+| `CDTRACKER_COPIAS` | Carpeta de las copias de seguridad diarias | `copias`, junto a la base de datos |
 | `CDTRACKER_INVENTARIOS_ANTES` | Minutos antes de la actualización diaria en que se renuevan los inventarios guardados de Discogs | `60` (sin hora de actualización: a las 23:00) |
 | `DISCOGS_TOKEN` | Token de Discogs (en lugar del archivo) | — |
 

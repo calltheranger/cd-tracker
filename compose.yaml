@@ -13,5 +13,7 @@ services:
     environment:
       TZ: Europe/Madrid          # zona horaria (para la hora de actualización)
       CDTRACKER_ACTUALIZAR_A: "00:00"   # actualización automática diaria (00:00 = medianoche); vacío = desactivada
+      # CDTRACKER_COPIAS: /copias       # copias de seguridad en otra carpeta (ver «volumes»); si no, en datos/copias
     volumes:
       - ./datos:/datos           # tus discos, portadas y discogs_token.txt
+      # - /ruta/del/nas/copias-cdtracker:/copias   # esa otra carpeta: otro disco o un USB, por ejemplo

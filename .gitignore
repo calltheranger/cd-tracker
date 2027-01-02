@@ -4,6 +4,7 @@ cdtracker.db-journal
 discos.txt
 discogs_token.txt
 portadas/
+copias/
 *.log
 
 # Archivos temporales de Python

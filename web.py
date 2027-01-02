@@ -19,6 +19,7 @@ from http.cookies import SimpleCookie
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import copias
 import db
 import musicbrainz
 import portadas
@@ -2130,6 +2131,13 @@ def pagina_disco(con, disco_id):
     return _pagina_simple("".join(h), titulo=f"{titulo} · CD Tracker", volver=f"/#d{d['id']}")
 
 
+def _ultima_copia():
+    hechas = copias.existentes()
+    if not hechas:
+        return "aún no hay ninguna"
+    return f"{len(hechas)} guardada{'' if len(hechas) == 1 else 's'}; la última, del {fecha_corta(hechas[-1].stem[-10:])}"
+
+
 def pagina_exportar(con):
     n_discos = con.execute("SELECT count(*) FROM discos WHERE sin_resultados IS NULL").fetchone()[0]
     n_ofertas = con.execute("SELECT count(*) FROM ofertas").fetchone()[0]
@@ -2144,9 +2152,8 @@ def pagina_exportar(con):
               f"<p class='vacio'>Ahora mismo: {n_discos} discos en seguimiento, {n_ofertas} ofertas conocidas "
               f"y {n_precios} precios en el historial.</p>"
               "<p class='vacio'>Esta copia es cómoda para mirar o analizar los datos, pero no es la copia de "
-              "seguridad completa: para restaurar CD Tracker tal cual está hace falta la carpeta "
-              "<code>datos</code> (la base de datos, con las portadas), que es la que hay que incluir en las "
-              "copias de seguridad del NAS.</p>")
+              "seguridad completa: esa la hace CD Tracker cada día por su cuenta, en la carpeta "
+              f"<code>{escape(str(copias.carpeta()))}</code> ({_ultima_copia()}).</p>")
     return _pagina_simple(cuerpo, titulo="CD Tracker · Exportar")
 
 
@@ -2563,6 +2570,7 @@ def servir():
     version = os.environ.get("CDTRACKER_VERSION")   # solo en Docker
     registro.log.info("Arranque%s. Datos en %s. Límite de ficheros abiertos: %s",
                       f" de la versión {version}" if version else "", db.DB_PATH, limite or "desconocido")
+    copias.al_arrancar()   # antes de abrir la base: abrirla puede adaptarla a la versión nueva
     if HOST in ("0.0.0.0", "::"):
         print(f"Abre http://<dirección de este equipo>:{PUERTO} desde cualquier equipo de tu red  (Ctrl+C para parar)")
     else:
@@ -2592,6 +2600,10 @@ def servir():
     print(f"Inventarios de Discogs: se renuevan cada día a las {hora_inventarios}")
     threading.Thread(target=actualizacion_diaria, args=(hora_inventarios, lambda: actualizador.pedir_refresco(forzar=True)),
                      daemon=True).start()
+    # La copia de seguridad, antes que todo lo de la noche: guarda cómo estaba la base
+    hora_copia = hora_antes(hora_inventarios, 5)
+    print(f"Copias de seguridad: cada día a las {hora_copia}, en {copias.carpeta()}")
+    threading.Thread(target=actualizacion_diaria, args=(hora_copia, copias.hacer_y_registrar), daemon=True).start()
     # El enlace al mercado de Discogs de cada álbum (para la portada y los discos
     # de «Búsquedas sin resultado»): se busca en segundo plano, una vez por disco,
     # y se queda guardado (el master del álbum o, si no tiene, su edición).
